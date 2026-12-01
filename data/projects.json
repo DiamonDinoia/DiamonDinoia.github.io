@@ -134,7 +134,7 @@
         "Python"
       ],
       "description": "Computational toolbox for large scale Calcium Imaging Analysis, including movie handling, motion correction, source extraction, spike deconvolution and result visualization.",
-      "stars": 741
+      "stars": 742
     },
     {
       "name": "xtensor-python",
@@ -170,7 +170,7 @@
         "MATLAB"
       ],
       "description": "Complete Matlab pipeline for large scale calcium imaging data analysis",
-      "stars": 261
+      "stars": 262
     },
     {
       "name": "xtl",
@@ -215,7 +215,7 @@
         "Python"
       ],
       "description": "NEural MOdelS, a statistical modeling framework for neuroscience.",
-      "stars": 147
+      "stars": 148
     },
     {
       "name": "jax-finufft",
@@ -305,7 +305,7 @@
         "TypeScript"
       ],
       "description": "Browser-based NWB visualization and DANDI exploration",
-      "stars": 65
+      "stars": 66
     },
     {
       "name": "mountainsort5",
