@@ -143,7 +143,7 @@
         "C++"
       ],
       "description": "Python bindings for xtensor",
-      "stars": 371
+      "stars": 372
     },
     {
       "name": "DeepFRI",
@@ -407,21 +407,21 @@
       "stars": 46
     },
     {
-      "name": "online_psp",
-      "url": "https://github.com/flatironinstitute/online_psp",
-      "langs": [
-        "Python"
-      ],
-      "description": "A collection of computationally efficient algorithms for online subspace learning and principal component analysis",
-      "stars": 44
-    },
-    {
       "name": "solid_dmft",
       "url": "https://github.com/TRIQS/solid_dmft",
       "langs": [
         "Python"
       ],
       "description": "solid_dmft is a versatile python wrapper to perform DFT+DMFT calculations utilizing the TRIQS software library.",
+      "stars": 45
+    },
+    {
+      "name": "online_psp",
+      "url": "https://github.com/flatironinstitute/online_psp",
+      "langs": [
+        "Python"
+      ],
+      "description": "A collection of computationally efficient algorithms for online subspace learning and principal component analysis",
       "stars": 44
     },
     {
