@@ -1888,6 +1888,15 @@
       "stars": 1
     },
     {
+      "name": "pme_kernels",
+      "url": "https://github.com/flatironinstitute/pme_kernels",
+      "langs": [
+        "Python"
+      ],
+      "description": "C^2 splitting kernels and optimized spreading/interpolation kernels for particle mesh Ewald methods",
+      "stars": 1
+    },
+    {
       "name": "neuroRSE",
       "url": "https://github.com/flatironinstitute/neuroRSE",
       "langs": [
@@ -2561,15 +2570,6 @@
         "Java"
       ],
       "description": "",
-      "stars": 0
-    },
-    {
-      "name": "pme_kernels",
-      "url": "https://github.com/flatironinstitute/pme_kernels",
-      "langs": [
-        "Python"
-      ],
-      "description": "C^2 splitting kernels and optimized spreading/interpolation kernels for particle mesh Ewald methods",
       "stars": 0
     },
     {
