@@ -263,21 +263,21 @@
       "stars": 96
     },
     {
-      "name": "xtensor-io",
-      "url": "https://github.com/xtensor-stack/xtensor-io",
-      "langs": [
-        "C++"
-      ],
-      "description": "xtensor plugin to read and write images, audio files, numpy (compressed) npz and HDF5",
-      "stars": 96
-    },
-    {
       "name": "sparse_dot",
       "url": "https://github.com/flatironinstitute/sparse_dot",
       "langs": [
         "Python"
       ],
       "description": "Python wrapper for Intel Math Kernel Library (MKL) matrix multiplication",
+      "stars": 95
+    },
+    {
+      "name": "xtensor-io",
+      "url": "https://github.com/xtensor-stack/xtensor-io",
+      "langs": [
+        "C++"
+      ],
+      "description": "xtensor plugin to read and write images, audio files, numpy (compressed) npz and HDF5",
       "stars": 95
     },
     {
@@ -539,7 +539,7 @@
         "C++"
       ],
       "description": "A Dual-space Multilevel Kernel-splitting (DMK) Framework for Discrete and Continuous Convolution",
-      "stars": 28
+      "stars": 29
     },
     {
       "name": "cpp2py",
@@ -1028,6 +1028,15 @@
       "stars": 9
     },
     {
+      "name": "CyclicCAE_public",
+      "url": "https://github.com/flatironinstitute/CyclicCAE_public",
+      "langs": [
+        "Python"
+      ],
+      "description": "The public repository for the CyclicCAE conformational autoencoder.  CyclicCAE encodes peptide macrocycle conformations in a low-dimensional latent space, useful for rapid sampling, structural refinement, or denoising.",
+      "stars": 8
+    },
+    {
       "name": "inverse-volume-scattering2d",
       "url": "https://github.com/flatironinstitute/inverse-volume-scattering2d",
       "langs": [
@@ -1089,15 +1098,6 @@
       ],
       "description": "Hubbard I solver. Supported by the Flatiron Institute.",
       "stars": 8
-    },
-    {
-      "name": "CyclicCAE_public",
-      "url": "https://github.com/flatironinstitute/CyclicCAE_public",
-      "langs": [
-        "Python"
-      ],
-      "description": "The public repository for the CyclicCAE conformational autoencoder.  CyclicCAE encodes peptide macrocycle conformations in a low-dimensional latent space, useful for rapid sampling, structural refinement, or denoising.",
-      "stars": 7
     },
     {
       "name": "bio-cca",
@@ -1467,6 +1467,15 @@
       "stars": 3
     },
     {
+      "name": "cooling_fast_and_slow_2026",
+      "url": "https://github.com/flatironinstitute/cooling_fast_and_slow_2026",
+      "langs": [
+        "Jupyter Notebook"
+      ],
+      "description": "A collection of scripts and workflows associated with studying vitrification of biomolecules with molecular dynamics/",
+      "stars": 3
+    },
+    {
       "name": "cephdu",
       "url": "https://github.com/flatironinstitute/cephdu",
       "langs": [
@@ -1608,15 +1617,6 @@
         "Python"
       ],
       "description": "Materials for CCN software workshop at FENS, July 2026",
-      "stars": 2
-    },
-    {
-      "name": "cooling_fast_and_slow_2026",
-      "url": "https://github.com/flatironinstitute/cooling_fast_and_slow_2026",
-      "langs": [
-        "Jupyter Notebook"
-      ],
-      "description": "A collection of scripts and workflows associated with studying vitrification of biomolecules with molecular dynamics/",
       "stars": 2
     },
     {
