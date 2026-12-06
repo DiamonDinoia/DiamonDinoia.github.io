@@ -179,7 +179,7 @@
         "C++"
       ],
       "description": "The x template library",
-      "stars": 235
+      "stars": 236
     },
     {
       "name": "xtensor-blas",
@@ -884,6 +884,15 @@
       "stars": 11
     },
     {
+      "name": "ExEnDiff",
+      "url": "https://github.com/flatironinstitute/ExEnDiff",
+      "langs": [
+        "Python"
+      ],
+      "description": "",
+      "stars": 11
+    },
+    {
       "name": "flathub",
       "url": "https://github.com/flatironinstitute/flathub",
       "langs": [
@@ -926,15 +935,6 @@
         "C++"
       ],
       "description": "The public repository for the Core library of the Masala software suite.  Masala is a set of free and open-source tools for biomolecular modelling, with a plugin-based infrastructure that makes it easy to extend other software.",
-      "stars": 10
-    },
-    {
-      "name": "ExEnDiff",
-      "url": "https://github.com/flatironinstitute/ExEnDiff",
-      "langs": [
-        "Python"
-      ],
-      "description": "",
       "stars": 10
     },
     {
