@@ -242,7 +242,7 @@
         "Python"
       ],
       "description": "JAXMg: A multi-GPU linear solver in JAX",
-      "stars": 115
+      "stars": 116
     },
     {
       "name": "cufinufft",
@@ -1314,6 +1314,15 @@
       "stars": 4
     },
     {
+      "name": "cooling_fast_and_slow_2026",
+      "url": "https://github.com/flatironinstitute/cooling_fast_and_slow_2026",
+      "langs": [
+        "Jupyter Notebook"
+      ],
+      "description": "A collection of scripts and workflows associated with studying vitrification of biomolecules with molecular dynamics/",
+      "stars": 4
+    },
+    {
       "name": "spike-front",
       "url": "https://github.com/flatironinstitute/spike-front",
       "langs": [
@@ -1464,15 +1473,6 @@
         "C++"
       ],
       "description": "",
-      "stars": 3
-    },
-    {
-      "name": "cooling_fast_and_slow_2026",
-      "url": "https://github.com/flatironinstitute/cooling_fast_and_slow_2026",
-      "langs": [
-        "Jupyter Notebook"
-      ],
-      "description": "A collection of scripts and workflows associated with studying vitrification of biomolecules with molecular dynamics/",
       "stars": 3
     },
     {
