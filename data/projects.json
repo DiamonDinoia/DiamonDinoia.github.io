@@ -830,6 +830,15 @@
       "stars": 13
     },
     {
+      "name": "gem",
+      "url": "https://github.com/TRIQS/gem",
+      "langs": [
+        "Python"
+      ],
+      "description": "Ghost Gutzwiller Approximation implemented in TRIQS",
+      "stars": 13
+    },
+    {
       "name": "cppdlr",
       "url": "https://github.com/flatironinstitute/cppdlr",
       "langs": [
@@ -854,15 +863,6 @@
         "Python"
       ],
       "description": "Pose regression with new algebraic representation on ModelNet dataset (ICCV 2023)",
-      "stars": 12
-    },
-    {
-      "name": "gem",
-      "url": "https://github.com/TRIQS/gem",
-      "langs": [
-        "Python"
-      ],
-      "description": "Ghost Gutzwiller Approximation implemented in TRIQS",
       "stars": 12
     },
     {
@@ -1100,6 +1100,15 @@
       "stars": 8
     },
     {
+      "name": "skill-cpp",
+      "url": "https://github.com/DiamonDinoia/skill-cpp",
+      "langs": [
+        "Shell"
+      ],
+      "description": "Claude Code skill for writing, reviewing and modernizing C++ against the Core Guidelines",
+      "stars": 7
+    },
+    {
       "name": "bio-cca",
       "url": "https://github.com/flatironinstitute/bio-cca",
       "langs": [
@@ -1134,15 +1143,6 @@
       ],
       "description": "Cookiecutter for a Julia project making use of xtensor",
       "stars": 7
-    },
-    {
-      "name": "skill-cpp",
-      "url": "https://github.com/DiamonDinoia/skill-cpp",
-      "langs": [
-        "Shell"
-      ],
-      "description": "Claude Code skill for writing, reviewing and modernizing C++ against the Core Guidelines",
-      "stars": 6
     },
     {
       "name": "cpu-performance-tests",
