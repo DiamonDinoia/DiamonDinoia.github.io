@@ -1314,6 +1314,15 @@
       "stars": 4
     },
     {
+      "name": "sumac",
+      "url": "https://github.com/flatironinstitute/sumac",
+      "langs": [
+        "Python"
+      ],
+      "description": "Python implementation of subzero matrix completion, a rectified linear factorization of a sparse matrix",
+      "stars": 4
+    },
+    {
       "name": "cooling_fast_and_slow_2026",
       "url": "https://github.com/flatironinstitute/cooling_fast_and_slow_2026",
       "langs": [
@@ -1491,15 +1500,6 @@
         "TypeScript"
       ],
       "description": "",
-      "stars": 3
-    },
-    {
-      "name": "sumac",
-      "url": "https://github.com/flatironinstitute/sumac",
-      "langs": [
-        "Python"
-      ],
-      "description": "Python implementation of subzero matrix completion, a rectified linear factorization of a sparse matrix",
       "stars": 3
     },
     {
