@@ -389,15 +389,6 @@
       "stars": 48
     },
     {
-      "name": "mountainlab-js",
-      "url": "https://github.com/flatironinstitute/mountainlab-js",
-      "langs": [
-        "JavaScript"
-      ],
-      "description": "MountainLab is data processing, sharing and visualization software for scientists. It is built around MountainSort, spike sorting software, but is designed to be more generally applicable.",
-      "stars": 46
-    },
-    {
       "name": "bayes-kit",
       "url": "https://github.com/flatironinstitute/bayes-kit",
       "langs": [
@@ -405,6 +396,15 @@
       ],
       "description": "Bayesian inference and posterior analysis for Python",
       "stars": 46
+    },
+    {
+      "name": "mountainlab-js",
+      "url": "https://github.com/flatironinstitute/mountainlab-js",
+      "langs": [
+        "JavaScript"
+      ],
+      "description": "MountainLab is data processing, sharing and visualization software for scientists. It is built around MountainSort, spike sorting software, but is designed to be more generally applicable.",
+      "stars": 45
     },
     {
       "name": "solid_dmft",
@@ -2570,6 +2570,15 @@
         "Java"
       ],
       "description": "",
+      "stars": 0
+    },
+    {
+      "name": "drq",
+      "url": "https://github.com/flatironinstitute/drq",
+      "langs": [
+        "Fortran"
+      ],
+      "description": "DMK-accelerated regularized quadrature for Laplace layer potentials in three dimensions",
       "stars": 0
     },
     {
