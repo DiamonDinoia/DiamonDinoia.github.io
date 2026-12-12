@@ -125,7 +125,7 @@
         "C++"
       ],
       "description": "C++ tensors with broadcasting and lazy computing",
-      "stars": 3773
+      "stars": 3774
     },
     {
       "name": "CaImAn",
@@ -206,7 +206,7 @@
         "MATLAB"
       ],
       "description": "Matlab routines for online non-rigid motion correction of calcium imaging data",
-      "stars": 160
+      "stars": 161
     },
     {
       "name": "nemos",
