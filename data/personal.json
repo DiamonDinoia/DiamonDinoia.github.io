@@ -13,16 +13,6 @@
       ]
     },
     {
-      "title": "Wallpapers",
-      "items": [
-        { "type": "struct", "struct": "Wallpaper", "fields": [
-          { "name": "name", "value": "Math wallpapers" },
-          { "name": "desc", "value": "Generative math/physics wallpapers I rendered, 4K — generator script and binaries live in the GitHub repo." },
-          { "name": "link", "value": "diamondinoia.com/wallpapers/", "url": "https://diamondinoia.com/wallpapers/" }
-        ] }
-      ]
-    },
-    {
       "title": "Coming Soon",
       "content": "More to come — hobbies, interests, and the things that happen when the compiler isn't running.",
       "items": []

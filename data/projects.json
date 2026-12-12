@@ -2285,15 +2285,6 @@
       "stars": 0
     },
     {
-      "name": "wallpapers",
-      "url": "https://github.com/DiamonDinoia/wallpapers",
-      "langs": [
-        "Python"
-      ],
-      "description": "Generative math/physics wallpapers, 4K (generator script; binaries ship as release assets)",
-      "stars": 0
-    },
-    {
       "name": "cppcon26",
       "url": "https://github.com/DiamonDinoia/cppcon26",
       "langs": [
