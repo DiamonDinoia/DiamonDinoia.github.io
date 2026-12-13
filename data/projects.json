@@ -1,6 +1,6 @@
 {
   "github_url": "https://github.com/DiamonDinoia",
-  "total_repos": 116,
+  "total_repos": 115,
   "projects": [
     {
       "name": "FINUFFT",
@@ -1798,6 +1798,15 @@
       "stars": 2
     },
     {
+      "name": "hartree_fock",
+      "url": "https://github.com/TRIQS/hartree_fock",
+      "langs": [
+        "Python"
+      ],
+      "description": "Hartree-Fock lattice and impurity solvers based on the TRIQS library. Supported by the Flatiron Institute.",
+      "stars": 2
+    },
+    {
       "name": "TRIQS.github.io",
       "url": "https://github.com/TRIQS/TRIQS.github.io",
       "langs": [
@@ -2158,15 +2167,6 @@
         "Dockerfile"
       ],
       "description": "docker image for TRIQS",
-      "stars": 1
-    },
-    {
-      "name": "hartree_fock",
-      "url": "https://github.com/TRIQS/hartree_fock",
-      "langs": [
-        "Python"
-      ],
-      "description": "Hartree-Fock lattice and impurity solvers based on the TRIQS library. Supported by the Flatiron Institute.",
       "stars": 1
     },
     {
