@@ -929,6 +929,15 @@
       "stars": 11
     },
     {
+      "name": "ctseg",
+      "url": "https://github.com/TRIQS/ctseg",
+      "langs": [
+        "Jupyter Notebook"
+      ],
+      "description": "A segment picture impurity solver with spin-spin interactions. Supported by the Flatiron Institute.",
+      "stars": 11
+    },
+    {
       "name": "masala_public",
       "url": "https://github.com/flatironinstitute/masala_public",
       "langs": [
@@ -953,15 +962,6 @@
         "Jupyter Notebook"
       ],
       "description": "A set of impurity solver benchmarks for different physical condensed-matter related systems",
-      "stars": 10
-    },
-    {
-      "name": "ctseg",
-      "url": "https://github.com/TRIQS/ctseg",
-      "langs": [
-        "Jupyter Notebook"
-      ],
-      "description": "A segment picture impurity solver with spin-spin interactions. Supported by the Flatiron Institute.",
       "stars": 10
     },
     {
@@ -1611,6 +1611,15 @@
       "stars": 2
     },
     {
+      "name": "pme_kernels",
+      "url": "https://github.com/flatironinstitute/pme_kernels",
+      "langs": [
+        "Python"
+      ],
+      "description": "C^2 splitting kernels and optimized spreading/interpolation kernels for particle mesh Ewald methods",
+      "stars": 2
+    },
+    {
       "name": "ccn-software-fens-2026",
       "url": "https://github.com/flatironinstitute/ccn-software-fens-2026",
       "langs": [
@@ -1894,15 +1903,6 @@
         "C++"
       ],
       "description": " I'm testing the differences between gcc/llvm with various optimization flags. Both performance and assembly are analyzed.",
-      "stars": 1
-    },
-    {
-      "name": "pme_kernels",
-      "url": "https://github.com/flatironinstitute/pme_kernels",
-      "langs": [
-        "Python"
-      ],
-      "description": "C^2 splitting kernels and optimized spreading/interpolation kernels for particle mesh Ewald methods",
       "stars": 1
     },
     {
