@@ -308,10 +308,6 @@ body {
   min-width: 0;
 }
 
-/* hanging indent: continuation lines of a wrapped value stay under the value */
-.fld { display: flex; }
-.fld .fk { flex-shrink: 0; }
-
 .line-content h1,
 .line-content h2,
 .line-content h3,
@@ -533,6 +529,7 @@ code {
 .badge-pdf { background: rgba(223, 107, 117, 0.15); color: var(--red); }
 .badge-code { background: rgba(151, 194, 121, 0.15); color: var(--green); }
 .badge-doi { background: rgba(86, 181, 194, 0.15); color: var(--teal); }
+.badge-slides { background: rgba(98, 173, 238, 0.15); color: var(--blue); }
 .badge-lang { background: rgba(188, 116, 210, 0.15); color: var(--purple); }
 .badge-stars { background: rgba(228, 191, 122, 0.15); color: var(--yellow); }
 .badge-video { background: rgba(223, 107, 117, 0.15); color: var(--red); }
@@ -552,6 +549,8 @@ code {
 .pub-list li:hover {
   border-left-color: var(--blue);
 }
+
+.pub-entry { margin-bottom: 0.5rem; }
 
 .pub-title {
   font-family: var(--font-mono);

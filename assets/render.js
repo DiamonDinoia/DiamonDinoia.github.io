@@ -182,38 +182,40 @@ function line(content) {
   return div;
 }
 
-/* --- C++ formatting helpers --- */
+/* --- Entry helpers: the papers.hpp look, shared by every page --- */
 
-function cppSection(title) {
+function section(title) {
   const id = 'section-' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return `<h2 id="${id}"><span class="kw">namespace</span> <span class="fn">${title}</span> <span class="sep">{</span></h2>`;
+  return `<h2 id="${id}"><span class="cm">// </span>${title}</h2>`;
 }
 
-function cppField(name, value, isLink) {
-  if (isLink) {
-    return `<span class="fld"><span class="fk">&nbsp;&nbsp;.${name} = </span><span class="fv"><span class="str">"<a href="${value.url}">${value.text}</a>"</span>,</span></span>`;
-  }
-  return `<span class="fld"><span class="fk">&nbsp;&nbsp;.${name} = </span><span class="fv"><span class="str">"${value}"</span>,</span></span>`;
+function yearHeader(year) {
+  return `<h3 id="year-${year}"><span class="cm">// ─── </span><span class="num">${year}</span></h3>`;
 }
 
-function cppComment(text) {
-  return `&nbsp;&nbsp;<span class="cm">// ${text}</span>`;
+function linkTo(url, text) {
+  return url ? `<a href="${url}">${text}</a>` : text;
 }
 
-function cppOpen(title, type) {
-  let s = '';
-  if (type) s += `<span class="ty">${type}</span> `;
-  s += `<span class="sep">{</span>`;
-  if (title) s += ` <span class="cm">// ${title}</span>`;
-  return s;
+// "where, extra..., when": the place in purple, the date in orange.
+function meta(where, when, ...extra) {
+  return [where && `<span class="venue-name">${where}</span>`, ...extra, when && `<span class="venue-year">${when}</span>`]
+    .filter(Boolean).join(', ');
 }
 
-function cppClose() {
-  return `<span class="sep">};</span>`;
+function badges(links) {
+  const row = el('div');
+  links.forEach(l => row.appendChild(el('a', { className: `badge badge-${l.type || 'doi'}`, href: l.url }, l.label)));
+  return row;
 }
 
-function cppSectionClose(title) {
-  return `<span class="sep">}</span> <span class="cm">// namespace ${title}</span>`;
+function entry(title, metaHTML, note, links) {
+  const wrap = el('div', { className: 'pub-entry' });
+  wrap.appendChild(line(el('div', { className: 'pub-title', html: title })));
+  if (note) wrap.appendChild(line(el('div', { className: 'pub-authors', html: note })));
+  if (metaHTML) wrap.appendChild(line(el('div', { className: 'pub-venue', html: metaHTML })));
+  if (links && links.length) wrap.appendChild(line(badges(links)));
+  return wrap;
 }
 
 /* --- About Page --- */
@@ -228,12 +230,11 @@ async function renderAbout() {
   lines.appendChild(line(`<span class="kw">#pragma once</span>`));
   lines.appendChild(line(null));
   lines.appendChild(line(`<h1 class="hero-title">${d.name}<span class="cursor"></span></h1>`));
-  lines.appendChild(line(`<div class="subtitle"><span class="kw">constexpr auto</span> role = <span class="str">"${d.role}"</span><span class="sep">;</span></div>`));
-  lines.appendChild(line(`<div class="subtitle"><span class="kw">constexpr auto</span> org  = <span class="str">"${d.org}"</span><span class="sep">;</span></div>`));
+  lines.appendChild(line(`<div class="subtitle">${d.role}, ${d.org}, ${d.location}</div>`));
   lines.appendChild(line(null));
 
   // About
-  lines.appendChild(line(cppSection('About')));
+  lines.appendChild(line(section('About')));
   const bioDiv = el('div', { className: 'line' });
   const bioLC = el('div', { className: 'line-content clearfix' });
   if (d.photo) {
@@ -244,98 +245,58 @@ async function renderAbout() {
   d.bio.forEach(p => bioLC.appendChild(el('p', { html: p })));
   bioDiv.appendChild(bioLC);
   lines.appendChild(bioDiv);
-  lines.appendChild(line(cppSectionClose('About')));
   lines.appendChild(line(null));
-
-  // Education
-  if (d.education && d.education.length) {
-    lines.appendChild(line(cppSection('Education')));
-    d.education.forEach(edu => {
-      lines.appendChild(line(cppOpen(null, 'Degree')));
-      lines.appendChild(line(cppField('name', edu.degree)));
-      lines.appendChild(line(cppField('institution', edu.institution)));
-      lines.appendChild(line(cppField('location', edu.location)));
-      lines.appendChild(line(cppField('years', edu.years)));
-      if (edu.score) lines.appendChild(line(cppField('grade', edu.score)));
-      if (edu.affiliate) lines.appendChild(line(cppField('affiliation', edu.affiliate)));
-      lines.appendChild(line(cppClose()));
-    });
-    lines.appendChild(line(cppSectionClose('Education')));
-    lines.appendChild(line(null));
-  }
 
   // Experience
   if (d.experience && d.experience.length) {
-    lines.appendChild(line(cppSection('Experience')));
-    d.experience.forEach(exp => {
-      lines.appendChild(line(cppOpen(null, 'Position')));
-      lines.appendChild(line(cppField('role', exp.role)));
-      lines.appendChild(line(cppField('org', exp.org)));
-      lines.appendChild(line(cppField('location', exp.location)));
-      lines.appendChild(line(cppField('years', exp.years)));
-      if (exp.desc) lines.appendChild(line(cppField('responsibilities', exp.desc)));
-      lines.appendChild(line(cppClose()));
+    lines.appendChild(line(section('Experience')));
+    d.experience.forEach(exp => lines.appendChild(entry(exp.role, meta(exp.org, exp.years, exp.location), exp.desc)));
+    lines.appendChild(line(null));
+  }
+
+  // Education
+  if (d.education && d.education.length) {
+    lines.appendChild(line(section('Education')));
+    d.education.forEach(edu => {
+      const note = [edu.score, edu.affiliate && `Affiliated with ${edu.affiliate}`].filter(Boolean).join('. ');
+      lines.appendChild(entry(edu.degree, meta(edu.institution, edu.years, edu.location), note));
     });
-    lines.appendChild(line(cppSectionClose('Experience')));
     lines.appendChild(line(null));
   }
 
   // Awards
   if (d.awards && d.awards.length) {
-    lines.appendChild(line(cppSection('Awards')));
-    d.awards.forEach(award => {
-      lines.appendChild(line(cppOpen(null, 'Award')));
-      lines.appendChild(line(cppField('title', award.title)));
-      lines.appendChild(line(cppField('year', award.year)));
-      if (award.issuer) lines.appendChild(line(cppField('issuer', award.issuer)));
-      if (award.detail) lines.appendChild(line(cppField('detail', award.detail)));
-      lines.appendChild(line(cppClose()));
-    });
-    lines.appendChild(line(cppSectionClose('Awards')));
+    lines.appendChild(line(section('Awards')));
+    d.awards.forEach(award => lines.appendChild(entry(award.title, meta(award.issuer, award.year), award.detail)));
     lines.appendChild(line(null));
   }
 
   // Languages
   if (d.languages && d.languages.length) {
-    lines.appendChild(line(cppSection('Languages')));
-    lines.appendChild(line(`<span class="kw">constexpr</span> <span class="kw">auto</span> spoken = <span class="ty">std::array</span><span class="sep">{</span>`));
-    d.languages.forEach(l => {
-      lines.appendChild(line(`&nbsp;&nbsp;<span class="str">"${l}"</span><span class="sep">,</span>`));
-    });
-    lines.appendChild(line(`<span class="sep">};</span>`));
-    lines.appendChild(line(cppSectionClose('Languages')));
+    lines.appendChild(line(section('Languages')));
+    lines.appendChild(line(el('div', { className: 'pub-authors' }, d.languages.join(', '))));
     lines.appendChild(line(null));
   }
 
   // Links
-  lines.appendChild(line(cppSection('Links')));
-  d.links.forEach(l => {
-    if (l.scrambled) {
-      const a = el('a', { href: '#' });
-      a.textContent = l.label.toLowerCase();
-      a.addEventListener('click', e => {
-        e.preventDefault();
-        const s = l.scrambled;
-        const mid = Math.ceil(s.length / 2);
-        const evens = s.slice(0, mid);
-        const odds = s.slice(mid);
-        let result = '';
-        for (let i = 0; i < s.length; i++) {
-          result += i % 2 === 0 ? evens[i >> 1] : odds[i >> 1];
-        }
-        window.location.href = 'mai' + 'lto:' + result;
-      });
-      const wrapper = el('span', { html: `<span class="kw">#include</span> <span class="str">&lt;</span>` });
-      wrapper.appendChild(a);
-      wrapper.appendChild(el('span', { html: `<span class="str">&gt;</span>` }));
-      lines.appendChild(line(wrapper));
-    } else {
-      lines.appendChild(line(
-        `<span class="kw">#include</span> <span class="str">&lt;<a href="${l.url}">${l.label.toLowerCase()}</a>&gt;</span>`
-      ));
-    }
+  lines.appendChild(line(section('Links')));
+  const linkRow = badges(d.links);
+  d.links.forEach((l, i) => {
+    if (!l.scrambled) return;
+    linkRow.children[i].addEventListener('click', e => {
+      e.preventDefault();
+      const s = l.scrambled;
+      const mid = Math.ceil(s.length / 2);
+      const evens = s.slice(0, mid);
+      const odds = s.slice(mid);
+      let result = '';
+      for (let i = 0; i < s.length; i++) {
+        result += i % 2 === 0 ? evens[i >> 1] : odds[i >> 1];
+      }
+      window.location.href = 'mai' + 'lto:' + result;
+    });
   });
-  lines.appendChild(line(cppSectionClose('Links')));
+  lines.appendChild(line(linkRow));
   lines.appendChild(line(null));
 
   // LLM disclaimer
@@ -397,7 +358,7 @@ async function renderPublications() {
       }
       if (!papers.length) return;
 
-      resultsContainer.appendChild(line(`<h3 id="year-${year}"><span class="cm">// ─── </span><span class="num">${year}</span></h3>`));
+      resultsContainer.appendChild(line(yearHeader(year)));
 
       papers.forEach(paper => {
         const wrap = el('div', { className: 'pub-entry' });
@@ -422,14 +383,7 @@ async function renderPublications() {
         venueDiv.innerHTML = venueHTML;
         wrap.appendChild(line(venueDiv));
 
-        const badgeLine = el('div');
-        (paper.links || []).forEach(link => {
-          badgeLine.appendChild(el('a', {
-            className: `badge badge-${link.type || 'doi'}`,
-            href: link.url
-          }, link.label));
-        });
-        if (badgeLine.children.length) wrap.appendChild(line(badgeLine));
+        if (paper.links && paper.links.length) wrap.appendChild(line(badges(paper.links)));
         resultsContainer.appendChild(wrap);
       });
     });
@@ -465,20 +419,17 @@ async function renderProjects() {
 
   lines.appendChild(line(`<span class="kw">#pragma once</span>`));
   lines.appendChild(line(null));
+  lines.appendChild(line(`<h1>Projects</h1>`));
   lines.appendChild(line(`<span class="cm">// see also: <a href="${d.github_url}">github.com/DiamonDinoia</a></span>`));
   lines.appendChild(line(null));
 
-  lines.appendChild(line(cppSection('Projects')));
   d.projects.forEach(proj => {
-    lines.appendChild(line(cppOpen(null, 'Project')));
-    lines.appendChild(line(cppField('name', { url: proj.url, text: proj.name }, true)));
-    lines.appendChild(line(cppField('link', { url: proj.url, text: proj.url.replace(/^https?:\/\//, '') }, true)));
-    lines.appendChild(line(cppField('desc', proj.description)));
-    const langsStr = proj.langs.map(l => `<span class="str">"${l}"</span>`).join(', ');
-    lines.appendChild(line(`&nbsp;&nbsp;.langs = <span class="ty">std::array</span><span class="sep">{</span>${langsStr}<span class="sep">}</span>,`));
-    lines.appendChild(line(cppClose()));
+    const wrap = entry(linkTo(proj.url, proj.name), null, proj.description);
+    const langs = el('div');
+    proj.langs.forEach(l => langs.appendChild(el('span', { className: 'badge badge-lang' }, l)));
+    wrap.appendChild(line(langs));
+    lines.appendChild(wrap);
   });
-  lines.appendChild(line(cppSectionClose('Projects')));
 
   container.appendChild(lines);
 
@@ -501,46 +452,24 @@ async function renderTalks() {
   lines.appendChild(line(null));
 
   if (d.talks && d.talks.length) {
-    lines.appendChild(line(cppSection('Presentations')));
+    lines.appendChild(line(section('Talks')));
     const byYear = {};
     d.talks.forEach(t => { (byYear[t.year] = byYear[t.year] || []).push(t); });
     Object.keys(byYear).sort((a, b) => b - a).forEach(year => {
-      lines.appendChild(line(`<h3><span class="cm">// ── </span><span class="num">${year}</span></h3>`));
+      lines.appendChild(line(yearHeader(year)));
       byYear[year].forEach(talk => {
-        lines.appendChild(line(cppOpen(null, 'Talk')));
-        lines.appendChild(line(cppField('title', talk.title)));
-        if (talk.date) lines.appendChild(line(cppField('date', talk.date)));
-        if (talk.event) lines.appendChild(line(cppField('event', talk.event)));
-        if (talk.org) lines.appendChild(line(cppField('org', talk.org)));
-        if (talk.type) lines.appendChild(line(cppField('type', talk.type)));
-        if (talk.url) lines.appendChild(line(cppField('url', { url: talk.url, text: 'link' }, true)));
-        if (talk.links && talk.links.length) {
-          talk.links.forEach(link => {
-            lines.appendChild(line(cppField(link.label, { url: link.url, text: link.label }, true)));
-          });
-        }
-        lines.appendChild(line(cppClose()));
+        const where = [talk.event, talk.org].filter(Boolean).join(', ');
+        lines.appendChild(entry(linkTo(talk.url, talk.title), meta(where, talk.date, talk.type), null, talk.links));
       });
     });
-    lines.appendChild(line(cppSectionClose('Presentations')));
+    lines.appendChild(line(null));
   }
 
   if (d.lectures && d.lectures.length) {
-    lines.appendChild(line(cppSection('Teaching')));
+    lines.appendChild(line(section('Teaching')));
     d.lectures.forEach(lec => {
-      lines.appendChild(line(cppOpen(null, 'Lecture')));
-      lines.appendChild(line(cppField('title', lec.title)));
-      lines.appendChild(line(cppField('org', lec.org)));
-      lines.appendChild(line(cppField('location', lec.location)));
-      if (lec.url) lines.appendChild(line(cppField('url', { url: lec.url, text: 'link' }, true)));
-      if (lec.links && lec.links.length) {
-        lec.links.forEach(link => {
-          lines.appendChild(line(cppField(link.label, { url: link.url, text: link.label }, true)));
-        });
-      }
-      lines.appendChild(line(cppClose()));
+      lines.appendChild(entry(linkTo(lec.url, lec.title), meta(lec.org, null, lec.location), null, lec.links));
     });
-    lines.appendChild(line(cppSectionClose('Teaching')));
   }
 
   container.appendChild(lines);
@@ -564,13 +493,13 @@ async function renderPersonal() {
   lines.appendChild(line(`<p class="cm">// ${d.headline}</p>`));
   lines.appendChild(line(null));
 
-  d.sections.forEach(section => {
-    lines.appendChild(line(cppSection(section.title)));
-    if (section.content) {
-      lines.appendChild(line(`<p>${section.content}</p>`));
+  d.sections.forEach(sec => {
+    lines.appendChild(line(section(sec.title)));
+    if (sec.content) {
+      lines.appendChild(line(`<p>${sec.content}</p>`));
     }
 
-    (section.items || []).forEach(item => {
+    (sec.items || []).forEach(item => {
       if (item.type === 'quote') {
         lines.appendChild(line(`<span class="cm">// ${item.text}</span>`));
       } else if (item.type === 'text') {
@@ -578,15 +507,16 @@ async function renderPersonal() {
       } else if (item.type === 'image') {
         lines.appendChild(line(`<img src="${item.src}" alt="${item.alt || ''}" style="max-width:100%;border-radius:6px;border:1px solid var(--border);">`));
       } else if (item.type === 'link') {
-        lines.appendChild(line(`<span class="kw">#include</span> <span class="str">&lt;<a href="${item.url}">${item.text}</a>&gt;</span>`));
+        lines.appendChild(line(`<a href="${item.url}">${item.text}</a>`));
       } else if (item.type === 'struct') {
-        lines.appendChild(line(cppOpen(null, item.struct)));
-        item.fields.forEach(f => lines.appendChild(line(cppField(f.name, f.url ? { url: f.url, text: f.value } : f.value, !!f.url))));
-        lines.appendChild(line(cppClose()));
+        // First field is the title, the field with a url is its link, the rest are the date line.
+        const [first, ...rest] = item.fields;
+        const link = item.fields.find(f => f.url);
+        const when = rest.filter(f => !f.url).map(f => f.value).join(', ');
+        lines.appendChild(entry(linkTo(link && link.url, first.value), meta(null, when)));
       }
     });
-
-    lines.appendChild(line(cppSectionClose(section.title)));
+    lines.appendChild(line(null));
   });
 
   container.appendChild(lines);
@@ -604,16 +534,13 @@ async function renderBlog() {
   const lines = el('div', { className: 'lines' });
   lines.appendChild(line(`<span class="kw">#pragma once</span>`));
   lines.appendChild(line(null));
-  lines.appendChild(line(cppSection('Blog')));
+  lines.appendChild(line(`<h1>Blog</h1>`));
   setTitlePath('~/blog.hpp');
 
   const slug = new URLSearchParams(location.search).get('post');
   if (!slug) {
     posts.forEach(p => {
-      lines.appendChild(line(cppOpen(null, 'Post')));
-      lines.appendChild(line(cppField('title', { url: `blog.html?post=${p.slug}`, text: p.title }, true)));
-      lines.appendChild(line(cppField('date', p.date)));
-      lines.appendChild(line(cppClose()));
+      lines.appendChild(entry(linkTo(`blog.html?post=${p.slug}`, p.title), meta(null, p.date)));
     });
   } else {
     const post = posts.find(p => p.slug === slug);
@@ -643,7 +570,6 @@ async function renderBlog() {
     }
   }
 
-  lines.appendChild(line(cppSectionClose('Blog')));
   container.appendChild(lines);
   renderStatus(['marco_barbone', 'main', 'UTF-8'], '', '');
 }
