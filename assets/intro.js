@@ -121,19 +121,16 @@ async function runIntro() {
   // Force-replay when arriving via the intro.sh tab (?intro=1).
   var forceIntro = /[?&]intro=1\b/.test(window.location.search);
   if (forceIntro) {
-    sessionStorage.removeItem('intro-seen');
     // Clean up the URL so a refresh doesn't replay forever.
     history.replaceState(null, '', window.location.pathname);
   }
 
-  // Skip on refresh (type === 'reload'), show on fresh navigation (type === 'navigate')
-  var navEntry = performance.getEntriesByType('navigation')[0];
-  var isReload = navEntry && navEntry.type === 'reload';
-
-  if (!forceIntro && (isReload || sessionStorage.getItem('intro-seen'))) {
+  if (!forceIntro && /(?:^|; )intro-seen=1(?:;|$)/.test(document.cookie)) {
     document.getElementById('intro-overlay').remove();
     return;
   }
+  // Set on start, so a reload during the intro does not replay it. One year.
+  document.cookie = 'intro-seen=1; max-age=31536000; path=/; SameSite=Lax';
 
   const overlay = document.getElementById('intro-overlay');
   const messages = document.getElementById('oc-messages');
@@ -237,6 +234,4 @@ async function runIntro() {
   overlay.classList.add('oc-fadeout');
   await sleep(skipped ? 200 : 700);
   overlay.remove();
-
-  sessionStorage.setItem('intro-seen', '1');
 }
