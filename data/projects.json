@@ -125,7 +125,7 @@
         "C++"
       ],
       "description": "C++ tensors with broadcasting and lazy computing",
-      "stars": 3774
+      "stars": 3775
     },
     {
       "name": "CaImAn",
@@ -956,21 +956,21 @@
       "stars": 10
     },
     {
-      "name": "benchmarks",
-      "url": "https://github.com/TRIQS/benchmarks",
-      "langs": [
-        "Jupyter Notebook"
-      ],
-      "description": "A set of impurity solver benchmarks for different physical condensed-matter related systems",
-      "stars": 10
-    },
-    {
       "name": "modest",
       "url": "https://github.com/TRIQS/modest",
       "langs": [
         "C++"
       ],
       "description": "Modular Electronic Structure Toolkit. Supported by the Flatiron Institute.",
+      "stars": 10
+    },
+    {
+      "name": "benchmarks",
+      "url": "https://github.com/TRIQS/benchmarks",
+      "langs": [
+        "Jupyter Notebook"
+      ],
+      "description": "A set of impurity solver benchmarks for different physical condensed-matter related systems",
       "stars": 10
     },
     {
@@ -1154,21 +1154,21 @@
       "stars": 6
     },
     {
-      "name": "psyphy",
-      "url": "https://github.com/flatironinstitute/psyphy",
-      "langs": [
-        "Python"
-      ],
-      "description": "Active-learning-driven adaptive experiments in psychophysics.",
-      "stars": 6
-    },
-    {
       "name": "c2py",
       "url": "https://github.com/flatironinstitute/c2py",
       "langs": [
         "C++"
       ],
       "description": "Clair/c2py low level library",
+      "stars": 6
+    },
+    {
+      "name": "psyphy",
+      "url": "https://github.com/flatironinstitute/psyphy",
+      "langs": [
+        "Python"
+      ],
+      "description": "Active-learning-driven adaptive experiments in psychophysics.",
       "stars": 6
     },
     {
@@ -1208,21 +1208,21 @@
       "stars": 6
     },
     {
-      "name": "xca",
-      "url": "https://github.com/TRIQS/xca",
-      "langs": [
-        "C++"
-      ],
-      "description": "TRIQS arbitrary Crossing Approximation (XCA) impurity solver",
-      "stars": 6
-    },
-    {
       "name": "h5",
       "url": "https://github.com/TRIQS/h5",
       "langs": [
         "C++"
       ],
       "description": "A high-level C++ interface to the hdf5 library. Supported by the Flatiron Institute.",
+      "stars": 6
+    },
+    {
+      "name": "xca",
+      "url": "https://github.com/TRIQS/xca",
+      "langs": [
+        "C++"
+      ],
+      "description": "TRIQS arbitrary Crossing Approximation (XCA) impurity solver",
       "stars": 6
     },
     {
@@ -1287,21 +1287,21 @@
       "stars": 5
     },
     {
-      "name": "Nevanlinna",
-      "url": "https://github.com/TRIQS/Nevanlinna",
-      "langs": [
-        "C++"
-      ],
-      "description": "Nevanlinna analytical continuation using TRIQS. Supported by the Flatiron Institute.",
-      "stars": 5
-    },
-    {
       "name": "mpi",
       "url": "https://github.com/TRIQS/mpi",
       "langs": [
         "C++"
       ],
       "description": "A high-level C++ interface to the Message Passing Interface. Supported by the Flatiron Institute.",
+      "stars": 5
+    },
+    {
+      "name": "Nevanlinna",
+      "url": "https://github.com/TRIQS/Nevanlinna",
+      "langs": [
+        "C++"
+      ],
+      "description": "Nevanlinna analytical continuation using TRIQS. Supported by the Flatiron Institute.",
       "stars": 5
     },
     {
@@ -1575,21 +1575,21 @@
       "stars": 3
     },
     {
-      "name": "itertools",
-      "url": "https://github.com/TRIQS/itertools",
-      "langs": [
-        "C++"
-      ],
-      "description": "A C++ library that provides functionality to create and adapt C++ ranges. Supported by the Flatiron Institute.",
-      "stars": 3
-    },
-    {
       "name": "app4triqs",
       "url": "https://github.com/TRIQS/app4triqs",
       "langs": [
         "CMake"
       ],
       "description": "A skeleton for TRIQS-based applications",
+      "stars": 3
+    },
+    {
+      "name": "itertools",
+      "url": "https://github.com/TRIQS/itertools",
+      "langs": [
+        "C++"
+      ],
+      "description": "A C++ library that provides functionality to create and adapt C++ ranges. Supported by the Flatiron Institute.",
       "stars": 3
     },
     {
