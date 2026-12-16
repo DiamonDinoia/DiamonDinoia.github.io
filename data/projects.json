@@ -125,7 +125,7 @@
         "C++"
       ],
       "description": "C++ tensors with broadcasting and lazy computing",
-      "stars": 3775
+      "stars": 3776
     },
     {
       "name": "CaImAn",
@@ -134,7 +134,7 @@
         "Python"
       ],
       "description": "Computational toolbox for large scale Calcium Imaging Analysis, including movie handling, motion correction, source extraction, spike deconvolution and result visualization.",
-      "stars": 742
+      "stars": 741
     },
     {
       "name": "xtensor-python",
