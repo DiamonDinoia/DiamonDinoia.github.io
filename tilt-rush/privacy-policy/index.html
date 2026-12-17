@@ -60,7 +60,7 @@
   <main>
     <div class="card">
       <h1>Tilt Rush Privacy Policy</h1>
-      <p class="muted">Last updated: September 23, 2026</p>
+      <p class="muted">Last updated: November 12, 2026</p>
 
       <p>Tilt Rush is a mobile game developed by Marco Barbone ("we", "us", or "our"). This Privacy Policy explains how Tilt Rush handles user data.</p>
 
@@ -70,6 +70,9 @@
         <li>Google Play Games Services data, such as your Play Games player ID, display name, authentication status, and leaderboard score submissions, if you choose to sign in.</li>
         <li>App diagnostics and analytics data through Firebase, such as crash reports, device/app version information, and usage events, when Firebase services are enabled in the app build.</li>
         <li>Advertising data processed by Google AdMob and its ad partners, which may include the Android advertising ID, other device identifiers, IP address, and ad interaction data.</li>
+        <li>The Contact form sends the message and an optional reply email to the developer through Firebase and Gmail.</li>
+        <li>Feedback includes the app version, device model, Android version, and a random support ID that also identifies Crashlytics reports.</li>
+        <li>The feedback service uses a hash of the network address to limit email requests.</li>
       </ul>
 
       <h2>How We Use Data</h2>
@@ -78,6 +81,7 @@
         <li>Submit leaderboard scores and open the Google Play Games leaderboard.</li>
         <li>Diagnose crashes and improve game stability and gameplay quality.</li>
         <li>Measure basic gameplay usage and feature performance.</li>
+        <li>The developer uses feedback and its diagnostic details to correct defects and reply to suggestions.</li>
         <li>Display and measure ads, including personalized ads where permitted by your choices and applicable law.</li>
       </ul>
 
@@ -91,6 +95,8 @@
         <li>Leaderboard-related data submitted through Google Play Games is processed by Google.</li>
         <li>Analytics and crash diagnostics sent through Firebase are processed by Google.</li>
         <li>Advertising data sent through AdMob is processed by Google and its ad partners.</li>
+        <li>Gmail stores feedback emails in the developer mailbox. Feedback text and reply addresses do not enter analytics events.</li>
+        <li>The feedback service schedules rate-limit records for deletion after their expiry. Firestore can delay deletion.</li>
       </ul>
 
       <h2>Data Retention</h2>
@@ -103,6 +109,8 @@
         <li>Clear local app data through your device settings.</li>
         <li>Uninstall the app at any time.</li>
         <li>Where required, review your ad privacy choices in the consent form or the in-app privacy options.</li>
+        <li>The Contact form works without a reply email. A reply needs a reply email.</li>
+        <li>App removal or data removal resets the support ID. Android backup does not copy this ID to another device.</li>
       </ul>
 
       <h2>Children's Privacy</h2>
@@ -112,7 +120,8 @@
       <p>We take reasonable steps to reduce unnecessary data collection and use platform services for leaderboard, analytics, and crash reporting.</p>
 
       <h2>Contact</h2>
-      <p>For privacy questions, contact us at <a href="mailto:diamondinoia@gmail.com">diamondinoia@gmail.com</a>.</p>
+      <p>The Contact button on the main screen opens the feedback form for privacy questions and data deletion requests.</p>
+      <p>Feedback emails remain in the developer mailbox until the developer removes them or completes a deletion request.</p>
 
       <h2>Third-Party Services</h2>
       <p>
