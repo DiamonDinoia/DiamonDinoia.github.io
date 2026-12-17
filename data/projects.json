@@ -93,6 +93,14 @@
       "description": "Searchable SIMD intrinsic reference with CLI, TUI, LSP, and web interfaces."
     },
     {
+      "name": "learn-anything",
+      "url": "https://diamondinoia.com/learn-anything",
+      "langs": [
+        "Python"
+      ],
+      "description": "An AI tutor that does not give you the answer. An agent skill that finds your level, asks one question at a time, and schedules review."
+    },
+    {
       "name": "numbl",
       "url": "https://github.com/flatironinstitute/numbl",
       "langs": [

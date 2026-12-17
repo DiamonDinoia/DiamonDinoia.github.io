@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>learn-anything: an AI tutor that does not give you the answer</title>
+  <meta name="description" content="Turn your AI into a tutor. It finds your level, asks one question at a time, and checks that you remember. Free, for any topic.">
+  <meta property="og:title" content="learn-anything">
+  <meta property="og:description" content="An AI tutor that does not give you the answer. Free, for any topic.">
+  <meta property="og:url" content="https://diamondinoia.com/learn-anything">
+  <link rel="canonical" href="https://diamondinoia.com/learn-anything">
+  <link rel="stylesheet" href="assets/style.css?v=lay1">
+  <style>.prompt { white-space: pre-wrap; }</style>
+</head>
+<body>
+
+  <div class="title-bar">
+    <div class="traffic-lights">
+      <span class="red"></span><span class="yellow"></span><span class="green"></span>
+    </div>
+    <span class="path" id="title-path">marco_barbone — ~/learn-anything.md</span>
+  </div>
+
+  <nav class="tab-bar">
+    <a href="index.html">about.hpp</a>
+    <a href="publications.html">papers.hpp</a>
+    <a href="talks.html">talks.hpp</a>
+    <a href="projects.html">projects.hpp</a>
+    <a href="blog.html">blog.hpp</a>
+    <a href="personal.html">personal.hpp</a>
+    <a href="https://store.diamondinoia.com" target="_blank" rel="noopener">store.hpp</a>
+    <a href="index.html?intro=1" class="tab-intro">intro.sh</a>
+    <div class="tab-search">
+      <span class="tab-search-icon">grep</span>
+      <input type="text" id="global-search" placeholder="search all..." autocomplete="off">
+    </div>
+  </nav>
+  <div class="search-results" id="search-results"></div>
+
+  <main class="editor">
+
+    <div class="editor-content">
+      <article class="article">
+        <h1>learn-anything</h1>
+        <p>An AI tutor that does not give you the answer. It asks you questions until you can find the answer yourself. It is free, and you can use it for any topic, from statistics to cooking.</p>
+
+        <h2>Try it now</h2>
+        <p>There is nothing to install. Copy this short version into your favourite chatbot, and replace <code>[topic]</code> with what you want to learn.</p>
+        <pre class="prompt"><code id="prompt">Teach me [topic]. First, ask me 3 to 5 questions, one at a time, to find my level. Do not teach me anything yet. Then teach me by asking questions, one per message. When I am wrong, do not give me the answer, ask me a simpler question. When I am right, sometimes ask me to defend my answer. Make it harder only after I get it right twice. From time to time, go back to something we already covered, without warning me.</code></pre>
+        <button class="year-pill active" id="copy" type="button">Copy the prompt</button>
+
+        <h2>What a lesson looks like</h2>
+        <p>Ask a normal chatbot why bread rises, and you get an explanation about yeast. A tutor asks you: "You make two identical doughs and put one in the fridge. What happens to each one, and why?"</p>
+        <ul>
+          <li>It starts with a few questions to find out what you already know.</li>
+          <li>It splits the topic into smaller skills, each with a level from 0 (never heard of it) to 5 (can teach it).</li>
+          <li>It asks one question at a time. When you are wrong, you get a simpler question. It explains only after two or three failed attempts.</li>
+          <li>You go up a level only after you prove it more than once.</li>
+        </ul>
+        <p>Stuck or in a hurry? Write "just tell me", and it answers that question. "Harder", "easier" and "show progress" work too.</p>
+
+        <h2>What the full version adds</h2>
+        <ul>
+          <li><strong>Sources.</strong> With web access, it collects good sources first and takes the correct answer from them before it asks you the question.</li>
+          <li><strong>Practical skills.</strong> You can show your work with a measurement, a photo, or the opinion of someone else. Saying "it came out great" does not count as proof!</li>
+          <li><strong>Memory.</strong> It keeps a record of your answers and works out when to ask you each question again.</li>
+        </ul>
+
+        <h2>Install the full version</h2>
+        <p>For Claude Code:</p>
+        <pre><code>claude plugin marketplace add DiamonDinoia/skill-learn-anything
+claude plugin install learn-anything@learn-anything --scope user</code></pre>
+        <p>For Codex:</p>
+        <pre><code>codex plugin marketplace add DiamonDinoia/skill-learn-anything
+codex plugin add learn-anything@learn-anything</code></pre>
+        <p>Then write "teach me", followed by the topic. The memory needs Python 3.10 or newer.</p>
+        <p>With a plain chatbot, you can paste <a href="https://github.com/DiamonDinoia/skill-learn-anything/blob/main/skills/learn-anything/SKILL.md">the full instructions</a> into the chat. There, the memory is a block of text that you save and paste back next time.</p>
+
+        <h2>Does it work?</h2>
+        <p>Nobody has tested this skill in a study. Many of its rules come from research on how people learn, and <a href="https://github.com/DiamonDinoia/skill-learn-anything/blob/main/skills/learn-anything/references/research.md">the research notes</a> say what each study shows, what it does not, and which rules have no study behind them.</p>
+
+        <h2>Credit</h2>
+        <p>The method builds on <a href="https://github.com/janestreet/agent_skills">socratic-tutor by Jane Street</a>, published under the MIT licence. The code of learn-anything is <a href="https://github.com/DiamonDinoia/skill-learn-anything">on GitHub</a>, under the same licence.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="status-bar" id="status-bar"></footer>
+
+  <script src="assets/render.js?v=lay1"></script>
+  <script>
+    renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia/skill-learn-anything');
+    document.getElementById('copy').addEventListener('click', async e => {
+      const button = e.currentTarget;
+      await navigator.clipboard.writeText(document.getElementById('prompt').textContent);
+      button.textContent = 'Copied';
+    });
+  </script>
+</body>
+</html>
