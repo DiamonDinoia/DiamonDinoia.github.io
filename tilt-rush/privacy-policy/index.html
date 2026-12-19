@@ -60,7 +60,7 @@
   <main>
     <div class="card">
       <h1>Tilt Rush Privacy Policy</h1>
-      <p class="muted">Last updated: November 12, 2026</p>
+      <p class="muted">Last updated: December 19, 2026</p>
 
       <p>Tilt Rush is a mobile game developed by Marco Barbone ("we", "us", or "our"). This Privacy Policy explains how Tilt Rush handles user data.</p>
 
@@ -73,6 +73,7 @@
         <li>The Contact form sends the message and an optional reply email to the developer through Firebase and Gmail.</li>
         <li>Feedback includes the app version, device model, Android version, and a random support ID that also identifies Crashlytics reports.</li>
         <li>The feedback service uses a hash of the network address to limit email requests.</li>
+        <li>When a run sets a new personal best, the app sends a run record to the developer through Firebase. A run record holds the tilt and the time step of each frame, the random seed of the run, the start position of the ship, the number of runs finished on the device, the screen size in pixels, the score, the run time, the app version, and the upload time. It holds no player ID, device ID, or account name. The developer can match a record to a leaderboard entry by its score.</li>
       </ul>
 
       <h2>How We Use Data</h2>
@@ -81,12 +82,13 @@
         <li>Submit leaderboard scores and open the Google Play Games leaderboard.</li>
         <li>Diagnose crashes and improve game stability and gameplay quality.</li>
         <li>Measure basic gameplay usage and feature performance.</li>
+        <li>Replay best runs to check leaderboard scores and to reproduce game defects.</li>
         <li>The developer uses feedback and its diagnostic details to correct defects and reply to suggestions.</li>
         <li>Display and measure ads, including personalized ads where permitted by your choices and applicable law.</li>
       </ul>
 
       <h2>Data Sharing</h2>
-      <p>Tilt Rush may share limited data with Google Play Games Services, Firebase Analytics, Firebase Crashlytics, Google AdMob, and its advertising partners for the purposes described above. We do not sell personal data.</p>
+      <p>Tilt Rush may share limited data with Google Play Games Services, Firebase Analytics, Firebase Crashlytics, Firebase Firestore, Google AdMob, and its advertising partners for the purposes described above. We do not sell personal data.</p>
 
       <h2>Data Storage</h2>
       <ul>
@@ -97,6 +99,7 @@
         <li>Advertising data sent through AdMob is processed by Google and its ad partners.</li>
         <li>Gmail stores feedback emails in the developer mailbox. Feedback text and reply addresses do not enter analytics events.</li>
         <li>The feedback service schedules rate-limit records for deletion after their expiry. Firestore can delay deletion.</li>
+        <li>Firebase Firestore stores run records. The developer keeps them while they are needed to check leaderboard scores, and deletes them after that.</li>
       </ul>
 
       <h2>Data Retention</h2>
@@ -107,6 +110,7 @@
         <li>Choose whether to sign in to Google Play Games.</li>
         <li>Stop using leaderboard features by not signing in to Google Play Games.</li>
         <li>Clear local app data through your device settings.</li>
+        <li>Run records are sent with or without a Play Games sign-in. A record has no identifier, so the developer cannot find the records of one player.</li>
         <li>Uninstall the app at any time.</li>
         <li>Where required, review your ad privacy choices in the consent form or the in-app privacy options.</li>
         <li>The Contact form works without a reply email. A reply needs a reply email.</li>

@@ -1,6 +1,6 @@
 # Privacy Policy for Tilt Rush
 
-Last updated: November 12, 2026
+Last updated: December 19, 2026
 
 Tilt Rush is a mobile game developed by Marco Barbone ("we", "us", or "our").
 
@@ -17,6 +17,7 @@ Tilt Rush may process the following data:
 - The Contact form sends the message and an optional reply email to the developer through Firebase and Gmail.
 - Feedback includes the app version, device model, Android version, and a random support ID that also identifies Crashlytics reports.
 - The feedback service uses a hash of the network address to limit email requests.
+- When a run sets a new personal best, the app sends a run record to the developer through Firebase. A run record holds the tilt and the time step of each frame, the random seed of the run, the start position of the ship, the number of runs finished on the device, the screen size in pixels, the score, the run time, the app version, and the upload time. It holds no player ID, device ID, or account name. The developer can match a record to a leaderboard entry by its score.
 
 ## How We Use Data
 
@@ -26,6 +27,7 @@ We use data to:
 - Submit leaderboard scores and open the Google Play Games leaderboard.
 - Diagnose crashes and improve game stability and gameplay quality.
 - Measure basic gameplay usage and feature performance.
+- Replay best runs to check leaderboard scores and to reproduce game defects.
 - The developer uses feedback and its diagnostic details to correct defects and reply to suggestions.
 - Display and measure ads, including personalized ads where permitted by your choices and applicable law.
 
@@ -36,6 +38,7 @@ Tilt Rush may share limited data with third-party service providers used by the 
 - Google Play Games Services, for authentication and leaderboard features.
 - Firebase Analytics, for app analytics.
 - Firebase Crashlytics, for crash reporting and diagnostics.
+- Firebase Firestore, for run records.
 - Google AdMob and its advertising partners, for serving and measuring ads.
 
 We do not sell personal data.
@@ -49,6 +52,7 @@ We do not sell personal data.
 - Advertising data sent through AdMob is processed by Google and its ad partners.
 - Gmail stores feedback emails in the developer mailbox. Feedback text and reply addresses do not enter analytics events.
 - The feedback service schedules rate-limit records for deletion after their expiry. Firestore can delay deletion.
+- Firebase Firestore stores run records. The developer keeps them while they are needed to check leaderboard scores, and deletes them after that.
 
 ## Data Retention
 
@@ -62,6 +66,7 @@ You can:
 - Choose whether to sign in to Google Play Games.
 - Stop using leaderboard features by not signing in to Google Play Games.
 - Clear local app data through your device settings.
+- Run records are sent with or without a Play Games sign-in. A record has no identifier, so the developer cannot find the records of one player.
 - Uninstall the app at any time.
 - Where required, review your ad privacy choices in the consent form or the in-app privacy options.
 - The Contact form works without a reply email. A reply needs a reply email.
