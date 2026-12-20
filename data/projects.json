@@ -1860,15 +1860,6 @@
       "stars": 1
     },
     {
-      "name": "skill-dedup",
-      "url": "https://github.com/DiamonDinoia/skill-dedup",
-      "langs": [
-        "Python"
-      ],
-      "description": "Find duplicated code and text in agent work before review: a CLI and Stop hook for Claude Code, Codex and Hermes",
-      "stars": 1
-    },
-    {
       "name": "cpp-learning",
       "url": "https://github.com/DiamonDinoia/cpp-learning",
       "langs": [
@@ -2203,6 +2194,15 @@
       ],
       "description": "A simple implementation of a single-band interaction-expansion QMC impurity solver",
       "stars": 1
+    },
+    {
+      "name": "skill-dedup",
+      "url": "https://github.com/DiamonDinoia/skill-dedup",
+      "langs": [
+        "Python"
+      ],
+      "description": "Find duplicated code and text in agent work before review: a CLI and Stop hook for Claude Code, Codex and Hermes",
+      "stars": 0
     },
     {
       "name": "skill-learn-anything",
