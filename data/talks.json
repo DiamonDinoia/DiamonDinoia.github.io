@@ -32,7 +32,8 @@
       "links": [
         { "label": "page", "url": "https://diamondinoia.com/cppcon26/", "type": "code" },
         { "label": "slides", "url": "https://diamondinoia.com/cppcon26/slides.html", "type": "slides" },
-        { "label": "code", "url": "https://github.com/DiamonDinoia/cppcon26", "type": "code" }
+        { "label": "code", "url": "https://github.com/DiamonDinoia/cppcon26", "type": "code" },
+        { "label": "video", "url": "https://www.youtube.com/watch?v=LoLM-pGgyzI", "type": "video" }
       ]
     },
     {
