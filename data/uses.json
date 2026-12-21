@@ -1,0 +1,743 @@
+{
+  "headline": "BEWARE: these are Amazon affiliate links. If you do not like Amazon, or you do not want to support me, do not use them! I tried to add the original producer link where I could find it. If one is missing, contact me and I will add it. As an Amazon Associate I earn from qualifying purchases.",
+  "sections": [
+    {
+      "title": "Programming and math",
+      "items": [
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "The Art of Writing Efficient Programs"
+            },
+            {
+              "name": "by",
+              "value": "Fedor Pikus"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0gG5SkAX"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.packtpub.com/en-us/product/the-art-of-writing-efficient-programs-9781800208117"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "C++ High Performance (2nd Edition)"
+            },
+            {
+              "name": "by",
+              "value": "Andrist and Sehr"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0hLZvxLC"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.packtpub.com/en-us/product/c-high-performance-9781839216541"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Numerical Linear Algebra (Twenty-Fifth Anniversary Edition)"
+            },
+            {
+              "name": "by",
+              "value": "Trefethen and Bau"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B03znsMHX"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://epubs.siam.org/doi/book/10.1137/1.9781611977165"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Operating Systems: Principles and Practice"
+            },
+            {
+              "name": "by",
+              "value": "Anderson and Dahlin"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0dgSVLtU"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.recursivebooks.com/"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Mathematical Recreations (Dover, Second Revised Edition)"
+            },
+            {
+              "name": "by",
+              "value": "Maurice Kraitchik"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B04Bn8sIx"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Algorithms to Live By"
+            },
+            {
+              "name": "by",
+              "value": "Christian and Griffiths"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0jl2YyuE"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://us.macmillan.com/books/9781627790369/algorithmstoliveby/"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "A Mind for Numbers"
+            },
+            {
+              "name": "by",
+              "value": "Barbara Oakley"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B06gW3aoS"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.penguinrandomhouse.com/books/314056/a-mind-for-numbers-by-barbara-oakley-phd/9780399165245"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "The Art of Computer Programming, Volumes 1-4B, Boxed Set"
+            },
+            {
+              "name": "by",
+              "value": "Donald Knuth"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B03yuMHip"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.informit.com/store/art-of-computer-programming-volumes-1-4b-boxed-set-9780137935109"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Fiction",
+      "items": [
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "The Three-Body Problem"
+            },
+            {
+              "name": "by",
+              "value": "Liu Cixin"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0egGVhKD"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://us.macmillan.com/books/9780765382030/thethreebodyproblem/"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "The Dark Forest"
+            },
+            {
+              "name": "by",
+              "value": "Liu Cixin"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B04gX8CCs"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://us.macmillan.com/books/9780765386694/thedarkforest/"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Death's End"
+            },
+            {
+              "name": "by",
+              "value": "Liu Cixin"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B061BUkqN"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://us.macmillan.com/books/9780765386632/deathsend/"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "The Player of Games"
+            },
+            {
+              "name": "by",
+              "value": "Iain M. Banks"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B09rHHwRX"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.hachettebookgroup.com/titles/iain-m-banks/the-player-of-games/9780316095860/"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "2001: A Space Odyssey"
+            },
+            {
+              "name": "by",
+              "value": "Arthur C. Clarke"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0bAmcB7q"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.penguinrandomhouse.com/books/538851/2001-a-space-odyssey-by-arthur-c-clarke/9780143111573"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "The Complete Hitchhiker's Guide to the Galaxy Boxset"
+            },
+            {
+              "name": "by",
+              "value": "Douglas Adams"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0imxKOvO"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.panmacmillan.com/authors/douglas-adams/the-complete-hitchhikers-guide-to-the-galaxy-boxset/9781529044195"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Nonfiction",
+      "items": [
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Sapiens: A Brief History of Humankind"
+            },
+            {
+              "name": "by",
+              "value": "Yuval Noah Harari"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0g9Lpaz4"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.harpercollins.com/products/sapiens-yuval-noah-harari"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "The Little Book of Common Sense Investing"
+            },
+            {
+              "name": "by",
+              "value": "John Bogle"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0bS6DZka"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.wiley.com/en-us/The+Little+Book+of+Common+Sense+Investing%3A+The+Only+Way+to+Guarantee+Your+Fair+Share+of+Stock+Market+Returns%2C+10th+Anniversary+Edition-p-9781119404507"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Mindset - Updated Edition"
+            },
+            {
+              "name": "by",
+              "value": "Carol Dweck"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0g0MVPss"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.penguinrandomhouse.com/books/44330/mindset-by-carol-s-dweck-phd/9780345472328/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Coffee and kitchen",
+      "items": [
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Flair Classic with Pressure Kit"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0dHOKJ2V"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://flairespresso.com/products/the-flair-classic"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Nessus WDT Espresso Distribution Tool"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0bZ0qzAj"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "S SATC Diamond Sharpening Stone 400/1000"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0chdXt2L"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Pentole Agnelli Aluinox 28 cm pan"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B05BUNsYO"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.pentoleagnelli.it/prodotto/padella-in-aluinox-5ply-lucido-con-1-manico-in-acciaio-inox/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Audio and music",
+      "items": [
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Solid State Logic SSL 2 MKII audio interface"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0dmP2HnF"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://solidstatelogic.com/products/ssl-2-mkii"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "M-Audio BX5 D3 studio monitors (pair)"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0aKNpbPj"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.m-audio.com/monitors-headphones/bx5d3.html"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Douk Audio NS-13G MAX amplifier"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0fyvky7D"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://doukaudio.com/products/douk-audio-ns-13g-max-hifi-mini-2-channel-stereo-audio-amplifier-class-d-power-amp-with-phono-300w-2"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Seiko SQ60 Metronome"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0htU4p6R"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://music.sii.co.jp/en/products/metronome/sq60/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Photo",
+      "items": [
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Sony Alpha 7 IV (with 28-70mm kit)"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B08tr5Rc7"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://electronics.sony.com/imaging/interchangeable-lens-cameras/all-interchangeable-lens-cameras/p/ilce7m4k-b"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Sony FE 24-105mm f/4 G OSS (SEL24105G/2)"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://www.amazon.com/dp/B07X7KL6JM?tag=diamondinoia-20"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Datacolor Spyder (2024 Version)"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B04PebBv2"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.datacolor.com/spyder/products/spyder/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Desk and computing",
+      "items": [
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "AOC Q27G3XMN 27\" Mini LED Gaming Monitor"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0dXVeUpS"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.aoc.com/us/gaming/monitors/q27g3xmn"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "ASUS ProArt Display 27\" PA278CV"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B02pYphJ2"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.asus.com/us/displays-desktops/monitors/proart/proart-display-pa278cv/"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "GL.iNet Flint 2 (GL-MT6000) router"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0emezmwT"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://www.gl-inet.com/products/gl-mt6000/"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "Anker 9-in-1 desktop charger"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0f4TM65Y"
+            }
+          ]
+        },
+        {
+          "type": "struct",
+          "struct": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "value": "AOOSTAR WTR PRO (4+2 bay NAS, AMD Ryzen 7 5825U, barebone)"
+            },
+            {
+              "name": "link",
+              "value": "amazon",
+              "url": "https://link.amazon/B0f9HnNW5"
+            },
+            {
+              "name": "direct",
+              "value": "manufacturer",
+              "url": "https://aoostar.com/products/aoostar-wtr-pro-4-bay-90t-storage-amd-ryzen-7-5825u-nas-mini-pc-support-2-5-3-5-hdd-%E5%A4%8D%E5%88%B6"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

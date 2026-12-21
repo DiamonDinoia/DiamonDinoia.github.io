@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Things I use — Marco Barbone</title>
+  <link rel="stylesheet" href="assets/style.css?v=lay1">
+</head>
+<body>
+
+  <div class="title-bar">
+    <div class="traffic-lights">
+      <span class="red"></span><span class="yellow"></span><span class="green"></span>
+    </div>
+    <span class="path" id="title-path">marco_barbone — ~/uses.hpp</span>
+  </div>
+
+  <nav class="tab-bar">
+    <a href="index.html">about.hpp</a>
+    <a href="publications.html">papers.hpp</a>
+    <a href="talks.html">talks.hpp</a>
+    <a href="projects.html">projects.hpp</a>
+    <a href="blog.html">blog.hpp</a>
+    <a href="personal.html" class="active">personal.hpp</a>
+    <a href="https://store.diamondinoia.com" target="_blank" rel="noopener">store.hpp</a>
+    <a href="index.html?intro=1" class="tab-intro">intro.sh</a>
+    <div class="tab-search">
+      <span class="tab-search-icon">grep</span>
+      <input type="text" id="global-search" placeholder="search all..." autocomplete="off">
+    </div>
+  </nav>
+  <div class="search-results" id="search-results"></div>
+
+  <main class="editor">
+
+    <div class="editor-content" id="content"></div>
+  </main>
+
+  <footer class="status-bar" id="status-bar"></footer>
+
+  <script src="assets/render.js?v=lay3"></script>
+  <script>renderPersonal('data/uses.json', 'Things I use', '~/uses.hpp');</script>
+</body>
+</html>

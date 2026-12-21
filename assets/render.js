@@ -480,8 +480,8 @@ async function renderTalks() {
 
 /* --- Personal Page --- */
 
-async function renderPersonal() {
-  const d = await loadJSON('data/personal.json');
+async function renderPersonal(file = 'data/personal.json', title = 'Personal', path = '~/personal.hpp') {
+  const d = await loadJSON(file);
   const container = document.getElementById('content');
   if (!container) return;
 
@@ -489,7 +489,7 @@ async function renderPersonal() {
 
   lines.appendChild(line(`<span class="kw">#pragma once</span>`));
   lines.appendChild(line(null));
-  lines.appendChild(line('<h1>Personal</h1>'));
+  lines.appendChild(line(`<h1>${title}</h1>`));
   lines.appendChild(line(`<p class="cm">// ${d.headline}</p>`));
   lines.appendChild(line(null));
 
@@ -508,6 +508,12 @@ async function renderPersonal() {
         lines.appendChild(line(`<img src="${item.src}" alt="${item.alt || ''}" style="max-width:100%;border-radius:6px;border:1px solid var(--border);">`));
       } else if (item.type === 'link') {
         lines.appendChild(line(`<a href="${item.url}">${item.text}</a>`));
+      } else if (item.struct === 'Item') {
+        // Plain title, then each url as "(label)", so every shop link is named.
+        const [first, ...rest] = item.fields;
+        const by = rest.filter(f => !f.url).map(f => f.value).join(', ');
+        const links = rest.filter(f => f.url).map(f => `(<a href="${f.url}">${f.value}</a>)`).join(' ');
+        lines.appendChild(entry(`${first.value} ${links}`, meta(null, by)));
       } else if (item.type === 'struct') {
         // First field is the title, the field with a url is its link, the rest are the date line.
         const [first, ...rest] = item.fields;
@@ -522,7 +528,7 @@ async function renderPersonal() {
   container.appendChild(lines);
 
   renderStatus(['marco_barbone', 'main', 'UTF-8'], 'work in progress', '');
-  setTitlePath('~/personal.hpp');
+  setTitlePath(path);
 }
 
 /* --- Blog Page --- */
