@@ -142,7 +142,7 @@
         "Python"
       ],
       "description": "Computational toolbox for large scale Calcium Imaging Analysis, including movie handling, motion correction, source extraction, spike deconvolution and result visualization.",
-      "stars": 741
+      "stars": 742
     },
     {
       "name": "xtensor-python",
