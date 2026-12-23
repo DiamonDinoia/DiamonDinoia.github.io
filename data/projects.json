@@ -1144,6 +1144,15 @@
       "stars": 7
     },
     {
+      "name": "xca",
+      "url": "https://github.com/TRIQS/xca",
+      "langs": [
+        "C++"
+      ],
+      "description": "TRIQS arbitrary Crossing Approximation (XCA) impurity solver",
+      "stars": 7
+    },
+    {
       "name": "xtensor-julia-cookiecutter",
       "url": "https://github.com/xtensor-stack/xtensor-julia-cookiecutter",
       "langs": [
@@ -1222,15 +1231,6 @@
         "C++"
       ],
       "description": "A high-level C++ interface to the hdf5 library. Supported by the Flatiron Institute.",
-      "stars": 6
-    },
-    {
-      "name": "xca",
-      "url": "https://github.com/TRIQS/xca",
-      "langs": [
-        "C++"
-      ],
-      "description": "TRIQS arbitrary Crossing Approximation (XCA) impurity solver",
       "stars": 6
     },
     {
