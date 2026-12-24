@@ -1,6 +1,6 @@
 # Privacy Policy for Tilt Rush
 
-Last updated: December 20, 2026
+Last updated: December 24, 2026
 
 Tilt Rush is a mobile game developed by Marco Barbone ("we", "us", or "our").
 
@@ -25,6 +25,7 @@ We use data to:
 - Diagnose crashes and improve game stability and gameplay quality.
 - Measure basic gameplay usage and feature performance.
 - Replay best runs to check leaderboard scores and to reproduce game defects.
+- Show parts of best runs in the trailer and the store pictures of Tilt Rush. The game draws them again from run records. They show the score, but no player name.
 - Display and measure ads, including personalized ads where permitted by your choices and applicable law.
 
 ## Data Sharing
@@ -46,7 +47,7 @@ We do not sell personal data.
 - Leaderboard-related data submitted through Google Play Games is processed by Google.
 - Analytics and crash diagnostics sent through Firebase are processed by Google.
 - Advertising data sent through AdMob is processed by Google and its ad partners.
-- Firebase Firestore stores run records. The developer keeps them while they are needed to check leaderboard scores, and deletes them after that.
+- Firebase Firestore stores run records. The developer keeps them while they are needed to check leaderboard scores or to make the trailer and the store pictures, and deletes them after that.
 
 ## Data Retention
 
