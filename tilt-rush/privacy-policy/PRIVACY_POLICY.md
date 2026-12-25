@@ -1,6 +1,6 @@
 # Privacy Policy for Tilt Rush
 
-Last updated: December 24, 2026
+Last updated: December 25, 2026
 
 Tilt Rush is a mobile game developed by Marco Barbone ("we", "us", or "our").
 
@@ -12,6 +12,7 @@ Tilt Rush may process the following data:
 
 - Gameplay data such as scores and run history stored locally on the device.
 - Google Play Games Services data, such as your Play Games player ID, display name, authentication status, and leaderboard score submissions, if you choose to sign in.
+- If you sign in to Google Play Games: your game progress. This is the stars you collected, the shop items you own and use, your lifetime totals, the number of your runs, and a random ID for each device. The ID keeps the stars of two devices apart.
 - App diagnostics and analytics data through Firebase, such as crash reports, device/app version information, and usage events, when Firebase services are enabled in the app build.
 - Advertising data processed by Google AdMob and its ad partners, which may include the Android advertising ID, other device identifiers, IP address, and ad interaction data.
 - When a run sets a new personal best, the app sends a run record to the developer through Firebase. A run record holds the tilt and the time step of each frame, the random seed of the run, the start position of the ship, the number of runs finished on the device, the screen size in pixels, the score, the run time, the app version, and the upload time. It holds no player ID, device ID, or account name. The developer can match a record to a leaderboard entry by its score.
@@ -21,6 +22,7 @@ Tilt Rush may process the following data:
 We use data to:
 
 - Save your local game progress and score history.
+- Save your stars and shop items in your Google Play Games account, so that you get them back on a new device.
 - Submit leaderboard scores and open the Google Play Games leaderboard.
 - Diagnose crashes and improve game stability and gameplay quality.
 - Measure basic gameplay usage and feature performance.
@@ -32,7 +34,7 @@ We use data to:
 
 Tilt Rush may share limited data with third-party service providers used by the app:
 
-- Google Play Games Services, for authentication and leaderboard features.
+- Google Play Games Services, for authentication, leaderboard features and saved game progress.
 - Firebase Analytics, for app analytics.
 - Firebase Crashlytics, for crash reporting and diagnostics.
 - Firebase Firestore, for run records.
@@ -45,6 +47,7 @@ We do not sell personal data.
 - Local score history is stored on your device.
 - If Android backup is enabled on your device, some local app data may be backed up by Android.
 - Leaderboard-related data submitted through Google Play Games is processed by Google.
+- If you sign in to Google Play Games, Google also stores your game progress in your Play Games account.
 - Analytics and crash diagnostics sent through Firebase are processed by Google.
 - Advertising data sent through AdMob is processed by Google and its ad partners.
 - Firebase Firestore stores run records. The developer keeps them while they are needed to check leaderboard scores or to make the trailer and the store pictures, and deletes them after that.
@@ -60,6 +63,7 @@ You can:
 
 - Choose whether to sign in to Google Play Games.
 - Stop using leaderboard features by not signing in to Google Play Games.
+- Delete the game progress in your Play Games account under "Delete individual game data" in your Play Games profile (https://play.google.com/games/profile).
 - Clear local app data through your device settings.
 - Run records are sent with or without a Play Games sign-in. A record has no identifier, so the developer cannot find the records of one player.
 - Uninstall the app at any time.
