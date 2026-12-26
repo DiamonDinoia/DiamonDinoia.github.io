@@ -1851,6 +1851,15 @@
       "stars": 2
     },
     {
+      "name": "skill-learn-anything",
+      "url": "https://github.com/DiamonDinoia/skill-learn-anything",
+      "langs": [
+        "Python"
+      ],
+      "description": "Agent skill: teach any topic to a tested level with diagnostics, evidence-graded tests and FSRS spaced review",
+      "stars": 1
+    },
+    {
       "name": "skill-self-improvement",
       "url": "https://github.com/DiamonDinoia/skill-self-improvement",
       "langs": [
@@ -2202,15 +2211,6 @@
         "Python"
       ],
       "description": "Find duplicated code and text in agent work before review: a CLI and Stop hook for Claude Code, Codex and Hermes",
-      "stars": 0
-    },
-    {
-      "name": "skill-learn-anything",
-      "url": "https://github.com/DiamonDinoia/skill-learn-anything",
-      "langs": [
-        "Python"
-      ],
-      "description": "Agent skill: teach any topic to a tested level with diagnostics, evidence-graded tests and FSRS spaced review",
       "stars": 0
     },
     {
