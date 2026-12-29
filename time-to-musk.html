@@ -64,7 +64,7 @@
           <label>Every
             <select id="per"><option value="day">day</option><option value="week" selected>week</option><option value="month">month</option><option value="year">year</option></select></label>
           <label>Elon Musk's fortune (billions of dollars)
-            <input type="number" id="fortune" value="926.5" min="0.000001" step="any" required></label>
+            <input type="number" id="fortune" value="962.5" min="0.000001" step="any" required></label>
         </form>
 
         <div class="answer" id="answer" aria-live="polite">
@@ -85,7 +85,7 @@
 
         <h2>Sources</h2>
         <ul>
-          <li>Elon Musk's fortune: 926.5 billion dollars on 15 December 2026, from the Forbes real-time list, <a href="https://statsandtrends.com/economy/elon-musk-statistics/">as reported by Stats and Trends</a>. It changes every day, so the field can be edited.</li>
+          <li>Elon Musk's fortune: <a href="https://www.forbes.com/profile/elon-musk/">his real-time net worth at Forbes</a>, through the daily copy in <a href="https://github.com/komed3/rtb-api">rtb-api</a>. It changes every day, so this page fills it in for you. You can still type another number.</li>
           <li>US stocks: S&amp;P 500 with dividends, 1928 to 2024, computed from <a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html">the data of Aswath Damodaran, NYU Stern</a>.</li>
           <li>Berkshire Hathaway: gain in the share price a year, 1965 to 2025, from <a href="https://www.berkshirehathaway.com/letters/2025ltr.pdf">its 2025 shareholder letter</a>.</li>
           <li>A promise of high returns with little or no risk is on <a href="https://www.investor.gov/protect-your-investments/fraud/how-avoid-fraud/red-flags-investment-fraud-checklist">the red flags checklist of the SEC</a>, the US market regulator.</li>
@@ -179,6 +179,15 @@
     $('calc').addEventListener('input', update);
     $('calc').addEventListener('submit', e => e.preventDefault());
     update();
+
+    // Forbes blocks reads from other sites, so this reads a daily copy. Last line: date, rank, millions of dollars.
+    // The number in the HTML stays when the copy is not available.
+    fetch('https://raw.githubusercontent.com/komed3/rtb-api/main/api/profile/elon-musk/history')
+      .then(r => r.text())
+      .then(t => {
+        const billions = t.trim().split('\n').pop().split(' ')[2] / 1000;
+        if (billions > 0) { $('fortune').value = billions.toFixed(1); update(); }
+      });
   </script>
 </body>
 </html>
