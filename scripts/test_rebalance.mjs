@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, readSaved, holding, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, readSaved, holding, rateOf, TYPES } from '../assets/rebalance.js';
 
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
 const account = (type, cash, ...holdings) => ({ type, cash, holdings });
@@ -36,6 +36,30 @@ test('a taxable gain stays, up to the losses that offset it', () => {
   const plan = rebalance([0, 0, 1], [account('taxable', 0, gain), account('taxable', 0, fund('B', 1, 2000, 2500))], 'rebalance');
   near([...plan.after, plan.gain], [0, 9000, 3000, 0], 'offset');
   near(rebalance([0, 0, 1], [account('taxable', 0, gain)], 'rebalance', 1500).after, [0, 7000, 3000], 'past losses');
+});
+
+test('an account at 0% is tax free, and one with a rate is not, whatever its type', () => {
+  const held = fund('A', 1, 10000, 5000), half = [0, 0.5, 0.5];
+  near(rebalance(half, [{ ...account('taxable', 0, held), rate: 0 }], 'rebalance').after, [0, 5000, 5000], 'taxable at 0%');
+  near(rebalance(half, [{ ...account('ira', 0, held), rate: 9.3 }], 'rebalance').after, [0, 10000, 0], 'a rate in an IRA');
+  near(rebalance(half, [{ ...account('taxable', 0, held), rate: null }], 'rebalance').after, [0, 10000, 0], 'empty rate');
+});
+
+test('mode taxed reaches the target with the smallest tax', () => {
+  const go = (losses, ...accounts) => rebalance([0, 0.5, 0.5], accounts, 'taxed', losses);
+  const at = (rate, ...holdings) => ({ ...account('taxable', 0, ...holdings), rate });
+  const held = fund('A', 1, 10000, 5000);                   // selling 5000 brings a gain of 2500
+  const one = go(0, account('taxable', 0, held));
+  near([...one.after, one.gain, one.tax], [0, 5000, 5000, 2500, 375], 'the usual 15%');
+  near([go(0, at(20, held)).tax, go(500, at(20, held)).tax, go(2500, at(20, held)).tax], [500, 400, 0], 'typed rate, past losses');
+  // The sale comes from the account with the lower rate.
+  const two = go(0, at(30, held), at(10, fund('C', 1, 10000, 5000)));
+  near([two.tax, two.sells.find(t => t.fund === 'C').amount], [500, 10000], 'lower rate first');
+  // A loss at 30% cancels a gain at 10%, and a loss at 10% does not cancel one at 30%.
+  const gain = fund('A', 1, 5000, 4000), loss = fund('B', 1, 5000, 6000);
+  near([rebalance([0, 0, 1], [at(10, gain), at(30, loss)], 'taxed').tax, rebalance([0, 0, 1], [at(30, gain), at(10, loss)], 'taxed').tax], [0, 300], 'losses');
+  near(rebalance([0, 0, 1], [at(30, gain), at(10, loss)], 'rebalance').after, [0, 5000, 5000], 'without tax');
+  near(go(0, account('taxable', 0, fund('A', 1, 10000))).after, [0, 10000, 0], 'no cost, no sale');
 });
 
 test('the plan sells the lots with the highest cost first', () => {
@@ -90,21 +114,31 @@ test('many shared funds: the search for the best wash sale choice does not stop 
 test('random portfolios: every plan obeys the rules and is not worse than no trade', () => {
   let seed = 7;
   const random = n => (seed = seed * 48271 % 2147483647) / 2147483647 * n | 0;
-  let taxed = 0, washed = 0;
+  let taxed = 0, washed = 0, paid = 0;
   for (let run = 0; run < 400; run++) {
     const weights = Array.from({ length: 4 }, () => random(5) + 1), all = weights.reduce((a, b) => a + b);
     const targets = weights.map(w => w / all);
     const some = () => 1000 * random(9);
-    const accounts = Array.from({ length: 1 + random(3) }, () => account(Object.keys(TYPES)[random(4)], some(),
-      ...Array.from({ length: 1 + random(4) }, () => { const f = random(5); return { cls: 1 + f % 3, ...holding(`F${f}`, Array.from({ length: 1 + random(3) }, () => ({ value: some(), cost: some() }))) }; })));
+    const accounts = Array.from({ length: 1 + random(3) }, () => ({ rate: [null, null, 0, 10, 30][random(5)], ...account(Object.keys(TYPES)[random(4)], some(),
+      ...Array.from({ length: 1 + random(4) }, () => { const f = random(5); return { cls: 1 + f % 3, ...holding(`F${f}`, Array.from({ length: 1 + random(3) }, () => ({ value: some(), cost: some() }))) }; })) }));
     const losses = random(2) * some();
-    for (const mode of ['cash', 'rebalance', 'harvest']) {
+    for (const mode of ['cash', 'rebalance', 'harvest', 'taxed']) {
       const plan = rebalance(targets, accounts, mode, losses);
       if (!plan) continue;
       const amount = (list, k) => list.filter(t => t.k === k).reduce((s, t) => s + t.amount, 0);
       accounts.forEach((_, k) => assert.ok(Math.abs(amount(plan.buys, k) - amount(plan.sells, k)) < 2, `account in run ${run}`));
       const loss = plan.sells.filter(s => s.taxed && s.loss > 0.01).map(s => s.fund);
-      assert.ok(plan.gain < losses + 1 && plan.driftAfter < plan.driftBefore + 1e-4, `run ${run}`);
+      // The tax again, from the highest rate to the lowest: what the losses so far do not cancel.
+      let left = losses, tax = 0;
+      for (const rate of [30, 15, 10]) {
+        const at = plan.sells.filter(s => !s.cash && rateOf(accounts[s.k]) === rate);
+        const over = at.reduce((s, t) => s + t.gain, 0) - left;
+        tax += Math.max(0, over) * rate / 100;
+        left = Math.max(0, -over);
+      }
+      assert.ok(Math.abs(plan.tax - tax) < 1 && (mode === 'taxed' || tax < 1), `tax in run ${run}: ${plan.tax}, not ${tax}`);
+      paid += tax > 1;
+      assert.ok(plan.driftAfter < plan.driftBefore + 1e-4, `run ${run}`);
       assert.ok(plan.sells.every(s => s.amount <= s.value + 0.01 && (s.cash || mode !== 'cash')), `run ${run}`);
       assert.ok(plan.buys.every(b => !loss.includes(b.fund)), `wash sale in run ${run}`);
       for (const b of plan.buys.filter(b => TYPES[accounts[b.k].type].menu)) assert.ok(accounts[b.k].holdings.some(h => h.fund === b.fund && h.cls === b.cls));
@@ -112,7 +146,7 @@ test('random portfolios: every plan obeys the rules and is not worse than no tra
       washed += plan.kept.size > 0;
     }
   }
-  assert.ok(taxed > 50 && washed > 5, `too few cases: ${taxed} with a loss sale, ${washed} with a wash sale`);
+  assert.ok(taxed > 50 && washed > 5 && paid > 20, `too few cases: ${taxed} with a loss sale, ${washed} with a wash sale, ${paid} with a tax`);
 });
 
 test('IBKR activity statement', () => {
@@ -174,11 +208,11 @@ test('a holding keeps its lots only if every cost is known', () => {
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
   const state = { mode: 'harvest', losses: null, known: { G: 1, H: null }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100 }],
-    accounts: [{ name: 'A', type: 'ira', cash: 5, notes: ['n'], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] },
+    accounts: [{ name: 'A', type: 'ira', rate: 9.3, cash: 5, notes: ['n'], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] },
       holdings: [{ fund: 'F', cls: 1, value: 3, cost: 2, lots: [{ value: 3, cost: 2 }] }, { fund: '', cls: null, value: null, cost: null }] }] };
   assert.deepEqual(readSaved(JSON.stringify(state)), state);
   const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.classes[1].target = 'a', s => s.accounts = {},
-    s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
+    s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].rate = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
     s => s.accounts[0].holdings[0].lots = [{ value: 3 }], s => s.accounts[0].notes = [{}], s => s.accounts[0].wait.X = [{}], s => s.accounts[0].holdings[1] = null];
   for (const change of damage) {
     const bad = structuredClone(state);

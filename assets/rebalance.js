@@ -2,11 +2,13 @@
 // Test: node --test scripts/test_rebalance.mjs
 
 export const TYPES = {
-  taxable: { name: 'Taxable account', taxed: true },
-  ira: { name: 'IRA (traditional or Roth)' },
-  plan: { name: '401(k), 403(b) or 457(b)', menu: true },   // buys only the funds in its list
-  hsa: { name: 'HSA', menu: true },
+  taxable: { name: 'Taxable account', rate: 15 },
+  ira: { name: 'IRA (traditional or Roth)', rate: 0 },
+  plan: { name: '401(k), 403(b) or 457(b)', rate: 0, menu: true },   // buys only the funds in its list
+  hsa: { name: 'HSA', rate: 0, menu: true },
 };
+// The tax on a gain in %: the rate of the account, or the usual federal one for its type.
+export const rateOf = account => account.rate ?? TYPES[account.type].rate;
 export const CASH = 0;   // class 0 is always cash
 
 /* --- Solver --- */
@@ -83,10 +85,10 @@ function lexmin(upper, rows, costs) {
 const sum = (list, value) => list.reduce((s, item) => s + value(item), 0);
 
 // targets: a fraction for each class, cash first. A holding is { fund, cls, value, cost, lots },
-// lots optional. cost null in a taxable account: never sold. losses: past losses that cancel gains.
+// lots optional. cost null in an account with a tax rate: never sold. losses: past losses that cancel gains.
 // keep: funds never sold at a loss. avoid: funds that no menu account buys. best: the plan to beat.
 export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(), avoid = new Set(), best = null) {
-  const taxed = k => !!TYPES[accounts[k].type].taxed, menu = k => TYPES[accounts[k].type].menu;
+  const taxed = k => rateOf(accounts[k]) > 0, menu = k => TYPES[accounts[k].type].menu;
   const lots = accounts.flatMap((a, k) => [
     { from: { value: a.cash }, k, cls: CASH, value: a.cash, cost: a.cash, cash: true },
     ...a.holdings.flatMap(h => (taxed(k) && h.lots || [h]).map(l =>
@@ -98,7 +100,8 @@ export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(),
   const before = classes.map(c => sum(lots.filter(l => l.cls === c), l => l.value));
   const gain = l => (l.value - l.cost) / l.value;    // for each dollar sold
 
-  // mode: 'cash' invests the cash, 'rebalance' also sells, 'harvest' also realises the losses.
+  // mode: 'cash' invests the cash, 'rebalance' also sells, 'harvest' also realises the losses,
+  // 'taxed' sells like 'rebalance' and may leave gains that are taxed.
   const sells = lots.filter(l => l.cash || (mode !== 'cash' && l.cost !== null && !(gain(l) < 0 && keep.has(l.fund))));
   const listed = (k, c) => accounts[k].holdings.filter(h => h.cls === c && h.fund && !avoid.has(h.fund)).map(h => h.fund);
   const buys = accounts.flatMap((_, k) => classes.map(cls => ({ k, cls }))).filter(b => !menu(b.k) || listed(b.k, b.cls).length);
@@ -115,9 +118,15 @@ export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(),
   accounts.forEach((_, k) => equal([...pick(sells, S, l => l.k === k, 1), ...pick(buys, B, b => b.k === k, -1)], 0));
   classes.forEach(c => equal([...pick(sells, S, l => l.cls === c, -1), ...pick(buys, B, b => b.cls === c, 1),
     [over + c, -1], [under + c, 1]], targets[c] - before[c] / total));
-  const gains = sells.flatMap((l, i) => gain(l) ? [[S + i, gain(l)]] : []);
-  const scale = Math.max(1, ...gains.map(([, v]) => Math.abs(v)));
-  atMost(gains.map(([j, v]) => [j, v / scale]), losses / total / scale);   // no net gain, so no tax
+  // A loss cancels only gains with the same rate or a lower one, so each rate has one row: the net
+  // gain of the accounts with at least this rate is at most the past losses plus the taxed gains.
+  const rates = [...new Set(accounts.map(rateOf))].filter(r => r > 0).sort((a, b) => b - a);
+  const gains = least => sells.flatMap((l, i) => gain(l) && rateOf(accounts[l.k]) >= least ? [[S + i, gain(l)]] : []);
+  const scale = Math.max(1, ...gains(0).map(([, v]) => Math.abs(v)));
+  const due = mode === 'taxed' ? rates.map(r => [free(1), r / 100 * scale]) : [];   // taxed gain / scale, and its tax
+  rates.forEach((r, i) => atMost([...gains(r).map(([j, v]) => [j, v / scale]), ...due.slice(0, i + 1).map(([j]) => [j, -1])],
+    losses / total / scale));
+  const net = sells.flatMap((l, i) => gain(l) ? [[S + i, gain(l) * (rateOf(accounts[l.k]) / rates[0])]] : []);
 
   // Ties in the drift: minimise the largest relative miss m_c, then the sum of the two largest, ...
   // The sum of the q largest is min q·R + sum D_c with D_c >= m_c - R and D_c >= 0.
@@ -134,10 +143,11 @@ export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(),
   const costs = [
     classes.flatMap(c => [[over + c, 0.5], [under + c, 0.5]]),       // drift: share in the wrong class
     ...fair,
-    ...(mode === 'harvest' ? [gains] : []),
+    ...(mode === 'harvest' ? [net] : []),
+    due,                                                              // the smallest tax
     pick(sells, S, l => !l.cash && taxed(l.k), 1),                    // the smallest sales in taxable accounts
     pick(sells, S, l => !l.cash, 1),                                  // the smallest sales
-    gains,                                                            // the lots with the highest cost
+    net,                                                              // the lots with the highest cost
   ].map(terms => { const cost = new Float64Array(upper.length); terms.forEach(([j, v]) => cost[j] += v); return cost; });
   const x = lexmin(upper, rows, costs);
   // Each choice below only takes trades away, so a plan that does not beat the best one stops here.
@@ -169,7 +179,7 @@ export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(),
   const drift = held => sum(classes, c => Math.abs(held[c] / total - targets[c])) / 2;
   return {
     total, before, after, sells: sold, buys: bought, kept: keep, driftBefore: drift(before), driftAfter: drift(after),
-    gain: sum(sold, s => s.gain), score,
+    gain: sum(sold, s => s.gain), tax: sum(due, ([j, v]) => v * x[j]) * total, score,
   };
 }
 
@@ -331,9 +341,9 @@ export function readSaved(text) {
   const cls = c => c === null || (Number.isInteger(c) && c >= 0 && c < s.classes.length);
   const holds = h => typeof h.fund === 'string' && cls(h.cls) && amount(h.value) && amount(h.cost)
     && (h.lots === undefined || items(h.lots, lot));
-  const good = s && ['cash', 'rebalance', 'harvest'].includes(s.mode) && amount(s.losses)
+  const good = s && ['cash', 'rebalance', 'harvest', 'taxed'].includes(s.mode) && amount(s.losses)
     && items(s.classes, c => typeof c.name === 'string' && amount(c.target)) && s.classes.length > 0
-    && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.cash) && items(a.holdings, holds)
+    && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.cash) && items(a.holdings, holds)
       && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0)) && items(a.notes ?? [], n => typeof n === 'string')
       && Object.values(a.bought ?? {}).every(d => DAY.test(d))) && Object.values(s.known ?? {}).every(cls);
   if (!good) throw new Error('this is not a file that this page saved, or it is damaged');

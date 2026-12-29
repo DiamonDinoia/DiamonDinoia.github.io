@@ -18,7 +18,7 @@
     .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
     .row { display: grid; gap: 0.5rem; margin: 0.4rem 0; align-items: end; }
     .target { grid-template-columns: minmax(0, 16rem) 6rem auto; justify-content: start; }
-    .top { grid-template-columns: 2fr 2fr 1fr; }
+    .top { grid-template-columns: 2fr 2fr 1fr 1fr; }
     .hold { grid-template-columns: 3fr 3fr 2fr 2fr auto; }
     .hold ~ .hold label span, .target ~ .target label span { display: none; }
     .account { background: var(--chrome); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 1rem; margin: 1rem 0; }
@@ -75,7 +75,7 @@
     <div class="editor-content">
       <article class="article">
         <h1>Portfolio rebalancer</h1>
-        <p>Type in the allocation you want and what you own. This page finds the trades that bring you closest to it without capital gains tax. It is for US accounts.</p>
+        <p>Type in the allocation you want and what you own. This page finds the trades that bring you closest to it without capital gains tax, or with the smallest tax if you allow one. It is for US accounts.</p>
         <div class="answer local" role="note">
           <p>This page runs only on your computer. It sends your numbers nowhere, and there is no account and no backup. If you allow it, this browser saves the numbers for your next visit. "Clear all" deletes them.</p>
           <p>Cloudflare delivers this site and gives its owner visit statistics: page views, load times, country, device, browser and the page you came from. It also sets a cookie to detect bots. It does not get your numbers.</p>
@@ -105,6 +105,7 @@
             <option value="cash">Only invest the cash</option>
             <option value="rebalance">Invest the cash, and sell where no tax is due</option>
             <option value="harvest">The same, and also sell what is at a loss (tax-loss harvesting)</option>
+            <option value="taxed">Invest the cash, and also sell in taxable accounts where tax is due</option>
           </select></label>
         <div class="row"><label>Losses you can still use ($)
           <input type="number" id="losses" min="0" step="any" placeholder="0"></label></div>
@@ -123,8 +124,10 @@
         <ul>
           <li>The page solves a linear program. First it makes the share of your money in the wrong class as small as possible. If many plans do that, it takes the one that leaves the smallest relative miss in each class, and then the one with the smallest sales. The solver is a small simplex method in JavaScript.</li>
           <li>Money never moves from one account to another.</li>
-          <li>In an IRA, a 401(k) or an HSA, a sale brings no capital gains tax. A 401(k) or an HSA buys only the funds you list in it, so add the other funds of its menu with a value of 0.</li>
-          <li>In your taxable accounts together, the gains never exceed the losses. A holding without a cost stays where it is.</li>
+          <li>Each account has a tax rate on gains. If you leave it empty, it is 15% for a taxable account and 0% for an IRA, a 401(k) or an HSA. An account at 0% is tax free: the plan sells there without a look at the cost, and it harvests no losses there.</li>
+          <li>A 401(k) or an HSA buys only the funds you list in it, so add the other funds of its menu with a value of 0.</li>
+          <li>In your taxed accounts together, the gains never exceed the losses, unless you allow sales where tax is due. Then the plan first comes as close to your target as it can, and then makes the tax as small as possible. A small step closer can cost a lot of tax, so compare it with the plan without tax.</li>
+          <li>A loss cancels only gains with the same tax rate or a lower one. In a taxed account, a holding without a cost stays where it is.</li>
           <li>IBKR and Robinhood files give the cost of each lot, and the plan sells the lots with the highest cost first. If you type a fund by hand, you can give each lot a line.</li>
           <li>The plan is in dollars. <a href="https://www.interactivebrokers.com/en/trading/fractional-trading.php">IBKR</a> and <a href="https://robinhood.com/us/en/support/articles/fractional-shares/">Robinhood</a> can trade parts of a share for many stocks and ETFs. For whole shares, round the sales at a gain down, the sales at a loss up, and the buys down to the cash you have. Then there is still no tax.</li>
           <li>A dollar in a traditional IRA or 401(k) counts as a full dollar, although you pay income tax when you take it out.</li>
@@ -135,8 +138,9 @@
           <li>Wash sale: you cannot deduct a loss if you buy the same fund, or a substantially identical one, <a href="https://www.irs.gov/publications/p550">within 30 days before or after the sale</a>. A buy by your spouse counts too. After a buy in an IRA <a href="https://www.irs.gov/pub/irs-drop/rr-08-05.pdf">the loss is gone for good</a>.</li>
           <li>Lots: if you do not choose, the sale counts for <a href="https://www.irs.gov/publications/p550">the first shares you bought</a>, and these often have the largest gain. Choose the lots when you place the order.</li>
           <li>Losses first lower your gains, and then <a href="https://www.irs.gov/taxtopics/tc409">up to $3,000 a year of other income</a> ($1,500 if you are married and file separately). The rest moves to the next years.</li>
-          <li>The plan does not know your tax bracket, or the gains you already took this year. With a low income, <a href="https://www.irs.gov/taxtopics/tc409">the federal rate on long-term gains can be 0%</a>, so you may have more room than the plan uses.</li>
-          <li>California <a href="https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html">taxes the gains inside an HSA</a>, and the plan does not count that tax.</li>
+          <li>Tax rate: <a href="https://www.irs.gov/taxtopics/tc409">the federal rate on long-term gains</a> is 0%, 15% or 20%, and it depends on your income. Shares you held for one year or less are taxed like your other income. Add <a href="https://www.irs.gov/taxtopics/tc559">3.8% if your income is high</a>, and the rate of your state. The plan uses one rate for the whole account.</li>
+          <li>The 0% rate ends at an income limit, and the gains count as income. The plan does not know that limit, or the gains you already took this year. If you type 0% for a taxable account, check that the gains stay below it.</li>
+          <li>California <a href="https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html">taxes the gains inside an HSA</a>. If you live there, type your state rate for the HSA.</li>
         </ul>
         <p><em>Education only, not financial advice. These are my views, not my employer's.</em></p>
         <div class="banner" id="banner" role="region" aria-label="Saving in this browser" hidden>
@@ -154,7 +158,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, readFile, readSaved, holding, TYPES, CASH } from './assets/rebalance.js?v=2';
+    import { rebalance, readFile, readSaved, holding, rateOf, TYPES, CASH } from './assets/rebalance.js?v=3';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -205,7 +209,11 @@
     function choice(object, key, name, options) {
       const select = el('select', { 'aria-label': name }, ...options.map(([value, text]) => el('option', { value }, text)));
       select.value = object[key] ?? '';
-      select.addEventListener('change', () => { object[key] = key === 'cls' ? +select.value : select.value; edited(); draw(); });
+      select.addEventListener('change', () => {
+        object[key] = key === 'cls' ? +select.value : select.value;
+        if (key === 'type') delete object.rate;   // the rate belongs to the old type
+        edited(); draw();
+      });
       return select;
     }
 
@@ -224,22 +232,25 @@
     }
 
     function drawAccount(a, k) {
-      const taxed = TYPES[a.type].taxed;
       const options = [...(a.holdings.some(h => h.cls === null) ? [['', 'pick a class']] : []), ...state.classes.map((c, i) => [i, c.name])];
       const lots = el('p');
-      const count = () => {
+      const costs = a.holdings.map(h => label('Cost ($)', amount(h, 'cost', `Cost of ${h.fund} in dollars`, 'unknown')));
+      const refresh = () => {
+        const taxed = rateOf(a) > 0;
+        for (const c of costs) c.style.visibility = taxed ? '' : 'hidden';
         const some = taxed ? a.holdings.filter(h => h.lots).map(h => `${h.fund} (${h.lots.length})`) : [];
         lots.textContent = some.length ? `Funds with lots from the file: ${list(some)}. If you change the cost of a fund, it becomes one lot.` : '';
       };
-      count();
+      refresh();
       const box = el('div', { className: 'account', role: 'group', 'aria-label': a.name },
         el('div', { className: 'row top' }, label('Account', text(a, 'name', 'Account name')),
           label('Type', choice(a, 'type', 'Account type', Object.entries(TYPES).map(([id, t]) => [id, t.name]))),
+          label('Tax on gains (%)', amount(a, 'rate', 'Tax on gains in %', String(TYPES[a.type].rate))),
           label('Cash ($)', amount(a, 'cash', 'Cash in dollars'))),
         ...a.holdings.map((h, i) => el('div', { className: 'row hold' },
           label('Fund', text(h, 'fund', 'Fund')), label('Class', choice(h, 'cls', `Class of ${h.fund}`, options)),
           label('Value ($)', amount(h, 'value', `Value of ${h.fund} in dollars`)),
-          taxed ? label('Cost ($)', amount(h, 'cost', `Cost of ${h.fund} in dollars`, 'unknown')) : el('label'),
+          costs[i],
           button('×', () => { a.holdings.splice(i, 1); edited(); draw(); }, { 'aria-label': `Remove ${h.fund}` }))),
         lots,
         ...Object.entries(a.wait ?? {}).map(([name, bought]) => {
@@ -266,7 +277,7 @@
             state.accounts.splice(k, 1);
             edited(); draw();
           })));
-      box.addEventListener('input', count);
+      box.addEventListener('input', refresh);
       return box;
     }
 
@@ -333,7 +344,8 @@
       const all = state.accounts.flatMap(a => a.holdings), out = [];
       const names = hs => list([...new Set(hs.map(h => h.fund || 'a fund without a name'))]);
       if (Math.abs(total - 100) > 0.01) out.push(`The targets add up to ${+total.toFixed(2)}%. They have to add up to 100%.`);
-      if ([...state.classes.map(c => c.target), ...state.accounts.map(a => a.cash), state.losses, ...all.flatMap(h => [h.value, h.cost])].some(v => v < 0)) out.push('An amount cannot be below 0.');
+      if ([...state.classes.map(c => c.target), ...state.accounts.flatMap(a => [a.cash, a.rate]), state.losses, ...all.flatMap(h => [h.value, h.cost])].some(v => v < 0)) out.push('An amount cannot be below 0.');
+      if (state.accounts.some(a => a.rate > 100)) out.push('A tax rate cannot be above 100%.');
       const lost = all.filter(h => h.value > 0 && h.cls === null), wait = state.accounts.flatMap(a => Object.keys(a.wait ?? {}));
       if (lost.length) out.push(`Pick a class for ${names(lost)}.`);
       if (wait.length) out.push(`Type the price of ${list(wait)}.`);
@@ -357,7 +369,7 @@
       const out = [], sold = [...new Set(plan.sells.filter(s => s.loss > 0.005).map(s => s.fund))];
       const net = -plan.gain;
       if (net >= 0.5) out.push(`The net loss is ${dollars(net)}. It can lower your other gains, and then other income.`);
-      if (net <= -0.5) out.push(`The net gain is ${dollars(-net)}, and it uses that much of the losses you typed in.`);
+      if (net <= -0.5) out.push(`The net gain is ${dollars(-net)}${plan.tax < 0.5 ? ', and it uses that much of the losses you typed in' : ''}.`);
       if (sold.length) out.push(`Wash sale: for 30 days before and after the sale, do not buy ${list(sold)} or a substantially identical fund in any account. Turn off its dividend reinvestment too.`);
       for (const name of sold) {
         const date = state.accounts.map(a => a.bought?.[name] ?? '').sort().at(-1);
@@ -365,7 +377,7 @@
         if (clear && clear > new Date().toLocaleDateString('en-CA')) out.push(`Your file shows a buy of ${name} on ${date}. Sell it on ${clear} or later, or the loss may be a wash sale.`);
       }
       if (plan.kept.size) out.push(`${list([...plan.kept])} stays at a loss, because another account can only buy that fund and the sale would be a wash sale.`);
-      const losses = accounts.filter(a => TYPES[a.type].taxed).flatMap(a => a.holdings).filter(h => h.cost !== null).flatMap(h => h.lots ?? [h])
+      const losses = accounts.filter(a => rateOf(a) > 0).flatMap(a => a.holdings).filter(h => h.cost !== null).flatMap(h => h.lots ?? [h])
         .reduce((s, l) => s + Math.max(0, l.cost - l.value), 0);
       const used = plan.sells.reduce((s, l) => s + l.loss, 0);
       if (state.mode !== 'harvest' && losses - used >= 1) out.push(`Your taxable accounts still have ${dollars(losses - used)} of losses that this plan does not use. Choose "tax-loss harvesting" above to see how to use them.`);
@@ -394,9 +406,11 @@
       const rows = state.classes.map((c, i) => [c.name, cell(plan.before[i]), cell(plan.after[i]), percent((c.target ?? 0) / 100)]);
       $('plan').replaceChildren(
         el('p', { className: 'big' }, `Money in the wrong class: ${percent(plan.driftBefore)} now, ${percent(plan.driftAfter)} after the trades.`),
+        ...(state.mode !== 'taxed' ? [] : [el('p', null, plan.tax < 0.5 ? 'These trades bring no tax.'
+          : `These trades bring a tax of about ${dollars(plan.tax)} at the rates of your accounts. The plan does not set that money aside.`)]),
         ...(trades.length ? trades : [el('p', null, 'No trade brings you closer.')]),
         ...(plan.driftAfter < 0.0005 ? [] : [el('p', null, state.mode === 'cash' ? 'The cash alone cannot bring you closer.'
-          : 'No other trade brings you closer, because money stays in its account and the next sale would bring a taxable gain or need a fund that is not on the menu.')]),
+          : `No other trade brings you closer, because money stays in its account and the next sale would ${state.mode === 'taxed' ? 'be of a holding without a cost' : 'bring a taxable gain'} or need a fund that is not on the menu.`)]),
         el('table', { 'aria-label': 'Allocation before and after the trades' }, el('thead', null, el('tr', null, ...['Class', 'Now', 'After', 'Target'].map(t => el('th', null, t)))),
           el('tbody', null, ...rows.map(r => el('tr', null, ...r.map(t => el('td', null, t)))))),
         ...warnings(plan, accounts).map(t => el('p', { className: 'note' }, t)));
