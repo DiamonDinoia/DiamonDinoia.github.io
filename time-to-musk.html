@@ -14,6 +14,7 @@
     .calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 1.25rem 0; }
     .calc label { display: block; font-size: 0.9rem; color: var(--text-secondary); }
     .calc input, .calc select { width: 100%; margin-top: 0.3rem; padding: 0.5rem 0.6rem; font: 1rem var(--font-mono); color: var(--text-primary); background: var(--chrome); border: 1px solid var(--text-muted); border-radius: 4px; }
+    .calc output { display: block; margin-top: 0.3rem; padding: 0.5rem 0; font: 1rem var(--font-mono); color: var(--text-primary); }
     .calc input:focus-visible, .calc select:focus-visible { outline: 2px solid var(--blue); }
     .answer { background: var(--chrome); border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: 6px; padding: 0.25rem 1.25rem; }
     .answer.bad { border-left-color: var(--red); }
@@ -64,7 +65,7 @@
           <label>Every
             <select id="per"><option value="day">day</option><option value="week" selected>week</option><option value="month">month</option><option value="year">year</option></select></label>
           <label>Elon Musk's fortune (billions of dollars)
-            <input type="number" id="fortune" value="962.5" min="0.000001" step="any" required></label>
+            <output id="fortune">962.5</output></label>
         </form>
 
         <div class="answer" id="answer" aria-live="polite">
@@ -85,7 +86,7 @@
 
         <h2>Sources</h2>
         <ul>
-          <li>Elon Musk's fortune: <a href="https://www.forbes.com/profile/elon-musk/">his real-time net worth at Forbes</a>, through the daily copy in <a href="https://github.com/komed3/rtb-api">rtb-api</a>. It changes every day, so this page fills it in for you. You can still type another number.</li>
+          <li>Elon Musk's fortune: <a href="https://www.forbes.com/profile/elon-musk/">his real-time net worth at Forbes</a>, through the daily copy in <a href="https://github.com/komed3/rtb-api">rtb-api</a>. It changes every day, so this page fills it in for you.</li>
           <li>US stocks: S&amp;P 500 with dividends, 1928 to 2024, computed from <a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html">the data of Aswath Damodaran, NYU Stern</a>.</li>
           <li>Berkshire Hathaway: gain in the share price a year, 1965 to 2025, from <a href="https://www.berkshirehathaway.com/letters/2025ltr.pdf">its 2025 shareholder letter</a>.</li>
           <li>A promise of high returns with little or no risk is on <a href="https://www.investor.gov/protect-your-investments/fraud/how-avoid-fraud/red-flags-investment-fraud-checklist">the red flags checklist of the SEC</a>, the US market regulator.</li>
@@ -152,7 +153,7 @@
     function update() {
       const valid = $('calc').checkValidity();
       const start = +$('start').value, rate = +$('rate').value, fortune = +$('fortune').value * 1e9, per = $('per').value;
-      const [time, date] = valid ? describe(daysTo(start, fortune, rate, per)) : ['Please fill in the four fields', ''];
+      const [time, date] = valid ? describe(daysTo(start, fortune, rate, per)) : ['Please fill in the three fields', ''];
       const [level, text] = valid ? verdict(rate, per) : ['', 'The amounts have to be above zero.'];
       $('time').textContent = time;
       $('date').textContent = date && `You would be as rich as Elon Musk on ${date}.`;
