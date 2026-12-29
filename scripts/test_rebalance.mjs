@@ -80,6 +80,13 @@ test('no plan is a wash sale', () => {
   assert.ok(both.buys.every(b => b.fund !== 'T'));
 });
 
+test('many shared funds: the search for the best wash sale choice does not stop too early', () => {
+  const funds = make => Array.from({ length: 8 }, (_, i) => fund(`F${i}`, 1 + i % 4, ...make(i)));
+  const plan = rebalance([0, 0.1, 0.2, 0.3, 0.4], [account('taxable', 0, ...funds(i => [1000 + 100 * i, 1500 + 170 * i])),
+    account('plan', 9000, ...funds(() => [500]))], 'harvest');
+  near([plan.driftAfter, plan.gain], [0, -4680], 'the best of all choices');
+});
+
 test('random portfolios: every plan obeys the rules and is not worse than no trade', () => {
   let seed = 7;
   const random = n => (seed = seed * 48271 % 2147483647) / 2147483647 * n | 0;

@@ -84,8 +84,8 @@ const sum = (list, value) => list.reduce((s, item) => s + value(item), 0);
 
 // targets: a fraction for each class, cash first. A holding is { fund, cls, value, cost, lots },
 // lots optional. cost null in a taxable account: never sold. losses: past losses that cancel gains.
-// keep: funds never sold at a loss. avoid: funds that no menu account buys.
-export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(), avoid = new Set()) {
+// keep: funds never sold at a loss. avoid: funds that no menu account buys. best: the plan to beat.
+export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(), avoid = new Set(), best = null) {
   const taxed = k => !!TYPES[accounts[k].type].taxed, menu = k => TYPES[accounts[k].type].menu;
   const lots = accounts.flatMap((a, k) => [
     { from: { value: a.cash }, k, cls: CASH, value: a.cash, cost: a.cash, cash: true },
@@ -140,6 +140,9 @@ export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(),
     gains,                                                            // the lots with the highest cost
   ].map(terms => { const cost = new Float64Array(upper.length); terms.forEach(([j, v]) => cost[j] += v); return cost; });
   const x = lexmin(upper, rows, costs);
+  // Each choice below only takes trades away, so a plan that does not beat the best one stops here.
+  const score = costs.map(cost => cost.reduce((s, v, j) => s + v * x[j], 0));
+  if (best && !beats(score, best.score)) return best;
 
   const parts = sells.map((l, i) => ({ ...l, amount: x[S + i] * total, gain: x[S + i] * total * gain(l) }));
   const sold = [...new Set(parts.map(l => l.from))].map(from => {
@@ -156,8 +159,8 @@ export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(),
     if (!fund && menu(b.k)) {
       // Wash sale: a taxable account sells this fund at a loss. Try the plan without each side.
       const f = funds[0];
-      return better(rebalance(targets, accounts, mode, losses, new Set([...keep, f]), avoid),
-        rebalance(targets, accounts, mode, losses, keep, new Set([...avoid, f])));
+      best = rebalance(targets, accounts, mode, losses, new Set([...keep, f]), avoid, best);
+      return rebalance(targets, accounts, mode, losses, keep, new Set([...avoid, f]), best);
     }
     bought.push({ ...b, amount, fund, not: [...lossFunds].filter(f => lots.some(l => l.fund === f && l.cls === b.cls)) });
   }
@@ -166,13 +169,13 @@ export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(),
   const drift = held => sum(classes, c => Math.abs(held[c] / total - targets[c])) / 2;
   return {
     total, before, after, sells: sold, buys: bought, kept: keep, driftBefore: drift(before), driftAfter: drift(after),
-    gain: sum(sold, s => s.gain), score: costs.map(cost => cost.reduce((s, v, j) => s + v * x[j], 0)),
+    gain: sum(sold, s => s.gain), score,
   };
 }
 
-function better(a, b) {
-  const i = a.score.findIndex((v, j) => Math.abs(v - b.score[j]) > 1e-7);
-  return i < 0 || a.score[i] < b.score[i] ? a : b;
+function beats(a, b) {
+  const i = a.findIndex((v, j) => Math.abs(v - b[j]) > 1e-7);
+  return i >= 0 && a[i] < b[i];
 }
 
 /* --- Broker files --- */
