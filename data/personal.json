@@ -13,6 +13,13 @@
       ]
     },
     {
+      "title": "Tools",
+      "content": "Small calculators that run in your browser.",
+      "items": [
+        { "type": "link", "url": "time-to-musk.html", "text": "Time to Elon Musk: is that promised return real? →" }
+      ]
+    },
+    {
       "title": "Things I use",
       "content": "Books and gear I own and would buy again.",
       "items": [

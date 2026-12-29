@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Time to Elon Musk: is that promised return real?</title>
+  <meta name="description" content="Type in the return somebody promised you, and see the date when you would be as rich as Elon Musk. If the date is close, the promise is not real.">
+  <meta property="og:title" content="Time to Elon Musk">
+  <meta property="og:description" content="Type in a promised return, and see when you would be as rich as Elon Musk.">
+  <meta property="og:url" content="https://diamondinoia.com/time-to-musk">
+  <link rel="canonical" href="https://diamondinoia.com/time-to-musk">
+  <link rel="stylesheet" href="assets/style.css?v=logo1">
+  <style>
+    .calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+    .calc label { display: block; font-size: 0.9rem; color: var(--text-secondary); }
+    .calc input, .calc select { width: 100%; margin-top: 0.3rem; padding: 0.5rem 0.6rem; font: 1rem var(--font-mono); color: var(--text-primary); background: var(--chrome); border: 1px solid var(--text-muted); border-radius: 4px; }
+    .calc input:focus-visible, .calc select:focus-visible { outline: 2px solid var(--blue); }
+    .answer { background: var(--chrome); border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: 6px; padding: 0.25rem 1.25rem; }
+    .answer.bad { border-left-color: var(--red); }
+    .answer.rare { border-left-color: var(--orange); }
+    .answer.fine { border-left-color: var(--green); }
+    .answer #time { font: 700 1.4rem/1.4 var(--font-mono); }
+    .article table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+    .article th, .article td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+
+  <div class="title-bar">
+    <div class="traffic-lights">
+      <span class="red"></span><span class="yellow"></span><span class="green"></span>
+    </div>
+    <span class="path" id="title-path">marco_barbone — ~/time-to-musk.md</span>
+  </div>
+
+  <nav class="tab-bar">
+    <a href="index.html">about.hpp</a>
+    <a href="publications.html">papers.hpp</a>
+    <a href="talks.html">talks.hpp</a>
+    <a href="projects.html">projects.hpp</a>
+    <a href="https://skillsthatlast.substack.com" target="_blank" rel="noopener">blog.hpp</a>
+    <a href="personal.html" class="active">personal.hpp</a>
+    <a href="https://store.diamondinoia.com" target="_blank" rel="noopener">store.hpp</a>
+    <a href="index.html?intro=1" class="tab-intro">intro.sh</a>
+    <div class="tab-search">
+      <span class="tab-search-icon">grep</span>
+      <input type="text" id="global-search" placeholder="search all..." autocomplete="off">
+    </div>
+  </nav>
+  <div class="search-results" id="search-results"></div>
+
+  <main class="editor">
+
+    <div class="editor-content">
+      <article class="article">
+        <h1>Time to Elon Musk</h1>
+        <p>Did somebody promise you a return? Type it in, and see when you would be as rich as Elon Musk. If the date is close, it is worth asking why the person with the secret still needs your money!</p>
+
+        <form class="calc" id="calc">
+          <label>You start with (dollars)
+            <input type="number" id="start" value="1000" min="1" step="any" required></label>
+          <label>Promised return (%)
+            <input type="number" id="rate" value="2" step="any" required></label>
+          <label>Every
+            <select id="per"><option value="day">day</option><option value="week" selected>week</option><option value="month">month</option><option value="year">year</option></select></label>
+          <label>Elon Musk's fortune (billions of dollars)
+            <input type="number" id="fortune" value="926.5" min="0.000001" step="any" required></label>
+        </form>
+
+        <div class="answer" id="answer" aria-live="polite">
+          <p id="time"></p>
+          <p id="date"></p>
+          <p id="verdict"></p>
+        </div>
+
+        <h2>What real investments paid</h2>
+        <table>
+          <thead><tr><th>Investment</th><th>Return a year</th><th>Your time to Elon Musk</th></tr></thead>
+          <tbody id="real"></tbody>
+        </table>
+        <p>These are past averages, with many bad years inside them. Nobody promised them, and nobody can promise the next ones.</p>
+
+        <h2>How it works</h2>
+        <p>Every gain stays invested and earns the same return again. There are no taxes, no fees and no bad years, and Musk's fortune stays where it is. All of this helps the promise, so the real wait would be longer. The formula is <code>periods = ln(fortune / start) / ln(1 + return)</code>.</p>
+
+        <h2>Sources</h2>
+        <ul>
+          <li>Elon Musk's fortune: 926.5 billion dollars on 15 December 2026, from the Forbes real-time list, <a href="https://statsandtrends.com/economy/elon-musk-statistics/">as reported by Stats and Trends</a>. It changes every day, so the field can be edited.</li>
+          <li>US stocks: S&amp;P 500 with dividends, 1928 to 2024, computed from <a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html">the data of Aswath Damodaran, NYU Stern</a>.</li>
+          <li>Berkshire Hathaway: gain in the share price a year, 1965 to 2025, from <a href="https://www.berkshirehathaway.com/letters/2025ltr.pdf">its 2025 shareholder letter</a>.</li>
+          <li>A promise of high returns with little or no risk is on <a href="https://www.investor.gov/protect-your-investments/fraud/how-avoid-fraud/red-flags-investment-fraud-checklist">the red flags checklist of the SEC</a>, the US market regulator.</li>
+        </ul>
+        <p><em>Education only, not financial advice. These are my views, not my employer's. This page has no link with Elon Musk or his companies.</em></p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="status-bar" id="status-bar"></footer>
+
+  <script src="assets/render.js?v=lay4"></script>
+  <script>
+    renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
+
+    const YEAR = 365.2425;                       // days, Gregorian average
+    const DAYS = { day: 1, week: 7, month: YEAR / 12, year: YEAR };
+    const STOCKS = 9.94, BUFFETT = 19.7;         // % a year, see Sources
+    const $ = id => document.getElementById(id);
+
+    // Days until `start` grows to `fortune` at `rate` % every `per`. Infinity: never.
+    function daysTo(start, fortune, rate, per) {
+      if (start >= fortune) return 0;
+      if (rate <= 0) return Infinity;
+      return Math.log(fortune / start) / Math.log1p(rate / 100) * DAYS[per];
+    }
+
+    // Calendar difference between two UTC dates, as [years, months, days].
+    function split(from, to) {
+      let months = (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth();
+      // Day 31 moves to the last day of a shorter month.
+      const add = n => {
+        const last = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + n + 1, 0)).getUTCDate();
+        return Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + n, Math.min(from.getUTCDate(), last));
+      };
+      if (add(months) > to) months--;
+      return [Math.floor(months / 12), months % 12, Math.round((to - add(months)) / 864e5)];
+    }
+
+    const count = (n, unit) => `${n.toLocaleString('en')} ${unit}${n === 1 ? '' : 's'}`;
+
+    function describe(days) {
+      if (days === Infinity) return ['Never', ''];
+      if (days === 0) return ['You are already there!', ''];
+      if (days > 9000 * YEAR) return [`About ${Number((days / YEAR).toPrecision(3)).toLocaleString('en')} years`, ''];
+      const now = new Date();
+      const from = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+      const to = new Date(+from + Math.ceil(days) * 864e5);
+      const [y, m, d] = split(from, to);
+      const parts = [y && count(y, 'year'), m && count(m, 'month'), d && count(d, 'day')].filter(Boolean);
+      return [parts.join(', '), to.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })];
+    }
+
+    function verdict(rate, per) {
+      const yearly = +((Math.pow(1 + rate / 100, YEAR / DAYS[per]) - 1) * 100).toFixed(9);   // 19.7 stays 19.7
+      if (rate <= 0) return ['', 'With no gain, the money does not grow.'];
+      const shown = yearly >= 1e6 ? 'more than a million %' : `${yearly.toLocaleString('en', { maximumFractionDigits: yearly < 100 ? 1 : 0 })}%`;
+      const same = per === 'year' ? 'This' : `This is ${shown} a year. It`;
+      if (yearly > BUFFETT) return ['bad', `${same} is more than Warren Buffett's company made, ${BUFFETT}% a year over 61 years. As a promise, it is not real. It is a classic sign of a scam.`];
+      if (yearly > STOCKS) return ['rare', `${same} is more than US stocks paid on average, ${STOCKS}% a year. A few investors did it for a long time, but nobody can promise it.`];
+      return ['fine', `${same} is not more than US stocks paid on average, ${STOCKS}% a year. It is possible, but stocks have bad years too. If somebody calls it guaranteed, ask who guarantees it.`];
+    }
+
+    function update() {
+      const valid = $('calc').checkValidity();
+      const start = +$('start').value, rate = +$('rate').value, fortune = +$('fortune').value * 1e9, per = $('per').value;
+      const [time, date] = valid ? describe(daysTo(start, fortune, rate, per)) : ['Please fill in the four fields', ''];
+      const [level, text] = valid ? verdict(rate, per) : ['', 'The amounts have to be above zero.'];
+      $('time').textContent = time;
+      $('date').textContent = date && `You would be as rich as Elon Musk on ${date}.`;
+      $('verdict').textContent = text;
+      $('answer').className = `answer ${level}`;
+      $('real').replaceChildren(...[['US stocks (S&P 500), 1928 to 2024', STOCKS], ["Berkshire Hathaway, Warren Buffett's company, 1965 to 2025", BUFFETT]].map(([name, r]) => {
+        const row = document.createElement('tr');
+        row.append(...[name, `${r}%`, valid ? describe(daysTo(start, fortune, r, 'year'))[0] : ''].map(t => Object.assign(document.createElement('td'), { textContent: t })));
+        return row;
+      }));
+    }
+
+    // Self-check, visible in the console if the arithmetic breaks.
+    const utc = (...a) => new Date(Date.UTC(...a));
+    console.assert(Math.abs(daysTo(1000, 926.5e9, 2, 'week') / YEAR - 19.98) < 0.01, 'musk: 2% a week');
+    console.assert(Math.abs(daysTo(100, 200, 100, 'year') - YEAR) < 1e-6, 'musk: one doubling');
+    console.assert(daysTo(1000, 1e9, 0, 'day') === Infinity && daysTo(5, 5, 1, 'day') === 0, 'musk: edges');
+    console.assert(split(utc(2027, 0, 31), utc(2027, 2, 1)).join() === '0,1,1', 'musk: end of month');
+    console.assert(split(utc(2026, 11, 24), utc(2046, 11, 17)).join() === '19,11,23', 'musk: calendar');
+
+    console.assert(verdict(BUFFETT, 'year')[0] === 'rare' && verdict(STOCKS, 'year')[0] === 'fine', 'musk: limits');
+    console.assert(verdict(2, 'week')[0] === 'bad' && verdict(1e9, 'day')[1].includes('million'), 'musk: extremes');
+
+    $('calc').addEventListener('input', update);
+    $('calc').addEventListener('submit', e => e.preventDefault());
+    update();
+  </script>
+</body>
+</html>
