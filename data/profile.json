@@ -49,9 +49,13 @@
   ],
   "languages": ["Italian (native)", "English (full professional)"],
   "links": [
+    { "label": "Substack", "url": "https://skillsthatlast.substack.com" },
+    { "label": "X",        "url": "https://x.com/DiamonDinoia" },
+    { "label": "LinkedIn", "url": "https://www.linkedin.com/in/marcobarbone/" },
+    { "label": "Instagram", "url": "https://www.instagram.com/diamondinoia/" },
+    { "label": "Discord",  "url": "https://discord.gg/hwRptAwBmx" },
     { "label": "GitHub",   "url": "https://github.com/DiamonDinoia" },
     { "label": "Scholar",  "url": "https://scholar.google.com/citations?user=l2dvmUkAAAAJ" },
-    { "label": "LinkedIn", "url": "https://www.linkedin.com/in/marcobarbone/" },
     { "label": "Flatiron", "url": "https://www.simonsfoundation.org/people/marco-barbone/" },
     { "label": "Email",    "url": "", "scrambled": "mabn@ltrnnttt.rbroefaioisiueog" }
   ],
