@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portfolio rebalancer: no capital gains tax</title>
+  <meta name="description" content="Type in or import what you own, and see the trades that bring you closest to your allocation without capital gains tax. For US accounts.">
+  <meta property="og:title" content="Portfolio rebalancer">
+  <meta property="og:description" content="The trades that bring you closest to your allocation without capital gains tax.">
+  <meta property="og:url" content="https://diamondinoia.com/rebalance">
+  <link rel="canonical" href="https://diamondinoia.com/rebalance">
+  <link rel="stylesheet" href="assets/style.css?v=tabs2">
+  <style>
+    .article input, .article select { width: 100%; box-sizing: border-box; padding: 0.4rem 0.5rem; font: 0.9rem var(--font-mono); color: var(--text-primary); background: var(--chrome); border: 1px solid var(--text-muted); border-radius: 4px; }
+    .article input:focus-visible, .article select:focus-visible, .article button:focus-visible { outline: 2px solid var(--blue); }
+    .article button { font-size: 0.85rem; padding: 0.4rem 0.7rem; color: var(--text-secondary); border-color: var(--text-muted); }
+    .article label { font-size: 0.85rem; color: var(--text-secondary); }
+    .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+    .row { display: grid; gap: 0.5rem; margin: 0.4rem 0; align-items: end; }
+    .target { grid-template-columns: minmax(0, 16rem) 6rem auto; justify-content: start; }
+    .top { grid-template-columns: 2fr 2fr 1fr; }
+    .hold { grid-template-columns: 3fr 3fr 2fr 2fr auto; }
+    .hold ~ .hold label span, .target ~ .target label span { display: none; }
+    .account { background: var(--chrome); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 1rem; margin: 1rem 0; }
+    .account input, .account select { background: var(--editor); }
+    .note { font-size: 0.85rem; color: var(--orange); }
+    .answer { background: var(--chrome); border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: 6px; padding: 0.25rem 1.25rem; margin: 1rem 0; }
+    .local { border-left-color: var(--orange); }
+    .banner { position: sticky; bottom: 0; background: var(--chrome); border: 1px solid var(--blue); border-radius: 6px; padding: 0.25rem 1.25rem; }
+    .banner[hidden] { display: none; }
+    .banner p { margin: 0.5rem 0; }
+    .answer .big { font: 700 1.1rem/1.5 var(--font-mono); }
+    .article h3 { font-family: var(--font-mono); font-size: 1rem; margin: 1rem 0 0.25rem; }
+    .article table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+    .article th, .article td { text-align: right; padding: 0.4rem 0.4rem; border-bottom: 1px solid var(--border); }
+    .article th:first-child, .article td:first-child { text-align: left; }
+    @media (max-width: 640px) {
+      .top { grid-template-columns: 1fr; }
+      .hold { grid-template-columns: repeat(6, 1fr); padding-bottom: 0.6rem; border-bottom: 1px solid var(--border); }
+      .hold ~ .hold label span { display: inline; }
+      .hold label { grid-column: span 3; }
+      .hold button { grid-column: 6; }
+      .article th, .article td { font-size: 0.8rem; padding: 0.4rem 0.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="title-bar">
+    <div class="traffic-lights">
+      <span class="red"></span><span class="yellow"></span><span class="green"></span>
+    </div>
+    <span class="path" id="title-path">marco_barbone — ~/rebalance.md</span>
+  </div>
+
+  <nav class="tab-bar">
+    <a href="index.html">about.hpp</a>
+    <a href="publications.html">papers.hpp</a>
+    <a href="talks.html">talks.hpp</a>
+    <a href="projects.html">projects.hpp</a>
+    <a href="personal.html" class="active">personal.hpp</a>
+    <a href="index.html?intro=1" class="tab-intro">intro.sh</a>
+    <span class="tab-note">// external links</span>
+    <a href="https://skillsthatlast.substack.com" target="_blank" rel="noopener">blog.hpp</a>
+    <a href="https://store.diamondinoia.com" target="_blank" rel="noopener">store.hpp</a>
+    <div class="tab-search">
+      <span class="tab-search-icon">grep</span>
+      <input type="text" id="global-search" placeholder="search all..." autocomplete="off">
+    </div>
+  </nav>
+  <div class="search-results" id="search-results"></div>
+
+  <main class="editor">
+
+    <div class="editor-content">
+      <article class="article">
+        <h1>Portfolio rebalancer</h1>
+        <p>Type in the allocation you want and what you own. This page finds the trades that bring you closest to it without capital gains tax. It is for US accounts.</p>
+        <div class="answer local" role="note">
+          <p>This page runs only on your computer. It sends your numbers nowhere, and there is no account and no backup. If you allow it, this browser saves the numbers for your next visit. "Clear all" deletes them.</p>
+          <p>You can also save by hand: "Save to a file" puts all your numbers in one file, and "Import a file" brings them back later or on another computer. The file is not encrypted.</p>
+        </div>
+        <p id="example"><em>The numbers below are an example. Change them, import a file, or press "Clear all" to start with your own.</em></p>
+
+        <h2>1. The allocation you want</h2>
+        <div id="classes"></div>
+        <div class="buttons"><button type="button" class="year-pill" id="add-class">Add a class</button></div>
+
+        <h2>2. What you own</h2>
+        <div id="accounts"></div>
+        <p class="note" id="problem" role="alert"></p>
+        <div class="buttons">
+          <button type="button" class="year-pill" id="add-account">Add an account</button>
+          <button type="button" class="year-pill" id="import">Import a file</button>
+          <button type="button" class="year-pill" id="save">Save to a file</button>
+          <button type="button" class="year-pill" id="clear">Clear all</button>
+          <input type="file" id="file" accept=".csv,.qfx,.ofx,.json" hidden>
+        </div>
+        <p>The import reads files from IBKR, Robinhood and TIAA, and the files that this page saved. <a href="#files">How to get the files</a></p>
+
+        <h2>3. The plan</h2>
+        <label>What the plan may do
+          <select id="mode">
+            <option value="cash">Only invest the cash</option>
+            <option value="rebalance">Invest the cash, and sell where no tax is due</option>
+            <option value="harvest">The same, and also sell what is at a loss (tax-loss harvesting)</option>
+          </select></label>
+        <div class="row"><label>Losses you can still use ($)
+          <input type="number" id="losses" min="0" step="any" placeholder="0"></label></div>
+        <p>These are net losses from past years, or from sales this year, that no gain has used yet. The plan can take gains up to this amount without tax. Losses that it uses cannot lower your other income.</p>
+        <div class="answer" id="plan" aria-live="polite"></div>
+
+        <h2 id="files">How to get the files</h2>
+        <ul>
+          <li>IBKR: in the Client Portal, open Performance &amp; Reports, then Statements. Run the Activity statement and <a href="https://www.interactivebrokers.com/support/faq/content/export-activity-statements-71863275">download it as CSV</a>.</li>
+          <li>Robinhood: open Account, then Reports and statements, then Reports, and <a href="https://robinhood.com/us/en/support/articles/finding-your-reports-and-statements/">generate a new report</a>. Make one report for each account, and start it on the day you opened the account. The report has only trades, so the page rebuilds your lots from them and asks you for today's prices.</li>
+          <li>TIAA: open Actions, look under TIAA documents, and choose <a href="https://tiaa.org/public/support/faqs/using-quicken">Download to Quicken</a>. You get a .qfx file.</li>
+        </ul>
+        <p>After an import, check the account type and pick a class for each fund. The page remembers the classes, so the next import is faster.</p>
+
+        <h2>How it works</h2>
+        <ul>
+          <li>The page solves a linear program. First it makes the share of your money in the wrong class as small as possible. If many plans do that, it takes the one that leaves the smallest relative miss in each class, and then the one with the smallest sales. The solver is a small simplex method in JavaScript.</li>
+          <li>Money never moves from one account to another.</li>
+          <li>In an IRA, a 401(k) or an HSA, a sale brings no capital gains tax. A 401(k) or an HSA buys only the funds you list in it, so add the other funds of its menu with a value of 0.</li>
+          <li>In your taxable accounts together, the gains never exceed the losses. A holding without a cost stays where it is.</li>
+          <li>IBKR and Robinhood files give the cost of each lot, and the plan sells the lots with the highest cost first. If you type a fund by hand, you can give each lot a line.</li>
+          <li>The plan is in dollars. <a href="https://www.interactivebrokers.com/en/trading/fractional-trading.php">IBKR</a> and <a href="https://robinhood.com/us/en/support/articles/fractional-shares/">Robinhood</a> can trade parts of a share for many stocks and ETFs. For whole shares, round the sales at a gain down, the sales at a loss up, and the buys down to the cash you have. Then there is still no tax.</li>
+          <li>A dollar in a traditional IRA or 401(k) counts as a full dollar, although you pay income tax when you take it out.</li>
+        </ul>
+
+        <h2>What to watch for</h2>
+        <ul>
+          <li>Wash sale: you cannot deduct a loss if you buy the same fund, or a substantially identical one, <a href="https://www.irs.gov/publications/p550">within 30 days before or after the sale</a>. A buy by your spouse counts too. After a buy in an IRA <a href="https://www.irs.gov/pub/irs-drop/rr-08-05.pdf">the loss is gone for good</a>.</li>
+          <li>Lots: if you do not choose, the sale counts for <a href="https://www.irs.gov/publications/p550">the first shares you bought</a>, and these often have the largest gain. Choose the lots when you place the order.</li>
+          <li>Losses first lower your gains, and then <a href="https://www.irs.gov/taxtopics/tc409">up to $3,000 a year of other income</a> ($1,500 if you are married and file separately). The rest moves to the next years.</li>
+          <li>The plan does not know your tax bracket, or the gains you already took this year. With a low income, <a href="https://www.irs.gov/taxtopics/tc409">the federal rate on long-term gains can be 0%</a>, so you may have more room than the plan uses.</li>
+          <li>California <a href="https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html">taxes the gains inside an HSA</a>, and the plan does not count that tax.</li>
+        </ul>
+        <p><em>Education only, not financial advice. These are my views, not my employer's.</em></p>
+        <div class="banner" id="banner" role="region" aria-label="Saving in this browser" hidden>
+          <p>May this page save your numbers in this browser? Then they are here on your next visit. They stay on this computer. There are no cookies, no ads and no tracking.</p>
+          <div class="buttons">
+            <button type="button" class="year-pill" id="allow">Allow</button>
+            <button type="button" class="year-pill" id="refuse">Do not save</button>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="status-bar" id="status-bar"></footer>
+
+  <script src="assets/render.js?v=lay4"></script>
+  <script type="module">
+    import { rebalance, readFile, readSaved, holding, TYPES, CASH } from './assets/rebalance.js?v=1';
+
+    renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
+
+    const $ = id => document.getElementById(id);
+    const STORE = 'rebalance';
+    const classes = () => ['Cash', 'US stocks', 'International stocks', 'Bonds'].map((name, i) => ({ name, target: [0, 50, 30, 20][i] }));
+    const empty = () => ({ name: 'My account', type: 'taxable', cash: 0, holdings: [{ fund: '', cls: null, value: null, cost: null }] });
+    const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
+    const example = {
+      example: true, mode: 'rebalance', classes: classes(),
+      accounts: [
+        { name: 'Brokerage', type: 'taxable', cash: 5000, holdings: [fund('VTI', 1, 60000, 35000), fund('VXUS', 2, 9000, 11000)] },
+        { name: 'Roth IRA', type: 'ira', cash: 0, holdings: [fund('VTI', 1, 20000)] },
+        { name: '401(k) at work', type: 'plan', cash: 0, holdings: [fund('S&P 500 fund', 1, 10000), fund('Foreign stock fund', 2, 0), fund('Bond fund', 3, 30000)] },
+      ],
+    };
+    let state = example, saving = false;   // saved numbers are there only if the visitor allowed it
+    try { state = readSaved(localStorage.getItem(STORE)); saving = true; } catch { $('banner').hidden = false; }
+
+    const dollars = v => v.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+    const percent = v => `${(v * 100).toFixed(1)}%`;
+    const list = items => new Intl.ListFormat('en').format(items);
+
+    /* --- Form --- */
+
+    const label = (text, input) => el('label', null, el('span', null, text), input);
+    const button = (text, action, attrs) => {
+      const b = el('button', { type: 'button', className: 'year-pill', ...attrs }, text);
+      b.addEventListener('click', action);
+      return b;
+    };
+    function text(object, key, name) {
+      const input = el('input', { type: 'text', 'aria-label': name });
+      input.value = object[key];
+      input.addEventListener('input', () => { object[key] = input.value.trim(); edited(); });
+      return input;
+    }
+    function amount(object, key, name, placeholder = '0') {
+      const input = el('input', { type: 'number', min: 0, step: 'any', 'aria-label': name, placeholder });
+      input.value = object[key] ?? '';
+      input.addEventListener('input', () => {
+        object[key] = input.value === '' ? null : +input.value;
+        if (key === 'cost') delete object.lots;   // the lots add up to the old cost
+        edited();
+      });
+      return input;
+    }
+    function choice(object, key, name, options) {
+      const select = el('select', { 'aria-label': name }, ...options.map(([value, text]) => el('option', { value }, text)));
+      select.value = object[key] ?? '';
+      select.addEventListener('change', () => { object[key] = key === 'cls' ? +select.value : select.value; edited(); draw(); });
+      return select;
+    }
+
+    function drawClass(c, i) {
+      const name = text(c, 'name', 'Class');
+      name.addEventListener('change', drawAccounts);
+      if (i === CASH) name.disabled = true;
+      return el('div', { className: 'row target' }, label('Class', name), label('Target (%)', amount(c, 'target', `Target of ${c.name} in %`)),
+        i !== CASH && button('×', () => {
+          state.classes.splice(i, 1);
+          const moved = cls => cls === i ? null : cls > i ? cls - 1 : cls;
+          for (const h of state.accounts.flatMap(a => a.holdings)) h.cls = moved(h.cls);
+          for (const name in state.known) state.known[name] = moved(state.known[name]);
+          edited(); draw();
+        }, { 'aria-label': `Remove ${c.name}` }));
+    }
+
+    function drawAccount(a, k) {
+      const taxed = TYPES[a.type].taxed;
+      const options = [...(a.holdings.some(h => h.cls === null) ? [['', 'pick a class']] : []), ...state.classes.map((c, i) => [i, c.name])];
+      const lots = el('p');
+      const count = () => {
+        const some = taxed ? a.holdings.filter(h => h.lots).map(h => `${h.fund} (${h.lots.length})`) : [];
+        lots.textContent = some.length ? `Funds with lots from the file: ${list(some)}. If you change the cost of a fund, it becomes one lot.` : '';
+      };
+      count();
+      const box = el('div', { className: 'account', role: 'group', 'aria-label': a.name },
+        el('div', { className: 'row top' }, label('Account', text(a, 'name', 'Account name')),
+          label('Type', choice(a, 'type', 'Account type', Object.entries(TYPES).map(([id, t]) => [id, t.name]))),
+          label('Cash ($)', amount(a, 'cash', 'Cash in dollars'))),
+        ...a.holdings.map((h, i) => el('div', { className: 'row hold' },
+          label('Fund', text(h, 'fund', 'Fund')), label('Class', choice(h, 'cls', `Class of ${h.fund}`, options)),
+          label('Value ($)', amount(h, 'value', `Value of ${h.fund} in dollars`)),
+          taxed ? label('Cost ($)', amount(h, 'cost', `Cost of ${h.fund} in dollars`, 'unknown')) : el('label'),
+          button('×', () => { a.holdings.splice(i, 1); edited(); draw(); }, { 'aria-label': `Remove ${h.fund}` }))),
+        lots,
+        ...Object.entries(a.wait ?? {}).map(([name, bought]) => {
+          const shares = bought.reduce((s, l) => s + l.shares, 0);
+          const price = el('input', { type: 'number', min: 0, step: 'any' });
+          price.addEventListener('change', () => {
+            if (!(price.value > 0) || !a.wait[name]) return;   // a browser can send the event twice
+            a.holdings.push({ ...holding(name, bought.map(l => ({ ...l, value: l.shares * price.value }))), cls: classOf(name) });
+            delete a.wait[name];
+            edited(); draw();
+          });
+          return label(`Price of one share of ${name} today ($), ${+shares.toFixed(4)} shares`, price);
+        }),
+        ...(a.notes ?? []).map(n => el('p', { className: 'note' }, n)),
+        el('div', { className: 'buttons' },
+          button('Add a fund', () => {
+            a.holdings.push({ fund: '', cls: null, value: null, cost: null });
+            edited(); draw();
+            [...$('accounts').children[k].querySelectorAll('.hold')].at(-1).querySelector('input').focus();
+          }),
+          button('Update from a file', () => pickFile(a)),
+          button('Remove the account', () => {
+            if (!confirm(`Remove ${a.name}?`)) return;
+            state.accounts.splice(k, 1);
+            edited(); draw();
+          })));
+      box.addEventListener('input', count);
+      return box;
+    }
+
+    const drawAccounts = () => $('accounts').replaceChildren(...state.accounts.map(drawAccount));
+    const fields = () => [...document.querySelectorAll('.article input, .article select')];
+
+    function draw() {
+      const at = fields().indexOf(document.activeElement);
+      $('example').hidden = !state.example;
+      $('mode').value = state.mode;
+      $('classes').replaceChildren(...state.classes.map(drawClass));
+      drawAccounts();
+      $('losses').value = state.losses ?? '';
+      fields()[at]?.focus();
+      showPlan();
+    }
+
+    function edited() {
+      delete state.example;
+      if (saving) localStorage.setItem(STORE, JSON.stringify(state));
+      showPlan();
+    }
+
+    /* --- Import --- */
+
+    const classOf = name => state.accounts.flatMap(a => a.holdings).find(h => h.fund.toLowerCase() === name.toLowerCase() && h.cls !== null)?.cls ?? state.known?.[name] ?? null;
+    let into;   // the account that the file updates, or undefined for the button that adds accounts
+    function pickFile(account) { into = account; $('file').value = ''; $('file').click(); }
+
+    async function load(file) {
+      const content = await file.text();
+      if (content.trimStart().startsWith('{')) {
+        const saved = readSaved(content);
+        if (state.example || confirm('Replace all the numbers on this page with the numbers in the file?')) state = saved;
+        return;
+      }
+      const found = readFile(content);
+      if (state.example) { state.accounts = []; into = undefined; }
+      if (into && found.length > 1) throw new Error(`This file has ${found.length} accounts, so use the import button below the accounts.`);
+      for (const f of found) {
+        let a = into ?? state.accounts.find(a => f.id && a.id === f.id);
+        if (!a) state.accounts.push(a = { name: f.name, type: /\b(IRA|Roth)\b/i.test(f.name) ? 'ira' : f.name.startsWith('TIAA') ? 'plan' : 'taxable', cash: 0, holdings: [] });
+        const entries = Object.entries(f.funds), priced = entries.filter(([, lots]) => lots.every(l => l.value !== null));
+        const fresh = priced.map(([name, lots]) => ({ ...holding(name, lots), cls: classOf(name) }));
+        const menu = TYPES[a.type].menu ? a.holdings.filter(h => h.fund && !f.funds[h.fund]).map(h => ({ ...h, value: 0 })) : [];
+        // The classes stay known after the old holdings go.
+        state.known = { ...state.known, ...Object.fromEntries(a.holdings.filter(h => h.cls !== null).map(h => [h.fund, h.cls])) };
+        Object.assign(a, { id: f.id, cash: f.cash ?? a.cash, bought: f.bought, notes: f.notes, holdings: [...fresh, ...menu],
+          wait: Object.fromEntries(entries.filter(e => !priced.includes(e))) });
+        if (f.cash === null) a.notes.push('The file does not show the cash, so type it in.');
+      }
+    }
+
+    $('file').addEventListener('change', async () => {
+      $('problem').textContent = '';
+      try { await load($('file').files[0]); } catch (e) { $('problem').textContent = `${$('file').files[0].name}: ${e.message}`; return; }
+      edited(); draw();
+    });
+
+    /* --- Plan --- */
+
+    function problems() {
+      const total = state.classes.reduce((s, c) => s + (c.target ?? 0), 0);
+      const all = state.accounts.flatMap(a => a.holdings), out = [];
+      const names = hs => list([...new Set(hs.map(h => h.fund || 'a fund without a name'))]);
+      if (Math.abs(total - 100) > 0.01) out.push(`The targets add up to ${+total.toFixed(2)}%. They have to add up to 100%.`);
+      if ([...state.classes.map(c => c.target), ...state.accounts.map(a => a.cash), state.losses, ...all.flatMap(h => [h.value, h.cost])].some(v => v < 0)) out.push('An amount cannot be below 0.');
+      const lost = all.filter(h => h.value > 0 && h.cls === null), wait = state.accounts.flatMap(a => Object.keys(a.wait ?? {}));
+      if (lost.length) out.push(`Pick a class for ${names(lost)}.`);
+      if (wait.length) out.push(`Type the price of ${list(wait)}.`);
+      if (!out.length && !all.some(h => h.value > 0) && !state.accounts.some(a => a.cash > 0)) out.push(state.accounts.length ? 'Type in some cash or a holding.' : 'Add an account or import a file.');
+      return out;
+    }
+
+    function sale(s, kept) {
+      if (s.cash) return `Use ${dollars(s.amount)} of the cash.`;
+      const what = s.amount > s.value - 0.5 ? `Sell all ${dollars(s.amount)} of ${s.fund || 'the fund'}` : `Sell ${dollars(s.amount)} of ${s.fund || 'the fund'}`;
+      if (!s.taxed) return `${what}.`;
+      const result = Math.abs(s.gain) < 0.5 ? 'no gain' : `a ${s.gain > 0 ? 'gain' : 'loss'} of ${dollars(Math.abs(s.gain))}`;
+      return `${what}, with ${result}.${s.amount > s.value - 0.5 ? '' : ` Choose the lots with the highest cost${kept.has(s.fund) ? ' among the lots at a gain' : ''}. They have to cost at least ${dollars(s.amount - s.gain)} in total.`}`;
+    }
+    function purchase(b) {
+      if (b.cls === CASH && !b.fund) return `Keep ${dollars(b.amount)} in cash.`;
+      return `Buy ${dollars(b.amount)} of ${b.fund ?? `any ${state.classes[b.cls].name} fund${b.not.length ? ` other than ${list(b.not)}` : ''}`}.`;
+    }
+
+    function warnings(plan, accounts) {
+      const out = [], sold = [...new Set(plan.sells.filter(s => s.loss > 0.005).map(s => s.fund))];
+      const net = -plan.gain;
+      if (net >= 0.5) out.push(`The net loss is ${dollars(net)}. It can lower your other gains, and then other income.`);
+      if (net <= -0.5) out.push(`The net gain is ${dollars(-net)}, and it uses that much of the losses you typed in.`);
+      if (sold.length) out.push(`Wash sale: for 30 days before and after the sale, do not buy ${list(sold)} or a substantially identical fund in any account. Turn off its dividend reinvestment too.`);
+      for (const name of sold) {
+        const date = state.accounts.map(a => a.bought?.[name] ?? '').sort().at(-1);
+        const clear = date && new Date(Date.parse(date) + 31 * 864e5).toISOString().slice(0, 10);
+        if (clear && clear > new Date().toLocaleDateString('en-CA')) out.push(`Your file shows a buy of ${name} on ${date}. Sell it on ${clear} or later, or the loss may be a wash sale.`);
+      }
+      if (plan.kept.size) out.push(`${list([...plan.kept])} stays at a loss, because another account can only buy that fund and the sale would be a wash sale.`);
+      const losses = accounts.filter(a => TYPES[a.type].taxed).flatMap(a => a.holdings).filter(h => h.cost !== null).flatMap(h => h.lots ?? [h])
+        .reduce((s, l) => s + Math.max(0, l.cost - l.value), 0);
+      const used = plan.sells.reduce((s, l) => s + l.loss, 0);
+      if (state.mode !== 'harvest' && losses - used >= 1) out.push(`Your taxable accounts still have ${dollars(losses - used)} of losses that this plan does not use. Choose "tax-loss harvesting" above to see how to use them.`);
+      return out;
+    }
+
+    function showPlan() {
+      const stop = problems();
+      if (stop.length) return $('plan').replaceChildren(...stop.map(t => el('p', null, t)));
+      // "vti" and "VTI" are one fund, or the plan would miss a wash sale. A new value rescales the lots.
+      const names = state.accounts.flatMap(a => a.holdings.map(h => h.fund));
+      const accounts = state.accounts.map(a => ({ ...a, cash: a.cash ?? 0, holdings: a.holdings.map(h => {
+        const value = h.value ?? 0, all = h.lots?.reduce((s, l) => s + l.value, 0);
+        return { ...h, value, fund: names.find(n => n.toLowerCase() === h.fund.toLowerCase()), lots: h.lots?.map(l => ({ ...l, value: l.value * value / all })) };
+      }) }));
+      let plan;
+      try { plan = rebalance(state.classes.map(c => (c.target ?? 0) / 100), accounts, state.mode, state.losses ?? 0); } catch (e) {
+        console.error(e);
+        return $('plan').replaceChildren(el('p', null, 'The solver found no plan for these numbers. Change one of them a little, for example the cash, and it tries again.'));
+      }
+      const trades = state.accounts.flatMap((a, k) => {
+        const lines = [...plan.sells.filter(s => s.k === k).map(s => sale(s, plan.kept)), ...plan.buys.filter(b => b.k === k).map(purchase)];
+        return lines.length ? [el('h3', null, a.name || 'Account'), el('ul', null, ...lines.map(t => el('li', null, t)))] : [];
+      });
+      const cell = v => `${dollars(v)} (${percent(v / plan.total)})`;
+      const rows = state.classes.map((c, i) => [c.name, cell(plan.before[i]), cell(plan.after[i]), percent((c.target ?? 0) / 100)]);
+      $('plan').replaceChildren(
+        el('p', { className: 'big' }, `Money in the wrong class: ${percent(plan.driftBefore)} now, ${percent(plan.driftAfter)} after the trades.`),
+        ...(trades.length ? trades : [el('p', null, 'No trade brings you closer.')]),
+        ...(plan.driftAfter < 0.0005 ? [] : [el('p', null, state.mode === 'cash' ? 'The cash alone cannot bring you closer.'
+          : 'No other trade brings you closer, because money stays in its account and the next sale would bring a taxable gain or need a fund that is not on the menu.')]),
+        el('table', { 'aria-label': 'Allocation before and after the trades' }, el('thead', null, el('tr', null, ...['Class', 'Now', 'After', 'Target'].map(t => el('th', null, t)))),
+          el('tbody', null, ...rows.map(r => el('tr', null, ...r.map(t => el('td', null, t)))))),
+        ...warnings(plan, accounts).map(t => el('p', { className: 'note' }, t)));
+    }
+
+    $('mode').addEventListener('change', () => { state.mode = $('mode').value; edited(); });
+    $('add-class').addEventListener('click', () => { state.classes.push({ name: 'New class', target: 0 }); edited(); draw(); });
+    $('add-account').addEventListener('click', () => { state.accounts.push(empty()); edited(); draw(); });
+    $('losses').addEventListener('input', () => { state.losses = $('losses').value === '' ? null : +$('losses').value; edited(); });
+    $('import').addEventListener('click', () => pickFile());
+    $('allow').addEventListener('click', () => {
+      try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {
+        $('banner').querySelector('p').textContent = 'This browser does not let the page save. Use "Save to a file" instead.';
+        return;
+      }
+      saving = true;
+      $('banner').hidden = true;
+    });
+    $('refuse').addEventListener('click', () => { $('banner').hidden = true; });
+    $('save').addEventListener('click', () => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }));
+      el('a', { href: url, download: `rebalance-${new Date().toLocaleDateString('en-CA')}.json` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1e4);
+    });
+    $('clear').addEventListener('click', () => {
+      if (!confirm('Delete all the numbers on this page?')) return;
+      state = { mode: 'rebalance', classes: classes(), accounts: [] };
+      if (saving) localStorage.removeItem(STORE);
+      saving = false;
+      $('banner').hidden = false;
+      draw();
+    });
+    draw();
+  </script>
+</body>
+</html>

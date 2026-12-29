@@ -1,0 +1,338 @@
+// The solver and the broker file readers behind rebalance.html, without DOM.
+// Test: node --test scripts/test_rebalance.mjs
+
+export const TYPES = {
+  taxable: { name: 'Taxable account', taxed: true },
+  ira: { name: 'IRA (traditional or Roth)' },
+  plan: { name: '401(k), 403(b) or 457(b)', menu: true },   // buys only the funds in its list
+  hsa: { name: 'HSA', menu: true },
+};
+export const CASH = 0;   // class 0 is always cash
+
+/* --- Solver --- */
+
+const EPS = 1e-9, PIVOT = 1e-7, SLACK = 1e-10;
+
+// Lexicographic simplex: 0 <= x <= upper with sum(value * x[column]) = rhs for each row, that
+// minimises costs[0]·x, then costs[1]·x among the minimisers of costs[0], and so on.
+function lexmin(upper, rows, costs) {
+  const n = upper.length, m = rows.length, end = n + m;   // one artificial column a row, then the rhs
+  const T = rows.map(([terms, rhs], i) => {
+    const row = new Float64Array(end + 1), side = rhs < 0 ? -1 : 1;
+    for (const [j, v] of terms) row[j] += side * v;
+    row[n + i] = 1;
+    row[end] = side * rhs;
+    return row;
+  });
+  const top = [...upper, ...rows.map(() => Infinity)];
+  const sign = new Array(end).fill(1);               // -1: the table holds top - x instead of x
+  const open = new Array(end).fill(true);            // columns that can still enter the basis
+  const basis = rows.map((_, i) => n + i);
+  // A rounding error that stays in the table as a small number can become a pivot, so it goes to 0.
+  const subtract = (row, f, pivot) => {
+    for (let j = 0; j <= end; j++) if (Math.abs(row[j] -= f * pivot[j]) < 1e-12) row[j] = 0;
+  };
+  let steps = 0;
+  for (const cost of [Array.from({ length: end }, (_, j) => +(j >= n)), ...costs]) {
+    const r = new Float64Array(end + 1);
+    cost.forEach((v, j) => r[j] = sign[j] * v);
+    basis.forEach((j, i) => { if (cost[j]) subtract(r, sign[j] * cost[j], T[i]); });
+    for (;;) {
+      let enter = -1;
+      for (let j = 0, low = -EPS; j < end; j++) {
+        if (open[j] && r[j] < low) { enter = j; if (steps < 1e4) low = r[j]; else break; }
+      }
+      if (enter < 0) break;
+      if (++steps > 2e4) throw new Error('no solution found');
+      // What stops the step: a variable in the basis at 0 or at its top, or the entering one at its top.
+      const room = T.map((row, i) => row[enter] > PIVOT ? row[end] : row[enter] < -PIVOT ? top[basis[i]] - row[end] : Infinity);
+      const step = Math.min(...room.map((v, i) => (v + SLACK) / Math.abs(T[i][enter])));
+      if (top[enter] <= step) {
+        if (top[enter] === Infinity) { open[enter] = false; continue; }   // r is a rounding error
+        for (const row of T) { row[end] -= top[enter] * row[enter]; row[enter] *= -1; }
+        r[enter] *= -1;
+        sign[enter] *= -1;
+        continue;
+      }
+      // Of the rows that stop the step, up to SLACK, take the one with the largest pivot (Harris).
+      const size = i => Math.abs(T[i][enter]);
+      const leave = room.reduce((a, v, i) => v <= step * size(i) && (a < 0 || size(i) > size(a)) ? i : a, -1);
+      const pivot = T[leave], out = basis[leave];
+      if (pivot[enter] < 0) {
+        for (let j = 0; j <= end; j++) pivot[j] *= -1;
+        pivot[out] = 1;
+        pivot[end] += top[out];
+        sign[out] *= -1;
+      }
+      const p = pivot[enter];
+      for (let j = 0; j <= end; j++) pivot[j] /= p;
+      T.forEach((row, i) => { if (i !== leave && row[enter]) subtract(row, row[enter], pivot); });
+      subtract(r, r[enter], pivot);
+      basis[leave] = enter;
+    }
+    // A column with a positive reduced cost has the same value in every minimiser of this cost.
+    for (let j = 0; j < end; j++) if (r[j] > EPS) open[j] = false;
+  }
+  const at = new Float64Array(end);
+  basis.forEach((j, i) => { at[j] = Math.max(0, T[i][end]); });
+  const x = upper.map((u, j) => sign[j] > 0 ? Math.min(u, at[j]) : Math.max(0, u - at[j]));
+  if (rows.some(([terms, rhs]) => Math.abs(terms.reduce((s, [j, v]) => s + v * x[j], -rhs)) > 1e-7)) throw new Error('no solution found');
+  return x;
+}
+
+const sum = (list, value) => list.reduce((s, item) => s + value(item), 0);
+
+// targets: a fraction for each class, cash first. A holding is { fund, cls, value, cost, lots },
+// lots optional. cost null in a taxable account: never sold. losses: past losses that cancel gains.
+// keep: funds never sold at a loss. avoid: funds that no menu account buys.
+export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(), avoid = new Set()) {
+  const taxed = k => !!TYPES[accounts[k].type].taxed, menu = k => TYPES[accounts[k].type].menu;
+  const lots = accounts.flatMap((a, k) => [
+    { from: { value: a.cash }, k, cls: CASH, value: a.cash, cost: a.cash, cash: true },
+    ...a.holdings.flatMap(h => (taxed(k) && h.lots || [h]).map(l =>
+      ({ from: h, k, cls: h.cls, fund: h.fund, value: l.value, cost: taxed(k) ? l.cost : l.value }))),
+  ]).filter(l => l.value > 0);
+  const total = sum(lots, l => l.value);
+  if (!total) return null;
+  const classes = targets.map((_, c) => c);
+  const before = classes.map(c => sum(lots.filter(l => l.cls === c), l => l.value));
+  const gain = l => (l.value - l.cost) / l.value;    // for each dollar sold
+
+  // mode: 'cash' invests the cash, 'rebalance' also sells, 'harvest' also realises the losses.
+  const sells = lots.filter(l => l.cash || (mode !== 'cash' && l.cost !== null && !(gain(l) < 0 && keep.has(l.fund))));
+  const listed = (k, c) => accounts[k].holdings.filter(h => h.cls === c && h.fund && !avoid.has(h.fund)).map(h => h.fund);
+  const buys = accounts.flatMap((_, k) => classes.map(cls => ({ k, cls }))).filter(b => !menu(b.k) || listed(b.k, b.cls).length);
+
+  // The unknowns are fractions of the total: S sold of a lot, B bought, over and under each target.
+  const upper = [], rows = [];
+  const block = tops => upper.push(...tops) - tops.length;
+  const free = size => block(new Array(size).fill(Infinity));
+  const S = block(sells.map(l => l.value / total)), B = free(buys.length), over = free(classes.length), under = free(classes.length);
+  const equal = (terms, rhs) => rows.push([terms, rhs]);
+  const atMost = (terms, rhs) => equal([...terms, [free(1), 1]], rhs);
+  const pick = (list, first, test, v) => list.flatMap((l, i) => test(l) ? [[first + i, v]] : []);
+
+  accounts.forEach((_, k) => equal([...pick(sells, S, l => l.k === k, 1), ...pick(buys, B, b => b.k === k, -1)], 0));
+  classes.forEach(c => equal([...pick(sells, S, l => l.cls === c, -1), ...pick(buys, B, b => b.cls === c, 1),
+    [over + c, -1], [under + c, 1]], targets[c] - before[c] / total));
+  const gains = sells.flatMap((l, i) => gain(l) ? [[S + i, gain(l)]] : []);
+  const scale = Math.max(1, ...gains.map(([, v]) => Math.abs(v)));
+  atMost(gains.map(([j, v]) => [j, v / scale]), losses / total / scale);   // no net gain, so no tax
+
+  // Ties in the drift: minimise the largest relative miss m_c, then the sum of the two largest, ...
+  // The sum of the q largest is min q·R + sum D_c with D_c >= m_c - R and D_c >= 0.
+  // A target below 1% counts as 1%, because the miss relative to a very small target has no scale.
+  const wanted = classes.filter(c => targets[c] > 0);
+  const fair = wanted.map((_, q) => {
+    const R = free(1), D = free(wanted.length);
+    wanted.forEach((c, i) => {
+      const size = Math.max(targets[c], 0.01);
+      atMost([[over + c, 1], [under + c, 1], [R, -size], [D + i, -size]], 0);
+    });
+    return [[R, q + 1], ...wanted.map((_, i) => [D + i, 1])];
+  });
+  const costs = [
+    classes.flatMap(c => [[over + c, 0.5], [under + c, 0.5]]),       // drift: share in the wrong class
+    ...fair,
+    ...(mode === 'harvest' ? [gains] : []),
+    pick(sells, S, l => !l.cash && taxed(l.k), 1),                    // the smallest sales in taxable accounts
+    pick(sells, S, l => !l.cash, 1),                                  // the smallest sales
+    gains,                                                            // the lots with the highest cost
+  ].map(terms => { const cost = new Float64Array(upper.length); terms.forEach(([j, v]) => cost[j] += v); return cost; });
+  const x = lexmin(upper, rows, costs);
+
+  const parts = sells.map((l, i) => ({ ...l, amount: x[S + i] * total, gain: x[S + i] * total * gain(l) }));
+  const sold = [...new Set(parts.map(l => l.from))].map(from => {
+    const ls = parts.filter(l => l.from === from), { k, cls, fund, cash } = ls[0];
+    return { k, cls, fund, cash, taxed: taxed(k), value: from.value,
+      amount: sum(ls, l => l.amount), gain: sum(ls, l => l.gain), loss: sum(ls, l => Math.max(0, -l.gain)) };
+  }).filter(s => s.amount >= 0.5);
+  const lossFunds = new Set(sold.filter(s => s.loss > 0.005).map(s => s.fund));
+  const bought = [];
+  for (const [i, b] of buys.entries()) {
+    const amount = x[B + i] * total;
+    if (amount < 0.5) continue;
+    const funds = listed(b.k, b.cls), fund = funds.find(f => !lossFunds.has(f));
+    if (!fund && menu(b.k)) {
+      // Wash sale: a taxable account sells this fund at a loss. Try the plan without each side.
+      const f = funds[0];
+      return better(rebalance(targets, accounts, mode, losses, new Set([...keep, f]), avoid),
+        rebalance(targets, accounts, mode, losses, keep, new Set([...avoid, f])));
+    }
+    bought.push({ ...b, amount, fund, not: [...lossFunds].filter(f => lots.some(l => l.fund === f && l.cls === b.cls)) });
+  }
+  const amount = (list, c) => sum(list.filter(t => t.cls === c), t => t.amount);
+  const after = classes.map(c => before[c] - amount(sold, c) + amount(bought, c));
+  const drift = held => sum(classes, c => Math.abs(held[c] / total - targets[c])) / 2;
+  return {
+    total, before, after, sells: sold, buys: bought, kept: keep, driftBefore: drift(before), driftAfter: drift(after),
+    gain: sum(sold, s => s.gain), score: costs.map(cost => cost.reduce((s, v, j) => s + v * x[j], 0)),
+  };
+}
+
+function better(a, b) {
+  const i = a.score.findIndex((v, j) => Math.abs(v - b.score[j]) > 1e-7);
+  return i < 0 || a.score[i] < b.score[i] ? a : b;
+}
+
+/* --- Broker files --- */
+
+// Returns [{ id, name, cash, funds: { fund: [lot] }, bought: { fund: last date }, notes }] with
+// lot = { shares, value, cost }. null: the file does not say. id '': the account has no number.
+export function readFile(text) {
+  if (/<OFX>/i.test(text)) return readOFX(text);
+  const rows = parseCSV(text.replace(/^\uFEFF/, ''));
+  if (rows.some(r => r[0] === 'Open Positions' || r[0] === 'Account Information')) return readIBKR(rows);
+  const head = rows.findIndex(r => r.includes('Trans Code') && r.includes('Instrument'));
+  if (head >= 0) return readRobinhood(rows.slice(head));
+  throw new Error('this is not a file from IBKR, Robinhood or TIAA, or one that this page saved');
+}
+
+function parseCSV(text) {
+  const rows = [[]];
+  for (const [, quoted, plain, end] of text.matchAll(/(?:"((?:[^"]|"")*)"|([^",\r\n]*))(,|\r?\n|$)/g)) {
+    rows.at(-1).push((quoted ?? plain).replaceAll('""', '"').trim());
+    if (end !== ',') rows.push([]);
+  }
+  return rows;
+}
+
+// "$1,234.50" is 1234.5, "($20.33)" and "-$20.33" are -20.33. Anything else is NaN.
+const number = text => {
+  const t = (text ?? '').replace(/[$,\s]/g, ''), inside = t.match(/^\((.*)\)$/);
+  return t === '' ? NaN : inside ? -Number(inside[1]) : Number(t);
+};
+const report = (name, id) => ({ id: id && `${name} ${id}`, name: id ? `${name} …${id.slice(-4)}` : name,
+  cash: null, funds: {}, bought: {}, notes: [] });
+const DAY = /^\d{4}-\d\d-\d\d$/;
+const latest = (map, fund, date) => { if (DAY.test(date) && !(map[fund] >= date)) map[fund] = date; };
+
+// Activity Statement: rows "section,Header,names..." and then "section,Data,values...".
+function readIBKR(rows) {
+  const read = section => {
+    let head = [];
+    return rows.filter(r => r[0] === section).flatMap(r => {
+      if (r[1] === 'Header') head = r;
+      return r[1] === 'Data' ? [Object.fromEntries(head.map((h, i) => [h, r[i]]))] : [];
+    });
+  };
+  const info = Object.fromEntries(read('Account Information').map(r => [r['Field Name'], r['Field Value']]));
+  const account = report('IBKR', info.Account ?? '');
+  if ((info['Base Currency'] ?? 'USD') !== 'USD') account.notes.push(`The base currency is ${info['Base Currency']}, so type the cash in dollars.`);
+  else {
+    const cash = number(read('Cash Report').find(r => r['Currency Summary'] === 'Ending Cash' && r.Currency === 'Base Currency Summary')?.Total);
+    if (cash >= 0) account.cash = cash;
+    if (cash < 0) account.notes.push('The cash is negative (a margin loan), and the plan does not pay it back.');
+  }
+  const open = read('Open Positions');
+  const skipped = new Set();
+  for (const p of open.filter(r => r.DataDiscriminator === 'Summary')) {
+    const lot = r => ({ shares: number(r.Quantity), value: number(r.Value), cost: number(r['Cost Basis']) });
+    const all = lot(p);
+    if (p.Currency !== 'USD' || /option|future|forex|cfd|warrant/i.test(p['Asset Category']) || !(all.value > 0 && all.cost >= 0)) {
+      skipped.add(p.Symbol);
+      continue;
+    }
+    // Some statements list only a part of the lots.
+    const lots = open.filter(r => r.DataDiscriminator === 'Lot' && r.Symbol === p.Symbol && r.Currency === p.Currency).map(lot);
+    const whole = Math.abs(sum(lots, l => l.shares) - all.shares) < 1e-6 && lots.every(l => l.value > 0 && l.cost >= 0);
+    (account.funds[p.Symbol] ??= []).push(...(whole ? lots : [all]));
+  }
+  if (skipped.size) account.notes.push(`Not imported (an option, a short position or a price that is not in dollars): ${[...skipped].join(', ')}.`);
+  for (const t of read('Trades')) {
+    if (t.DataDiscriminator === 'Order' && number(t.Quantity) > 0) latest(account.bought, t.Symbol, t['Date/Time']?.slice(0, 10));
+  }
+  return [account];
+}
+
+// Account activity report: the trades since the start date, newest first.
+// The open lots assume first in, first out, the default of Robinhood.
+function readRobinhood([head, ...rows]) {
+  const accounts = {};
+  const col = name => head.indexOf(name);
+  const day = text => {
+    const d = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    return d && `${d[3]}-${d[1].padStart(2, '0')}-${d[2].padStart(2, '0')}`;
+  };
+  const trades = rows.reverse().map(r => ({
+    account: r[col('Account Type')] ?? '', date: day(r[col('Activity Date')] ?? ''), fund: r[col('Instrument')], code: r[col('Trans Code')],
+    quantity: r[col('Quantity')], shares: number(r[col('Quantity')]), amount: Math.abs(number(r[col('Amount')])),
+  })).filter(t => t.date && t.fund && t.quantity).sort((a, b) => a.date.localeCompare(b.date));
+  for (const { account: id, date, fund, code, shares, amount } of trades) {
+    const account = accounts[id] ??= { ...report(`Robinhood ${id}`.trim(), ''), id: id && `Robinhood ${id}`, bad: {} };
+    const lots = account.funds[fund] ??= [];
+    if (/^(BTO|BTC|STO|STC|OEXP|OASGN|OEXCS|OCA|OCC)$/.test(code)) account.options = true;
+    else if (code === 'Buy' && shares > 0 && amount >= 0) {
+      lots.push({ shares, value: null, cost: amount });
+      latest(account.bought, fund, date);
+    } else if (code === 'Sell' && shares > 0) {
+      let left = shares;
+      while (left > 1e-6 && lots.length) {
+        const [lot] = lots, part = Math.min(1, left / lot.shares);
+        left -= lot.shares * part;
+        lot.cost *= 1 - part;
+        lot.shares *= 1 - part;
+        if (lot.shares < 1e-6) lots.shift();
+      }
+      if (left > 1e-6) account.bad[fund] ??= 'the report has more sales than buys, so start it on the day the account opened';
+    } else account.bad[fund] ??= `the line "${code}" changes the shares`;
+  }
+  if (!trades.length) throw new Error('this report has no trades in it');
+  return Object.values(accounts).map(({ bad, options, ...account }) => {
+    for (const [fund, why] of Object.entries(bad)) account.notes.push(`${fund} is not imported: ${why}. You can add it by hand.`);
+    if (options) account.notes.push('Options are not imported.');
+    account.funds = Object.fromEntries(Object.entries(account.funds).filter(([fund, lots]) => lots.length && !bad[fund]));
+    return account;
+  });
+}
+
+// Quicken file: one INVSTMTRS block for each account. OFX version 1 does not close the value tags.
+function readOFX(text) {
+  const blocks = (source, tag) => [...source.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'gi'))].map(m => m[1]);
+  const field = (source, tag) => source.match(new RegExp(`<${tag}>([^<\\r\\n]*)`, 'i'))?.[1].trim() ?? '';
+  const plain = t => t.replace(/&amp;/g, '&');
+  const names = Object.fromEntries(blocks(text, 'SECINFO')
+    .map(s => [field(s, 'UNIQUEID'), plain(field(s, 'TICKER') || field(s, 'SECNAME'))]));
+  const name = field(text, 'ORG') || 'Quicken file';
+  const accounts = blocks(text, 'INVSTMTRS').map(s => {
+    const account = report(name, field(s, 'ACCTID'));
+    const cash = number(field(s, 'AVAILCASH'));
+    if (cash >= 0) account.cash = cash;
+    for (const p of blocks(s, 'INVPOS')) {
+      const id = field(p, 'UNIQUEID'), fund = names[id] || id, value = number(field(p, 'MKTVAL'));
+      if (value > 0) (account.funds[fund] ??= []).push({ shares: number(field(p, 'UNITS')), value, cost: null });
+      else if (value < 0) account.notes.push(`${fund} is not imported: it is a short position.`);
+    }
+    return account;
+  });
+  if (!accounts.length) throw new Error('this Quicken file has no investment account in it');
+  return accounts;
+}
+
+// One holding for all the lots of a fund. Without the cost of every lot, the fund has no cost.
+export function holding(fund, lots) {
+  const known = lots.every(l => l.cost !== null);
+  return {
+    fund, value: sum(lots, l => l.value), cost: known ? sum(lots, l => l.cost) : null,
+    ...(known && lots.length > 1 && { lots: lots.map(({ value, cost }) => ({ value, cost })) }),
+  };
+}
+
+// The file that the page saves is its state as JSON. A file from outside can hold anything.
+export function readSaved(text) {
+  const amount = v => v === null || v === undefined || Number.isFinite(v);
+  const items = (list, test) => Array.isArray(list) && list.every(v => v && test(v));
+  const lot = l => Number.isFinite(l.value) && Number.isFinite(l.cost);
+  let s;
+  try { s = JSON.parse(text); } catch { /* the check below refuses it */ }
+  const cls = c => c === null || (Number.isInteger(c) && c >= 0 && c < s.classes.length);
+  const holds = h => typeof h.fund === 'string' && cls(h.cls) && amount(h.value) && amount(h.cost)
+    && (h.lots === undefined || items(h.lots, lot));
+  const good = s && ['cash', 'rebalance', 'harvest'].includes(s.mode) && amount(s.losses)
+    && items(s.classes, c => typeof c.name === 'string' && amount(c.target)) && s.classes.length > 0
+    && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.cash) && items(a.holdings, holds)
+      && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0)) && items(a.notes ?? [], n => typeof n === 'string')
+      && Object.values(a.bought ?? {}).every(d => DAY.test(d))) && Object.values(s.known ?? {}).every(cls);
+  if (!good) throw new Error('this is not a file that this page saved, or it is damaged');
+  return s;
+}
