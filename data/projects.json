@@ -1171,21 +1171,21 @@
       "stars": 6
     },
     {
-      "name": "c2py",
-      "url": "https://github.com/flatironinstitute/c2py",
-      "langs": [
-        "C++"
-      ],
-      "description": "Clair/c2py low level library",
-      "stars": 6
-    },
-    {
       "name": "psyphy",
       "url": "https://github.com/flatironinstitute/psyphy",
       "langs": [
         "Python"
       ],
       "description": "Active-learning-driven adaptive experiments in psychophysics.",
+      "stars": 6
+    },
+    {
+      "name": "c2py",
+      "url": "https://github.com/flatironinstitute/c2py",
+      "langs": [
+        "C++"
+      ],
+      "description": "Clair/c2py low level library",
       "stars": 6
     },
     {
