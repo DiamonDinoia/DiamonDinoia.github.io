@@ -142,16 +142,31 @@ body {
 .tab-bar a.tab-intro {
   color: var(--green);
   font-style: italic;
+  margin-right: auto;
+}
+.tab-note {
+  align-self: center;
+  padding: 0 0.75rem;
+  font: italic 0.8rem var(--font-ui);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.tab-note + a {
+  border-left: 1px solid var(--border);
+}
+/* Here the note would push the search box out of the window. */
+@media (min-width: 641px) and (max-width: 1180px) {
+  .tab-note {
+    display: none;
+  }
 }
 
 /* --- Global Search (tab bar) --- */
 .tab-search {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 0.4rem;
   padding: 0 0.75rem;
-  border-left: 1px solid var(--border);
   flex-shrink: 0;
 }
 
