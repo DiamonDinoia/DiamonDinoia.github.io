@@ -17,7 +17,7 @@
       "content": "Small calculators that run in your browser.",
       "items": [
         { "type": "link", "url": "time-to-musk.html", "text": "Time to Elon Musk: is that promised return real? →" },
-        { "type": "link", "url": "rebalance.html", "text": "Portfolio rebalancer: what to buy and sell without capital gains tax →" }
+        { "type": "link", "url": "rebalance.html", "text": "Portfolio rebalancer (work in progress): what to buy and sell without capital gains tax →" }
       ]
     },
     {
