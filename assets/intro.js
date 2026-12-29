@@ -118,21 +118,13 @@ function populateFileTree() {
 
 /* === Main intro sequence === */
 async function runIntro() {
-  // Force-replay when arriving via the intro.sh tab (?intro=1).
-  var forceIntro = /[?&]intro=1\b/.test(window.location.search);
-  if (forceIntro) {
-    // Clean up the URL so a refresh doesn't replay forever.
-    history.replaceState(null, '', window.location.pathname);
-  }
-
-  if (!forceIntro && /(?:^|; )intro-seen=1(?:;|$)/.test(document.cookie)) {
-    document.getElementById('intro-overlay').remove();
-    return;
-  }
-  // Set on start, so a reload during the intro does not replay it. One year.
-  document.cookie = 'intro-seen=1; max-age=31536000; path=/; SameSite=Lax';
+  // The intro plays only from the intro.sh tab (?intro=1).
+  if (!/[?&]intro=1\b/.test(window.location.search)) return;
+  // Clean up the URL so a refresh doesn't replay it.
+  history.replaceState(null, '', window.location.pathname);
 
   const overlay = document.getElementById('intro-overlay');
+  overlay.style.display = '';
   const messages = document.getElementById('oc-messages');
   const inputText = document.getElementById('oc-input-text');
 
