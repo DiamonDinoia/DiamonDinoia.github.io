@@ -2,13 +2,15 @@
 // Test: node --test scripts/test_rebalance.mjs
 
 export const TYPES = {
-  taxable: { name: 'Taxable account', rate: 15 },
+  taxable: { name: 'Taxable account', rate: 15, short: 24 },
   ira: { name: 'IRA (traditional or Roth)', rate: 0 },
   plan: { name: '401(k), 403(b) or 457(b)', rate: 0, menu: true },   // buys only the funds in its list
   hsa: { name: 'HSA', rate: 0, menu: true },
 };
-// The tax on a gain in %: the rate of the account, or the usual federal one for its type.
+// The tax on a gain in %: what the account says, or a usual federal rate for its type.
 export const rateOf = account => account.rate ?? TYPES[account.type].rate;
+export const shortRateOf = account => account.short ?? Math.max(TYPES[account.type].short ?? 0, rateOf(account));
+export const isTaxed = account => rateOf(account) > 0 || shortRateOf(account) > 0;
 export const CASH = 0;   // class 0 is always cash
 
 /* --- Solver --- */
@@ -84,15 +86,41 @@ function lexmin(upper, rows, costs) {
 
 const sum = (list, value) => list.reduce((s, item) => s + value(item), 0);
 
-// targets: a fraction for each class, cash first. A holding is { fund, cls, value, cost, lots },
-// lots optional. cost null in an account with a tax rate: never sold. losses: past losses that cancel gains.
+// The day from which a sale is long-term: held for more than a year, counted from the day after the purchase.
+export function longFrom(date) {
+  const day = new Date(Date.parse(date) + 864e5);
+  day.setUTCFullYear(day.getUTCFullYear() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+// The purchases of a holding as the solver needs them. All shares have one price today.
+// A purchase without a date counts as long-term.
+export function priced(h, today) {
+  const all = sum(h.lots, l => l.shares);
+  return h.lots.map(l => ({ ...l, value: h.value * l.shares / all, short: !!l.date && longFrom(l.date) > today }));
+}
+
+// targets: a fraction for each class, cash first. A holding is { fund, cls, value, cost, lots }, lots
+// optional: { value, cost, short }. cost null in an account with a tax rate: never sold.
+// losses: past losses that cancel gains, long-term ones first.
+export function rebalance(targets, accounts, mode, losses = 0) {
+  // The law nets the short-term and the long-term results, then one with the other. That tax is not
+  // convex, but it is the smaller one of two convex taxes, so the best of two plans is exact:
+  // each lot at its own rate, where a loss cancels only gains at its rate or a lower one,
+  // and each lot at the highest rate of its account, where a loss cancels every gain.
+  const plan = solve(targets, accounts, mode, losses, false);
+  const short = accounts.some(a => isTaxed(a) && a.holdings.some(h => h.lots?.some(l => l.short)));
+  return plan && short ? solve(targets, accounts, mode, losses, true, new Set(), new Set(), plan) : plan;
+}
+
 // keep: funds never sold at a loss. avoid: funds that no menu account buys. best: the plan to beat.
-export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(), avoid = new Set(), best = null) {
-  const taxed = k => rateOf(accounts[k]) > 0, menu = k => TYPES[accounts[k].type].menu;
+function solve(targets, accounts, mode, losses, merged, keep = new Set(), avoid = new Set(), best = null) {
+  const highest = k => Math.max(rateOf(accounts[k]), shortRateOf(accounts[k]));
+  const taxed = k => isTaxed(accounts[k]), menu = k => TYPES[accounts[k].type].menu;
   const lots = accounts.flatMap((a, k) => [
     { from: { value: a.cash }, k, cls: CASH, value: a.cash, cost: a.cash, cash: true },
     ...a.holdings.flatMap(h => (taxed(k) && h.lots || [h]).map(l =>
-      ({ from: h, k, cls: h.cls, fund: h.fund, value: l.value, cost: taxed(k) ? l.cost : l.value }))),
+      ({ ...l, from: h, k, cls: h.cls, fund: h.fund, cost: taxed(k) ? l.cost : l.value }))),
   ]).filter(l => l.value > 0);
   const total = sum(lots, l => l.value);
   if (!total) return null;
@@ -118,15 +146,17 @@ export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(),
   accounts.forEach((_, k) => equal([...pick(sells, S, l => l.k === k, 1), ...pick(buys, B, b => b.k === k, -1)], 0));
   classes.forEach(c => equal([...pick(sells, S, l => l.cls === c, -1), ...pick(buys, B, b => b.cls === c, 1),
     [over + c, -1], [under + c, 1]], targets[c] - before[c] / total));
-  // A loss cancels only gains with the same rate or a lower one, so each rate has one row: the net
-  // gain of the accounts with at least this rate is at most the past losses plus the taxed gains.
-  const rates = [...new Set(accounts.map(rateOf))].filter(r => r > 0).sort((a, b) => b - a);
-  const gains = least => sells.flatMap((l, i) => gain(l) && rateOf(accounts[l.k]) >= least ? [[S + i, gain(l)]] : []);
+  // Each rate has one row: the net gain of the lots with at least this rate is at most the taxed
+  // gains so far, plus the past losses if a long-term gain can have this rate.
+  const long = k => merged ? highest(k) : rateOf(accounts[k]), rate = l => l.short && !merged ? shortRateOf(accounts[l.k]) : long(l.k);
+  const each = accounts.map((_, k) => k), top = Math.max(...each.map(highest)), longest = Math.max(...each.map(long));
+  const rates = [...new Set([...each.map(long), ...sells.filter(l => l.short).map(rate)])].filter(r => r > 0).sort((a, b) => b - a);
+  const gains = least => sells.flatMap((l, i) => gain(l) && rate(l) >= least ? [[S + i, gain(l)]] : []);
   const scale = Math.max(1, ...gains(0).map(([, v]) => Math.abs(v)));
   const due = mode === 'taxed' ? rates.map(r => [free(1), r / 100 * scale]) : [];   // taxed gain / scale, and its tax
   rates.forEach((r, i) => atMost([...gains(r).map(([j, v]) => [j, v / scale]), ...due.slice(0, i + 1).map(([j]) => [j, -1])],
-    losses / total / scale));
-  const net = sells.flatMap((l, i) => gain(l) ? [[S + i, gain(l) * (rateOf(accounts[l.k]) / rates[0])]] : []);
+    r <= longest ? losses / total / scale : 0));
+  const net = sells.flatMap((l, i) => gain(l) ? [[S + i, gain(l) * (highest(l.k) / top)]] : []);
 
   // Ties in the drift: minimise the largest relative miss m_c, then the sum of the two largest, ...
   // The sum of the q largest is min q·R + sum D_c with D_c >= m_c - R and D_c >= 0.
@@ -158,7 +188,7 @@ export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(),
   const sold = [...new Set(parts.map(l => l.from))].map(from => {
     const ls = parts.filter(l => l.from === from), { k, cls, fund, cash } = ls[0];
     return { k, cls, fund, cash, taxed: taxed(k), value: from.value,
-      amount: sum(ls, l => l.amount), gain: sum(ls, l => l.gain), loss: sum(ls, l => Math.max(0, -l.gain)) };
+      lots: ls.filter(l => l.amount > 0.005), amount: sum(ls, l => l.amount), gain: sum(ls, l => l.gain), loss: sum(ls, l => Math.max(0, -l.gain)) };
   }).filter(s => s.amount >= 0.5);
   const lossFunds = new Set(sold.filter(s => s.loss > 0.005).map(s => s.fund));
   const bought = [];
@@ -169,8 +199,8 @@ export function rebalance(targets, accounts, mode, losses = 0, keep = new Set(),
     if (!fund && menu(b.k)) {
       // Wash sale: a taxable account sells this fund at a loss. Try the plan without each side.
       const f = funds[0];
-      best = rebalance(targets, accounts, mode, losses, new Set([...keep, f]), avoid, best);
-      return rebalance(targets, accounts, mode, losses, keep, new Set([...avoid, f]), best);
+      best = solve(targets, accounts, mode, losses, merged, new Set([...keep, f]), avoid, best);
+      return solve(targets, accounts, mode, losses, merged, keep, new Set([...avoid, f]), best);
     }
     bought.push({ ...b, amount, fund, not: [...lossFunds].filter(f => lots.some(l => l.fund === f && l.cls === b.cls)) });
   }
@@ -191,7 +221,7 @@ function beats(a, b) {
 /* --- Broker files --- */
 
 // Returns [{ id, name, cash, funds: { fund: [lot] }, bought: { fund: last date }, notes }] with
-// lot = { shares, value, cost }. null: the file does not say. id '': the account has no number.
+// lot = { date, shares, value, cost }. null: the file does not say. id '': the account has no number.
 export function readFile(text) {
   if (/<OFX>/i.test(text)) return readOFX(text);
   const rows = parseCSV(text.replace(/^\uFEFF/, ''));
@@ -217,8 +247,8 @@ const number = text => {
 };
 const report = (name, id) => ({ id: id && `${name} ${id}`, name: id ? `${name} …${id.slice(-4)}` : name,
   cash: null, funds: {}, bought: {}, notes: [] });
-const DAY = /^\d{4}-\d\d-\d\d$/;
-const latest = (map, fund, date) => { if (DAY.test(date) && !(map[fund] >= date)) map[fund] = date; };
+export const isDay = text => /^\d{4}-\d\d-\d\d$/.test(text) && Date.parse(text) > 0;
+const latest = (map, fund, date) => { if (isDay(date) && !(map[fund] >= date)) map[fund] = date; };
 
 // Activity Statement: rows "section,Header,names..." and then "section,Data,values...".
 function readIBKR(rows) {
@@ -240,7 +270,8 @@ function readIBKR(rows) {
   const open = read('Open Positions');
   const skipped = new Set();
   for (const p of open.filter(r => r.DataDiscriminator === 'Summary')) {
-    const lot = r => ({ shares: number(r.Quantity), value: number(r.Value), cost: number(r['Cost Basis']) });
+    // "2026-04-01 (Vesting: 2026-05-15)": the year starts at the second date.
+    const lot = r => ({ date: r.Open?.match(/\d{4}-\d\d-\d\d/g)?.at(-1) ?? null, shares: number(r.Quantity), value: number(r.Value), cost: number(r['Cost Basis']) });
     const all = lot(p);
     if (p.Currency !== 'USD' || /option|future|forex|cfd|warrant/i.test(p['Asset Category']) || !(all.value > 0 && all.cost >= 0)) {
       skipped.add(p.Symbol);
@@ -276,7 +307,7 @@ function readRobinhood([head, ...rows]) {
     const lots = account.funds[fund] ??= [];
     if (/^(BTO|BTC|STO|STC|OEXP|OASGN|OEXCS|OCA|OCC)$/.test(code)) account.options = true;
     else if (code === 'Buy' && shares > 0 && amount >= 0) {
-      lots.push({ shares, value: null, cost: amount });
+      lots.push({ date, shares, value: null, cost: amount });
       latest(account.bought, fund, date);
     } else if (code === 'Sell' && shares > 0) {
       let left = shares;
@@ -313,7 +344,7 @@ function readOFX(text) {
     if (cash >= 0) account.cash = cash;
     for (const p of blocks(s, 'INVPOS')) {
       const id = field(p, 'UNIQUEID'), fund = names[id] || id, value = number(field(p, 'MKTVAL'));
-      if (value > 0) (account.funds[fund] ??= []).push({ shares: number(field(p, 'UNITS')), value, cost: null });
+      if (value > 0) (account.funds[fund] ??= []).push({ date: null, shares: number(field(p, 'UNITS')), value, cost: null });
       else if (value < 0) account.notes.push(`${fund} is not imported: it is a short position.`);
     }
     return account;
@@ -327,7 +358,7 @@ export function holding(fund, lots) {
   const known = lots.every(l => l.cost !== null);
   return {
     fund, value: sum(lots, l => l.value), cost: known ? sum(lots, l => l.cost) : null,
-    ...(known && lots.length > 1 && { lots: lots.map(({ value, cost }) => ({ value, cost })) }),
+    ...(known && (lots.length > 1 || lots[0].date) && { lots: lots.map(({ date, shares, cost }) => ({ date, shares, cost })) }),
   };
 }
 
@@ -335,17 +366,22 @@ export function holding(fund, lots) {
 export function readSaved(text) {
   const amount = v => v === null || v === undefined || Number.isFinite(v);
   const items = (list, test) => Array.isArray(list) && list.every(v => v && test(v));
-  const lot = l => Number.isFinite(l.value) && Number.isFinite(l.cost);
+  const lot = l => amount(l.shares) && amount(l.cost) && (l.date === null || l.date === undefined || isDay(l.date));
   let s;
   try { s = JSON.parse(text); } catch { /* the check below refuses it */ }
   const cls = c => c === null || (Number.isInteger(c) && c >= 0 && c < s.classes.length);
   const holds = h => typeof h.fund === 'string' && cls(h.cls) && amount(h.value) && amount(h.cost)
-    && (h.lots === undefined || items(h.lots, lot));
+    && (h.lots === undefined || (items(h.lots, lot) && h.lots.length > 0));
   const good = s && ['cash', 'rebalance', 'harvest', 'taxed'].includes(s.mode) && amount(s.losses)
     && items(s.classes, c => typeof c.name === 'string' && amount(c.target)) && s.classes.length > 0
-    && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.cash) && items(a.holdings, holds)
-      && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0)) && items(a.notes ?? [], n => typeof n === 'string')
-      && Object.values(a.bought ?? {}).every(d => DAY.test(d))) && Object.values(s.known ?? {}).every(cls);
+    && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.short) && amount(a.cash) && items(a.holdings, holds)
+      && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0 && lot(l))) && items(a.notes ?? [], n => typeof n === 'string')
+      && Object.values(a.bought ?? {}).every(isDay)) && Object.values(s.known ?? {}).every(cls);
   if (!good) throw new Error('this is not a file that this page saved, or it is damaged');
+  // An older version of this page did not save the shares of a lot.
+  for (const a of s.accounts) for (const h of a.holdings) if (h.lots?.some(l => l.shares === undefined)) {
+    delete h.lots;
+    if (isTaxed(a)) (a.notes ??= []).push(`Import the file again to get the purchases of ${h.fund}.`);
+  }
   return s;
 }
