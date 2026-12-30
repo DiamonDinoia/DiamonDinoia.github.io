@@ -194,7 +194,7 @@
               <select id="mode">
                 <option value="cash">Only invest the cash</option>
                 <option value="rebalance">Invest the cash, and sell where no tax is due</option>
-                <option value="harvest">The same, and also sell what is at a loss (tax-loss harvesting)</option>
+                <option value="harvest">The same, and sell losses to lower your tax (tax-loss harvesting)</option>
                 <option value="taxed">Invest the cash, and also sell in taxable accounts where tax is due</option>
               </select></label>
             <label>Losses you can still use ($)
@@ -227,7 +227,7 @@
         <ul>
           <li>Purchases: if you do not choose, the sale counts for <a href="https://www.irs.gov/publications/p550">the first shares you bought</a>, and these often have the largest gain. Choose the purchases when you place the order. Brokers call them tax lots, and <a href="https://robinhood.com/us/en/support/articles/tax-lots/">Robinhood shows them on the sell screen</a>.</li>
           <li>Wash sale: you cannot deduct a loss if you buy the same fund, or a substantially identical one, <a href="https://www.irs.gov/publications/p550">within 30 days before or after the sale</a>. A buy by your spouse counts too. After a buy in an IRA <a href="https://www.irs.gov/pub/irs-drop/rr-08-05.pdf">the loss is gone for good</a>.</li>
-          <li>Losses first lower your gains, and then <a href="https://www.irs.gov/taxtopics/tc409">up to $3,000 a year of other income</a> ($1,500 if you are married and file separately). The rest moves to the next years.</li>
+          <li>Losses first lower your gains, and then <a href="https://www.irs.gov/taxtopics/tc409">up to $3,000 a year of other income</a> ($1,500 if you are married and file separately). The rest moves to the next years. The plan shows what this saves at your short-term rate, as if you had no other gains this year. The funds you buy instead have a lower cost, so a later sale can bring some of that tax back.</li>
           <li>Tax rates: <a href="https://www.irs.gov/taxtopics/tc409">the federal rate on long-term gains</a> is 0%, 15% or 20%, and it depends on your income. Short-term gains are taxed like your other income. Add <a href="https://www.irs.gov/taxtopics/tc559">3.8% if your income is high</a>, and the rate of your state.</li>
           <li>The 0% rate ends at an income limit, and the gains count as income. The plan does not know that limit, or the gains you already took this year. If you type 0% for a taxable account, check that the gains stay below it.</li>
           <li>California <a href="https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html">taxes the gains inside an HSA</a>. If you live there, type your state rate for the HSA.</li>
@@ -269,7 +269,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, COUNTRIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=8';
+    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, taxSaved, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, COUNTRIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=8';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -661,14 +661,15 @@
     function taxLines(plan) {
       const lots = plan.sells.filter(s => s.taxed && !s.cash).flatMap(s => s.lots);
       const [long, short] = [false, true].map(kind => total(lots.filter(l => !!l.short === kind), l => l.gain));
-      return [plan.tax < 0.5 ? 'No tax is due on these trades.' : `These trades bring a tax of about ${dollars(plan.tax)} at the rates of your accounts. The plan does not set that money aside.`,
+      const loss = Math.max(0, -plan.gain), saved = taxSaved(loss, state.losses ?? 0, state.accounts);
+      return [saved >= 0.5 ? `These trades save you about ${dollars(saved)} of tax this year.` : plan.tax < 0.5 ? 'No tax is due on these trades.' : `These trades bring a tax of about ${dollars(plan.tax)} at the rates of your accounts. The plan does not set that money aside.`,
         lots.length && `Long-term, the sales have ${result(long)}. Short-term, they have ${result(short)}.`].filter(Boolean);
     }
 
     function warnings(plan, accounts) {
       const out = [], sold = [...new Set(plan.sells.filter(s => s.loss > 0.005).map(s => s.fund))];
       const net = -plan.gain;
-      if (net >= 0.5) out.push(`The net loss is ${dollars(net)}. It can lower your other gains, and then other income.`);
+      if (net >= 0.5) out.push(`The net loss is ${dollars(net)}. It first lowers your other gains, then up to $3,000 of other income a year. The rest moves to the next years.`);
       if (net <= -0.5) out.push(`The net gain is ${dollars(-net)}${plan.tax < 0.5 && state.losses >= -net - 0.5 ? ', and it uses that much of the losses you typed in' : ''}.`);
       if (sold.length) out.push(`Wash sale: for 30 days before and after the sale, do not buy ${list(sold)} or a substantially identical fund in any account. Turn off its dividend reinvestment too.`);
       for (const name of sold) {
@@ -679,7 +680,8 @@
       if (plan.kept.size) out.push(`${list([...plan.kept])} stays at a loss, because another account can only buy that fund and the sale would be a wash sale.`);
       const losses = total(accounts.filter(isTaxed).flatMap(a => a.holdings).flatMap(h => h.lots ?? (h.cost === null ? [] : [h])), l => Math.max(0, l.cost - l.value));
       const used = total(plan.sells, s => s.loss);
-      if (state.mode !== 'harvest' && losses - used >= 1) out.push(`Your taxable accounts still have ${dollars(losses - used)} of losses that this plan does not use. Choose "tax-loss harvesting" above to see how to use them.`);
+      const [now, all] = [0, losses - used].map(l => taxSaved(Math.max(0, l - plan.gain), state.losses ?? 0, accounts)), more = all - now;
+      if (state.mode !== 'harvest' && losses - used >= 1) out.push(`Your taxable accounts still have ${dollars(losses - used)} of losses that this plan does not use.${more >= 0.5 ? ` They can save you up to ${dollars(more)} of tax this year.` : ''} Choose "tax-loss harvesting" above to see how to use them.`);
       return out;
     }
 

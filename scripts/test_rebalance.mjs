@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
 const account = (type, cash, ...holdings) => ({ type, cash, holdings });
@@ -431,6 +431,19 @@ test('the last empty percentage gets what the others leave', () => {
   assert.deepEqual(byMarketSize([{ name: 'Home country', target: 50 }, { name: 'International', target: 30 }]).map(c => c.target), [50, 30]);
   assert.deepEqual(byMarketSize([{ name: 'International stocks', target: 80 }]).map(c => c.name), ['International stocks', 'US stocks']);
   assert.ok(!choices([], null).flat(2).some(name => name.startsWith('Home')));
+});
+
+test('a net loss lowers up to $3,000 of other income, after the past losses', () => {
+  const accounts = [{ type: 'ira' }, { type: 'taxable' }, { type: 'taxable', short: 32 }], one = accounts.slice(0, 2);
+  assert.deepEqual([[1000, 0], [5000, 0], [1000, 2500], [1000, 4000], [0, 0]].map(([loss, past]) => taxSaved(loss, past, one)), [240, 720, 120, 0, 0]);
+  assert.deepEqual([taxSaved(1000, 0, accounts), taxSaved(1000, 0, [{ type: 'ira' }]), taxSaved(1000, 0, [])], [320, 0, 0]);
+});
+
+test('tax-loss harvesting comes as close to the target, with a larger net loss', () => {
+  const accounts = [{ type: 'taxable', cash: 0, holdings: [{ fund: 'A', cls: 1, value: 60, cost: 80 }, { fund: 'B', cls: 2, value: 40, cost: 30 }] }, { type: 'ira', cash: 10, holdings: [] }];
+  const [plain, harvest] = ['rebalance', 'harvest'].map(mode => rebalance([0, 0.5, 0.5], accounts, mode));
+  assert.equal(harvest.driftAfter.toFixed(9), plain.driftAfter.toFixed(9));
+  assert.deepEqual([Math.round(harvest.gain), harvest.tax, plain.gain > harvest.gain + 1], [-20, 0, true]);
 });
 
 test('bonds go to the accounts that are not taxable, if nothing else changes', () => {

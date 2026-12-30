@@ -11,6 +11,8 @@ export const TYPES = {
 export const rateOf = account => account.rate ?? TYPES[account.type].rate;
 export const shortRateOf = account => account.short ?? Math.max(TYPES[account.type].short ?? 0, rateOf(account));
 export const isTaxed = account => rateOf(account) > 0 || shortRateOf(account) > 0;
+// The tax that a net loss saves this year: it lowers up to $3,000 of income, after the past losses.
+export const taxSaved = (loss, past, accounts) => Math.min(loss, Math.max(0, 3000 - past)) * Math.max(0, ...accounts.map(shortRateOf)) / 100;
 export const CASH = 0;   // class 0 is always cash
 
 /* --- Solver --- */
