@@ -133,7 +133,7 @@
         "C++"
       ],
       "description": "C++ tensors with broadcasting and lazy computing",
-      "stars": 3778
+      "stars": 3779
     },
     {
       "name": "CaImAn",
@@ -331,7 +331,7 @@
         "TypeScript"
       ],
       "description": "Run Stan models in the browser",
-      "stars": 62
+      "stars": 61
     },
     {
       "name": "nixpack",
