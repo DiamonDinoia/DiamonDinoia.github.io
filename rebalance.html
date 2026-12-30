@@ -27,7 +27,7 @@
     .article summary { cursor: pointer; padding: 0.25rem 0; font-size: 0.85rem; color: var(--text-secondary); }
     .home { display: block; max-width: 20rem; }
     .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
-    .plan > label { display: block; margin-bottom: 0.5rem; }
+    .plan > label:not([hidden]) { display: block; margin-bottom: 0.5rem; }
     .note { font-size: 0.85rem; color: var(--orange); }
     .answer { background: var(--chrome); border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: 6px; padding: 0.25rem 1.25rem; margin: 1rem 0; }
     .answer[aria-busy=true] { opacity: 0.5; }
@@ -188,6 +188,8 @@
               </select></label>
             <label>Losses you can still use ($)
               <input type="number" id="losses" min="0" step="any" placeholder="0"></label>
+            <label id="limit">Sell only if a class is off its target by more than (points)
+              <input type="number" id="band" min="0" step="any" placeholder="0"></label>
             <details><summary>What counts as a loss here</summary>
               <p>Net losses from past years, or from sales this year, that no gain has used yet. The plan can take gains up to this amount without tax. Losses that it uses cannot lower your other income.</p></details>
             <div class="answer" id="plan" aria-live="polite"></div>
@@ -221,6 +223,7 @@
         <h2>How it works</h2>
         <ul>
           <li>The page solves a linear program. First it makes the share of your money in the wrong class as small as possible. If many plans do that, it takes the one that leaves the smallest relative miss in each class, and then the one with the smallest sales. The solver is a small simplex method in JavaScript.</li>
+          <li>If you type a limit in points, the page first tries the cash alone. If that leaves each class within the limit, it stops there and sells nothing. With a limit of 5, a target of 30% is fine between 25% and 35%.</li>
           <li>Money never moves from one account to another.</li>
           <li>In a taxed account, each purchase of a fund has its own gain. It is <a href="https://www.irs.gov/publications/p550">long-term if you held it for more than one year</a>, and short-term if not. The plan names the purchases to sell, and starts with the ones that cost the least tax.</li>
           <li>A fund can mix classes. Each dollar of it counts in its classes by the percentages you type, so one trade of that fund moves all of them.</li>
@@ -462,6 +465,7 @@
       $('classes').replaceChildren(...state.classes.map(drawClass));
       drawAccounts();
       $('losses').value = state.losses ?? '';
+      $('band').value = state.band ?? '';
       $('home').value = state.home ?? COUNTRIES[0];
       fields()[at]?.focus();
       showPlan();
@@ -588,7 +592,7 @@
       const all = state.accounts.flatMap(a => a.holdings), out = [];
       const names = hs => list([...new Set(hs.map(h => h.fund || 'a fund without a name'))]);
       if (!right) out.push(`The targets add up to ${sum}%. They have to add up to 100%.`);
-      if ([...state.classes.map(c => c.target), ...state.accounts.flatMap(a => [a.cash, a.rate, a.short]), state.losses, ...all.flatMap(h => [h.value, h.cost, ...(Array.isArray(h.cls) ? h.cls : []), ...(h.lots ?? []).flatMap(l => [l.shares, l.cost])])].some(v => v < 0)) out.push('An amount cannot be below 0.');
+      if ([...state.classes.map(c => c.target), ...state.accounts.flatMap(a => [a.cash, a.rate, a.short]), state.losses, state.band, ...all.flatMap(h => [h.value, h.cost, ...(Array.isArray(h.cls) ? h.cls : []), ...(h.lots ?? []).flatMap(l => [l.shares, l.cost])])].some(v => v < 0)) out.push('An amount cannot be below 0.');
       if (state.accounts.some(a => a.rate > 100 || a.short > 100)) out.push('A tax rate cannot be above 100%.');
       const lost = all.filter(h => h.value > 0 && h.cls === null), wait = state.accounts.flatMap(a => Object.keys(a.wait ?? {}));
       const open = state.accounts.filter(isTaxed).flatMap(a => a.holdings).filter(h => h.lots?.some(l => !l.shares || l.cost == null));
@@ -641,6 +645,7 @@
     }
 
     function showPlan() {
+      $('limit').hidden = !['rebalance', 'taxed'].includes(state.mode);
       $('plan').setAttribute('aria-busy', false);
       const stop = problems();
       if (stop.length) return $('plan').replaceChildren(...stop.map(t => el('p', null, t)));
@@ -652,7 +657,7 @@
       }) }));
       let plan;
       const start = performance.now();
-      try { plan = rebalance(state.classes.map(c => (c.target ?? 0) / 100), accounts, state.mode, state.losses ?? 0); } catch (e) {
+      try { plan = rebalance(state.classes.map(c => (c.target ?? 0) / 100), accounts, state.mode, state.losses ?? 0, (state.band ?? 0) / 100); } catch (e) {
         console.error(e);
         return $('plan').replaceChildren(el('p', null, 'The solver found no plan for these numbers. Change one of them a little, for example the cash, and it tries again.'));
       }
@@ -666,8 +671,9 @@
       $('plan').replaceChildren(
         el('p', { className: 'big' }, `Money in the wrong class: ${percent(plan.driftBefore)} now, ${percent(plan.driftAfter)} after the trades.`),
         ...taxLines(plan).map(t => el('p', null, t)),
-        ...(trades.length ? trades : [el('p', null, 'No trade brings you closer.')]),
-        ...(plan.driftAfter < 0.0005 ? [] : [el('p', null, state.mode === 'cash' ? 'The cash alone cannot bring you closer.'
+        ...(plan.within ? [el('p', null, `${trades.length ? 'After these trades, each' : 'You do not have to trade. Each'} class is within ${state.band} points of its target, so the plan sells nothing. Lower the limit above to come closer.`)] : []),
+        ...(trades.length || plan.within ? trades : [el('p', null, 'No trade brings you closer.')]),
+        ...(plan.driftAfter < 0.0005 || plan.within ? [] : [el('p', null, state.mode === 'cash' ? 'The cash alone cannot bring you closer.'
           : `No other trade brings you closer, because money stays in its account and the next sale would ${state.mode === 'taxed' ? 'be of a holding without a cost' : 'bring a taxable gain'} or need a fund that is not on the menu.`)]),
         el('table', { 'aria-label': 'Allocation before and after the trades' }, el('thead', null, el('tr', null, ...['Class', 'Now', 'After', 'Target'].map(t => el('th', null, t)))),
           el('tbody', null, ...rows.map(r => el('tr', null, ...r.map(t => el('td', null, t)))))),
@@ -678,6 +684,7 @@
     $('add-class').addEventListener('click', () => { state.classes.push({ name: 'New class', target: 0 }); edited(); draw(); });
     $('add-account').addEventListener('click', () => { state.accounts.push(empty()); edited(); draw(); });
     $('losses').addEventListener('input', () => { state.losses = $('losses').value === '' ? null : +$('losses').value; edited(); });
+    $('band').addEventListener('input', () => { state.band = $('band').value === '' ? null : +$('band').value; edited(); });
     const group = (label, test) => el('optgroup', { label }, ...COUNTRIES.filter(test).map(name => el('option', null, name)));
     $('home').append(group('Developed markets', c => isEmerging(c) === false), group('Emerging markets', isEmerging), ...COUNTRIES.filter(c => isEmerging(c) === undefined).map(name => el('option', null, name)));
     $('home').addEventListener('change', () => { state.home = $('home').value; edited(); refill(); });

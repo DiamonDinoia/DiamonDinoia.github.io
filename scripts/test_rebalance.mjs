@@ -273,7 +273,7 @@ test('a holding keeps its lots only if every cost is known', () => {
 });
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
-  const state = { mode: 'harvest', losses: null, home: 'Japan', known: { G: 1, H: null }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100 }],
+  const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', known: { G: 1, H: null }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100 }],
     accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, notes: ['n'], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] },
       holdings: [{ fund: 'F', cls: 1, value: 3, cost: 2, lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
   assert.deepEqual(readSaved(JSON.stringify(state)), state);
@@ -282,7 +282,7 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
     mixed.accounts[0].holdings[0].cls = cls;
     assert.deepEqual(readSaved(JSON.stringify(mixed)), mixed);
   }
-  const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.home = 'Atlantis', s => s.home = null, s => s.classes[1].target = 'a', s => s.accounts = {},
+  const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.band = '1', s => s.home = 'Atlantis', s => s.home = null, s => s.classes[1].target = 'a', s => s.accounts = {},
     s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].rate = '5', s => s.accounts[0].short = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.accounts[0].holdings[0].cls = ['60', 40], s => s.accounts[0].holdings[0].cls = [50, 25, 25], s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
     s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], s => s.accounts[0].wait.X = [{}], s => s.accounts[0].holdings[1] = null];
   for (const change of damage) {
@@ -402,3 +402,11 @@ test('the stock classes can take the shares of the world market', () => {
   assert.throws(() => share('United States', ['US growth', 50], ['US value', 50]), /same stocks/);
 });
 
+test('a limit in points stops the sales if the cash alone brings each class close enough', () => {
+  const accounts = [{ type: 'ira', cash: 5, holdings: [{ fund: 'A', cls: 1, value: 60, cost: null }, { fund: 'B', cls: 2, value: 35, cost: null }] }];
+  const run = (band, mode = 'rebalance', targets = [0, 0.56, 0.44]) => rebalance(targets, accounts, mode, 0, band);   // the cash alone leaves 4 points
+  assert.deepEqual([run(0.04).within, sum(run(0.04).sells.filter(s => !s.cash)), run(0.04).buys.map(b => [b.cls, b.amount])], [true, 0, [[2, 5]]]);
+  for (const band of [0, 0.039]) assert.deepEqual([run(band).within, Math.round(sum(run(band).sells.filter(s => !s.cash)))], [undefined, 4], band);
+  assert.deepEqual([run(0.04, 'taxed').within, run(0.04, 'harvest').within, run(0.04, 'cash').within], [true, undefined, undefined]);
+  assert.equal(rebalance([0, 1], [{ type: 'ira', cash: 0, holdings: [] }], 'rebalance', 0, 0.05), null);
+});

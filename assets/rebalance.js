@@ -106,7 +106,12 @@ const share = (cls, c) => Array.isArray(cls) ? cls[c] ?? 0 : +(cls === c);
 // targets: a fraction for each class, cash first. A holding is { fund, cls, value, cost, lots }, lots
 // optional: { value, cost, short }. cost null in an account with a tax rate: never sold.
 // losses: past losses that cancel gains, long-term ones first.
-export function rebalance(targets, accounts, mode, losses = 0) {
+// band: if the cash alone brings each class this close to its target (0.05 is 5 points), nothing is sold.
+export function rebalance(targets, accounts, mode, losses = 0, band = 0) {
+  if (band > 0 && ['rebalance', 'taxed'].includes(mode)) {
+    const plan = rebalance(targets, accounts, 'cash', losses);
+    if (plan?.after.every((v, c) => Math.abs(v / plan.total - targets[c]) < band + 1e-9)) return { ...plan, within: true };
+  }
   // The law nets the short-term and the long-term results, then one with the other. That tax is not
   // convex, but it is the smaller one of two convex taxes, so the best of two plans is exact:
   // each lot at its own rate, where a loss cancels only gains at its rate or a lower one,
@@ -377,7 +382,7 @@ export function readSaved(text) {
   const holds = h => typeof h.fund === 'string' && cls(h.cls) && amount(h.value) && amount(h.cost)
     && (h.lots === undefined || (items(h.lots, lot) && h.lots.length > 0));
   const good = s && ['cash', 'rebalance', 'harvest', 'taxed'].includes(s.mode) && amount(s.losses)
-    && (s.home === undefined || COUNTRIES.includes(s.home))
+    && amount(s.band) && (s.home === undefined || COUNTRIES.includes(s.home))
     && items(s.classes, c => typeof c.name === 'string' && amount(c.target)) && s.classes.length > 0
     && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.short) && amount(a.cash) && items(a.holdings, holds)
       && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0 && lot(l))) && items(a.notes ?? [], n => typeof n === 'string')
