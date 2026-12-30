@@ -483,6 +483,14 @@ test('the class list: each name is read right, no class twice, own picks are nev
   assert.deepEqual(choices(OWN.map(name => ({ name })), null, 'Canada').at(-1)[0], 'Other');
 });
 
+test('own picks above their percentage are sold, first the one at a loss', () => {
+  const picks = [{ fund: 'VTI', cls: 1, value: 80, cost: 80 }, { fund: 'AAPL', cls: 2, value: 12, cost: 5 }, { fund: 'SHOP', cls: 2, value: 8, cost: 11 }];
+  const sold = (type, mode, holdings) => rebalance([0, 0.9, 0.1], [{ type, cash: 0, holdings }], mode).sells.map(s => [s.fund, +s.amount.toFixed(6)]);
+  assert.deepEqual(sold('taxable', 'rebalance', picks), [['AAPL', 2], ['SHOP', 8]]);   // the loss of 3 covers the gain of 7 in 12
+  assert.deepEqual(sold('taxable', 'cash', picks), []);
+  assert.deepEqual(sold('ira', 'rebalance', [{ fund: 'VTI', cls: 1, value: 80 }, { fund: 'AAPL', cls: 2, value: 20 }]), [['AAPL', 10]]);
+});
+
 test('the last empty percentage gets what the others leave', () => {
   const run = (...targets) => targetsOf(targets.map(target => ({ target })));
   assert.deepEqual([run(0, 50, 30, null), run(33.3, null, 33.3), run(null, 60, undefined), run(90, 30, null), run(60, 30), run(null, 100)],
