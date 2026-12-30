@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, guessClass, readListing, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, TYPES } from '../assets/rebalance.js';
 
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
 const account = (type, cash, ...holdings) => ({ type, cash, holdings });
@@ -9,6 +9,7 @@ const near = (got, want, what) => {
   assert.equal(got.length, want.length, what);
   got.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 0.01, `${what}: ${got} instead of ${want}`));
 };
+const sum = list => list.reduce((s, t) => s + t.amount, 0);
 const trades = list => list.map(t => [t.fund ?? (t.cash ? 'cash' : `any ${t.cls}`), Math.round(t.amount)]);
 
 test('cash goes to the classes that miss the most, and the split of a tie is fair', () => {
@@ -127,6 +128,23 @@ test('harvest realises the loss and keeps the allocation', () => {
   const plan = rebalance([0, 0.5, 0.5], accounts, 'harvest');
   near([...plan.after, plan.gain], [0, 5000, 5000, -2000], 'after');
   assert.deepEqual(plan.buys.map(b => [b.fund, b.not]), [[undefined, ['B']]]);
+});
+
+test('a mixed fund counts in each of its classes', () => {
+  const world = (value, cost) => fund('W', [0, 0.6, 0.4], value, cost), targets = [0, 0.5, 0.3, 0.2];
+  const ira = rebalance(targets, [account('ira', 0, world(10000))], 'rebalance');
+  near(ira.before, [0, 6000, 4000, 0], 'before');
+  near(ira.after, [0, 5000, 3000, 2000], 'after');
+  assert.deepEqual(trades(ira.sells), [['W', 2500]]);
+  assert.deepEqual(trades(ira.buys), [['any 1', 500], ['any 3', 2000]]);
+  // A plan with a short list can buy the mix. $2,500 gives 7500 and 5000, against 7500 and 4500 wanted.
+  const menu = rebalance(targets, [account('plan', 5000, world(10000))], 'cash');
+  near([menu.driftAfter], [0.2], 'drift');
+  assert.ok(menu.buys.every(b => b.fund === 'W') && Math.abs(sum(menu.buys) - (menu.after[1] - 6000) / 0.6) < 0.01);
+  // The sale of W at a loss: a purchase of either of its classes must name W as the fund to avoid.
+  const loss = rebalance(targets, [account('taxable', 0, world(10000, 12000))], 'harvest');
+  assert.deepEqual(loss.buys.filter(b => b.cls === 1 || b.cls === 2).map(b => b.not), [['W'], ['W']]);
+  assert.deepEqual(loss.buys.filter(b => b.cls === 3).map(b => b.not), [[]]);
 });
 
 test('no plan is a wash sale', () => {
@@ -259,8 +277,13 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
     accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, notes: ['n'], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] },
       holdings: [{ fund: 'F', cls: 1, value: 3, cost: 2, lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
   assert.deepEqual(readSaved(JSON.stringify(state)), state);
+  for (const cls of [[60, 40], [null, 100], []]) {
+    const mixed = structuredClone(state);
+    mixed.accounts[0].holdings[0].cls = cls;
+    assert.deepEqual(readSaved(JSON.stringify(mixed)), mixed);
+  }
   const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.classes[1].target = 'a', s => s.accounts = {},
-    s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].rate = '5', s => s.accounts[0].short = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
+    s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].rate = '5', s => s.accounts[0].short = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.accounts[0].holdings[0].cls = ['60', 40], s => s.accounts[0].holdings[0].cls = [50, 25, 25], s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
     s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], s => s.accounts[0].wait.X = [{}], s => s.accounts[0].holdings[1] = null];
   for (const change of damage) {
     const bad = structuredClone(state);
@@ -323,4 +346,23 @@ test('the listing comes from the exact ticker in the US', () => {
   ].map(r => r.doubt), [true, true, true, false, false, false]);
   assert.equal(guessClass(read('S', row('S', 'Service plc')), ['Cash', 'US stocks']), null);
   for (const reply of [null, {}, { data: 'x' }, { data: [null, { symbol: 'S' }] }, { code: 429, status: 'error' }]) assert.equal(readListing(reply, 'S'), null);
+});
+
+test('the home country of a company picks between home and abroad', () => {
+  const row = (name, item, country) => ({ name: { value: name }, in: { value: `http://www.wikidata.org/entity/${item}` }, country: { value: country } });
+  const read = (name, ...bindings) => readHome({ results: { bindings } }, name);
+  const canada = row('Shopify', 'Q16', 'Canada'), us = row('Apple', 'Q30', 'United States');
+  assert.deepEqual(read('Shopify Inc.', canada), { region: 'foreign', countries: ['Canada'] });
+  assert.deepEqual(read('Apple Inc.', us), { region: 'us', countries: ['United States'] });
+  assert.deepEqual(read('Apple Inc.', canada, us), { region: 'us', countries: ['United States'] });
+  assert.deepEqual(read('Other', canada, us), { region: null, countries: ['Canada', 'United States'] });
+  assert.deepEqual(read('Linde plc', row('Linde', 'Q27', 'Ireland'), row('Linde', 'Q145', 'United Kingdom')), { region: 'foreign', countries: ['Ireland', 'United Kingdom'] });
+  for (const reply of [null, {}, { results: {} }, { results: { bindings: [] } }]) assert.equal(readHome(reply, 'X'), null);
+  assert.ok(homeQuery('BRK.B').includes('pq:P249 "BRK.B"'));
+  const pick = (home, ...classes) => guessClass({ name: 'X', type: 'Common Stock', doubt: true, home }, classes);
+  const foreign = { region: 'foreign' };
+  for (const [here, rest] of [['Home country', 'Global'], ['US stocks', 'International stocks'], ['Domestic equity', 'Foreign equity']]) {
+    assert.deepEqual([pick({ region: 'us' }, 'Cash', here, rest), pick(foreign, 'Cash', here, rest)], [1, 2], here);
+  }
+  assert.deepEqual([pick({ region: null }, 'Cash', 'US stocks'), pick(null, 'Cash', 'US stocks'), pick(foreign, 'Cash', 'US stocks')], [null, null, null]);
 });

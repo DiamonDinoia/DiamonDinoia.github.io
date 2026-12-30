@@ -100,6 +100,9 @@ export function priced(h, today) {
   return h.lots.map(l => ({ ...l, value: h.value * l.shares / all, short: !!l.date && longFrom(l.date) > today }));
 }
 
+// The part of a holding that is in class c. A mixed fund has a list with its fraction in each class.
+const share = (cls, c) => Array.isArray(cls) ? cls[c] ?? 0 : +(cls === c);
+
 // targets: a fraction for each class, cash first. A holding is { fund, cls, value, cost, lots }, lots
 // optional: { value, cost, short }. cost null in an account with a tax rate: never sold.
 // losses: past losses that cancel gains, long-term ones first.
@@ -125,14 +128,15 @@ function solve(targets, accounts, mode, losses, merged, keep = new Set(), avoid 
   const total = sum(lots, l => l.value);
   if (!total) return null;
   const classes = targets.map((_, c) => c);
-  const before = classes.map(c => sum(lots.filter(l => l.cls === c), l => l.value));
+  const before = classes.map(c => sum(lots, l => l.value * share(l.cls, c)));
   const gain = l => (l.value - l.cost) / l.value;    // for each dollar sold
 
   // mode: 'cash' invests the cash, 'rebalance' also sells, 'harvest' also realises the losses,
   // 'taxed' sells like 'rebalance' and may leave gains that are taxed.
   const sells = lots.filter(l => l.cash || (mode !== 'cash' && l.cost !== null && !(gain(l) < 0 && keep.has(l.fund))));
   const listed = (k, c) => accounts[k].holdings.filter(h => h.cls === c && h.fund && !avoid.has(h.fund)).map(h => h.fund);
-  const buys = accounts.flatMap((_, k) => classes.map(cls => ({ k, cls }))).filter(b => !menu(b.k) || listed(b.k, b.cls).length);
+  const mixes = k => menu(k) ? accounts[k].holdings.map(h => h.cls).filter(Array.isArray) : [];
+  const buys = accounts.flatMap((_, k) => [...classes, ...mixes(k)].map(cls => ({ k, cls }))).filter(b => !menu(b.k) || listed(b.k, b.cls).length);
 
   // The unknowns are fractions of the total: S sold of a lot, B bought, over and under each target.
   const upper = [], rows = [];
@@ -141,10 +145,10 @@ function solve(targets, accounts, mode, losses, merged, keep = new Set(), avoid 
   const S = block(sells.map(l => l.value / total)), B = free(buys.length), over = free(classes.length), under = free(classes.length);
   const equal = (terms, rhs) => rows.push([terms, rhs]);
   const atMost = (terms, rhs) => equal([...terms, [free(1), 1]], rhs);
-  const pick = (list, first, test, v) => list.flatMap((l, i) => test(l) ? [[first + i, v]] : []);
+  const pick = (list, first, test, v) => list.flatMap((l, i) => test(l) ? [[first + i, v * test(l)]] : []);
 
   accounts.forEach((_, k) => equal([...pick(sells, S, l => l.k === k, 1), ...pick(buys, B, b => b.k === k, -1)], 0));
-  classes.forEach(c => equal([...pick(sells, S, l => l.cls === c, -1), ...pick(buys, B, b => b.cls === c, 1),
+  classes.forEach(c => equal([...pick(sells, S, l => share(l.cls, c), -1), ...pick(buys, B, b => share(b.cls, c), 1),
     [over + c, -1], [under + c, 1]], targets[c] - before[c] / total));
   // Each rate has one row: the net gain of the lots with at least this rate is at most the taxed
   // gains so far, plus the past losses if a long-term gain can have this rate.
@@ -202,9 +206,9 @@ function solve(targets, accounts, mode, losses, merged, keep = new Set(), avoid 
       best = solve(targets, accounts, mode, losses, merged, new Set([...keep, f]), avoid, best);
       return solve(targets, accounts, mode, losses, merged, keep, new Set([...avoid, f]), best);
     }
-    bought.push({ ...b, amount, fund, not: [...lossFunds].filter(f => lots.some(l => l.fund === f && l.cls === b.cls)) });
+    bought.push({ ...b, amount, fund, not: [...lossFunds].filter(f => lots.some(l => l.fund === f && share(l.cls, b.cls))) });
   }
-  const amount = (list, c) => sum(list.filter(t => t.cls === c), t => t.amount);
+  const amount = (list, c) => sum(list, t => t.amount * share(t.cls, c));
   const after = classes.map(c => before[c] - amount(sold, c) + amount(bought, c));
   const drift = held => sum(classes, c => Math.abs(held[c] / total - targets[c])) / 2;
   return {
@@ -369,7 +373,7 @@ export function readSaved(text) {
   const lot = l => amount(l.shares) && amount(l.cost) && (l.date === null || l.date === undefined || isDay(l.date));
   let s;
   try { s = JSON.parse(text); } catch { /* the check below refuses it */ }
-  const cls = c => c === null || (Number.isInteger(c) && c >= 0 && c < s.classes.length);
+  const cls = c => c === null || (Array.isArray(c) ? c.length <= s.classes.length && c.every(amount) : Number.isInteger(c) && c >= 0 && c < s.classes.length);
   const holds = h => typeof h.fund === 'string' && cls(h.cls) && amount(h.value) && amount(h.cost)
     && (h.lots === undefined || (items(h.lots, lot) && h.lots.length > 0));
   const good = s && ['cash', 'rebalance', 'harvest', 'taxed'].includes(s.mode) && amount(s.losses)
@@ -397,7 +401,7 @@ function traits(text) {
   if (is(MIXED)) return null;
   const region = is(/emerging|china|india\b|brazil|taiwan|korea|mexico|latin america/i) ? 'emerging'
     : is(/\b(ex|non).?U\.?S|international|foreign|overseas|developed|EAFE|europe|eupac|pacific|asia|japan|germany|kingdom|canada|australia/i) ? 'abroad'
-    : is(/\b(global|world\w*|ACWI)\b/i) ? 'world' : is(/\bU\.?S\b|\bUSA\b|domestic|america/i) ? 'us' : null;
+    : is(/\b(global|world\w*|ACWI)\b/i) ? 'world' : is(/\bU\.?S\b|\bUSA\b|\bhome\b|domestic|america/i) ? 'us' : null;
   const size = is(/\bs?mid(.?cap)?\b|\b(400|2500)\b|extended market|completion/i) ? 'mid' : is(/small|micro.?cap|\b(600|2000)\b/i) ? 'small' : is(/large|mega|\b500\b/i) ? 'large' : null;
   const asset = is(/real estate|\bREITs?\b/i) ? 'estate' : is(/\bTIPS\b|inflation.protected/i) ? 'tips'
     : is(/bond|treasur|\bmuni|mortgage|credit/i) ? 'bond' : is(/\bgold\b/i) ? 'gold' : is(/bitcoin|ether|crypto/i) ? 'crypto' : is(/commodit|\boil\b/i) ? 'commodity'
@@ -408,9 +412,9 @@ function traits(text) {
 const NEAR = { tips: 'bond', estate: 'stock', gold: 'commodity' };   // the class to take if the fund has no class of its own
 
 // The place in `classes` of the one class that fits best, or null.
-export function guessClass({ name, type = '', doubt }, classes) {
-  if (doubt) return null;
-  let fund = { asset: 'stock', region: 'us', size: null };   // a company can be large or small
+export function guessClass({ name, type = '', doubt, home }, classes) {
+  if (home ? !home.region : doubt) return null;
+  let fund = { asset: 'stock', region: home?.region ?? 'us', size: null };   // a company can be large or small
   if (/depositary/i.test(type)) fund.region = 'foreign';
   else if (type === 'REIT') fund.asset = 'estate';
   else if (type !== 'Common Stock') {
@@ -418,10 +422,10 @@ export function guessClass({ name, type = '', doubt }, classes) {
     if (!said) return null;
     fund = { ...said, region: said.region ?? 'us', size: said.size ?? (said.asset === 'stock' ? 'large' : null) };
   }
-  const wanted = classes.map(traits), home = wanted.some(c => c?.region === 'us');
+  const wanted = classes.map(traits), us = wanted.some(c => c?.region === 'us');
   const scores = wanted.map(c => {
     if (!c) return -1;
-    if (c.region === 'world') c.region = home ? 'abroad' : fund.region;   // next to a US class, "Global" is the rest
+    if (c.region === 'world') c.region = us ? 'abroad' : fund.region;   // next to a US class, "Global" is the rest
     const asset = c.asset === fund.asset ? 8 : c.asset === NEAR[fund.asset] ? 0 : -1;
     const region = !c.region ? 0 : c.region === fund.region ? 4
       : fund.region === 'foreign' || (c.region === 'abroad' && fund.region === 'emerging') ? c.region === 'us' ? -1 : 2 : -1;
@@ -442,4 +446,19 @@ export function readListing(reply, ticker) {
   const doubt = type === 'Common Stock' && (/\b(plc|ltd|limited|AG|SE|N\.?V|S\.?A)\b/i.test(name)
     || same.some(r => r.exchange === 'TSX' && r.instrument_type === type && r.instrument_name === name));
   return { name, type, doubt };
+}
+
+// The companies with a ticker on the NYSE (Q13677) or Nasdaq (Q82059), and the country of each.
+export const homeQuery = ticker => `SELECT ?name ?in ?country WHERE { VALUES ?x { wd:Q13677 wd:Q82059 }
+  ?c p:P414 ?s; wdt:P17 ?in; rdfs:label ?name. ?s ps:P414 ?x; pq:P249 "${ticker}". ?in rdfs:label ?country.
+  FILTER NOT EXISTS { ?s pq:P582 ?end } FILTER(LANG(?name) = "en" && LANG(?country) = "en") }`;
+
+// The home country in a reply of Wikidata, or null. region null: it is not clear which company it is.
+export function readHome(reply, name) {
+  const found = (reply?.results?.bindings ?? []).map(b => ({ name: b.name.value, us: b.in.value.endsWith('/Q30'), country: b.country.value }));
+  const first = text => text.toLowerCase().match(/[a-z0-9]+/)?.[0], same = found.filter(f => first(f.name) === first(name));
+  const all = same.length ? same : found;   // an old company can have had the same ticker
+  if (!all.length) return null;
+  const region = all.every(f => f.us) ? 'us' : all.some(f => f.us) ? null : 'foreign';
+  return { region, countries: [...new Set(all.map(f => f.country))] };
 }
