@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, guessClass, readListing, TYPES } from '../assets/rebalance.js';
 
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
 const account = (type, cash, ...holdings) => ({ type, cash, holdings });
@@ -273,4 +273,54 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
   const read = readSaved(JSON.stringify(old)).accounts[0];
   assert.deepEqual([read.holdings[0], read.notes.length], [{ fund: 'F', cls: 1, value: 3, cost: 2 }, 2]);
   for (const text of [null, '', 'null', '[]', '{"a":']) assert.throws(() => readSaved(text), /damaged/);
+});
+
+test('the class of a fund comes from its name, and only if one class fits best', () => {
+  const plain = ['Cash', 'US stocks', 'International stocks', 'Bonds'], sizes = ['Cash', 'Large US', 'Small US', 'Global Large', 'Global Small'];
+  const fine = ['Cash', 'US stocks', 'Developed markets', 'Emerging markets', 'US bonds', 'International bonds', 'TIPS', 'Real estate', 'Gold'];
+  const names = {   // the class in each of the three lists, null: the visitor picks it
+    'Vanguard Total Stock Market ETF': [1, 1, 1],
+    'Vanguard 500 Index Fund Admiral Shares': [1, 1, 1],
+    'Invesco QQQ Trust, Series 1': [1, 1, 1],
+    'Nuveen Equity Index Fund': [1, 1, 1],
+    'iShares Russell 2000 ETF': [1, 2, 1],
+    'iShares Micro-Cap ETF': [1, 2, 1],
+    'State Street SPDR S&P MIDCAP 400 ETF Trust': [1, null, 1],
+    'Vanguard Extended Market ETF': [1, null, 1],
+    'Vanguard FTSE Developed Markets ETF': [2, 3, 2],
+    'iShares Core MSCI EAFE ETF': [2, 3, 2],
+    'Vanguard FTSE All-World ex-US Small-Cap ETF': [2, 4, 2],
+    'Vanguard FTSE Emerging Markets ETF': [2, 3, 3],
+    'Vanguard Total Bond Market ETF': [3, null, 4],
+    'Vanguard Short-Term Treasury ETF': [3, null, 4],
+    'Vanguard Total International Bond ETF': [3, null, 5],
+    'Schwab U.S. TIPS ETF': [3, null, 6],
+    'Vanguard Real Estate ETF': [1, null, 7],
+    'iShares Gold Trust': [null, null, 8],
+    'Bond fund': [3, null, 4],
+  };
+  for (const [name, want] of Object.entries(names)) assert.deepEqual([plain, sizes, fine].map(list => guessClass({ name }, list)), want, name);
+  for (const name of ['Vanguard Total World Stock ETF', 'Vanguard Target Retirement 2055 Fund', 'iShares Core 60/40 Balanced Allocation ETF', 'ProShares UltraPro QQQ', 'ProShares Short S&P500',
+    'Direxion Daily S&P 500 Bull 3X ETF', 'JPMorgan Equity Premium Income ETF', 'iShares 0-3 Month Treasury Bond ETF', 'ProShares VIX Short-Term Futures ETF', 'WisdomTree Bloomberg US Dollar Bullish Fund', 'iShares Bitcoin Trust ETF', 'Friends and family', '']) {
+    for (const list of [plain, sizes, fine]) assert.equal(guessClass({ name }, list), null, name);
+  }
+  const world = { name: 'Vanguard Total World Stock ETF' }, us = { name: 'Vanguard Total Stock Market ETF' };
+  assert.deepEqual([world, us].map(f => guessClass(f, ['Cash', 'Global stocks', 'Fixed income'])), [1, 1]);
+  assert.equal(guessClass(us, ['Cash', 'US growth', 'US value']), null);
+  const company = type => ({ name: 'Pacific Bond', type });   // the name of a company says nothing
+  assert.deepEqual(['Common Stock', 'American Depositary Receipt', 'REIT'].map(t => [plain, sizes, fine].map(list => guessClass(company(t), list))), [[1, null, 1], [2, null, null], [1, null, 7]]);
+});
+
+test('the listing comes from the exact ticker in the US', () => {
+  const row = (symbol, instrument_name, country = 'United States', instrument_type = 'Common Stock', exchange = 'NYSE') => ({ symbol, instrument_name, country, instrument_type, exchange });
+  const read = (ticker, ...data) => readListing({ data }, ticker);
+  assert.deepEqual(read('VO', row('VO', 'Other', 'Canada'), row('VOO', 'Longer'), row('VO', 'Mid', 'United States', 'ETF')), { name: 'Mid', type: 'ETF', doubt: false });
+  assert.equal(read('VO', row('VOO', 'Longer'), row('VO', 'Other', 'Canada')), null);
+  const toronto = (name, type, exchange = 'TSX') => row('S', name, 'Canada', type, exchange);
+  assert.deepEqual([
+    read('S', row('S', 'Shop Inc.'), toronto('Shop Inc.', 'Common Stock')), read('S', row('S', 'Holding N.V.')), read('S', row('S', 'Service plc')),
+    read('S', row('S', 'Apple'), toronto('Apple', 'Depositary Receipt')), read('S', row('S', 'Shop Inc.'), toronto('Other Inc.', 'Common Stock')), read('S', row('S', 'AGCO Selection')),
+  ].map(r => r.doubt), [true, true, true, false, false, false]);
+  assert.equal(guessClass(read('S', row('S', 'Service plc')), ['Cash', 'US stocks']), null);
+  for (const reply of [null, {}, { data: 'x' }, { data: [null, { symbol: 'S' }] }, { code: 429, status: 'error' }]) assert.equal(readListing(reply, 'S'), null);
 });

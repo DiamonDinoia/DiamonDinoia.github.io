@@ -385,3 +385,61 @@ export function readSaved(text) {
   }
   return s;
 }
+
+/* --- The class of a fund, from its name --- */
+
+// These hold several classes, or do not move like the class in their name.
+const MIXED = /\b(target|retirement|freedom|life\w+|balanced|allocation|moderate|conservative|aggressive|income|premium|covered|options?|buffer\w*|hedged?|bull|bear|inverse|short(?!.(term|duration|maturity|intermediate))|ultra\w*|leveraged?|daily|[2-4]x|miners|preferred|convertible|vix|futures|dollar|currency|neutral|arbitrage|alternatives?|multi.?(asset|strategy)|money market|t-bills?|0-3 month|cref stock)\b|\d0\/\d0/i;
+
+// What the name of a fund or of a class says, or null if it says too little.
+function traits(text) {
+  const name = text.replace(/fixed income/gi, 'bond').replace(/global x\b/gi, ''), is = re => re.test(name);
+  if (is(MIXED)) return null;
+  const region = is(/emerging|china|india\b|brazil|taiwan|korea|mexico|latin america/i) ? 'emerging'
+    : is(/\b(ex|non).?U\.?S|international|foreign|overseas|developed|EAFE|europe|eupac|pacific|asia|japan|germany|kingdom|canada|australia/i) ? 'abroad'
+    : is(/\b(global|world\w*|ACWI)\b/i) ? 'world' : is(/\bU\.?S\b|\bUSA\b|domestic|america/i) ? 'us' : null;
+  const size = is(/\bs?mid(.?cap)?\b|\b(400|2500)\b|extended market|completion/i) ? 'mid' : is(/small|micro.?cap|\b(600|2000)\b/i) ? 'small' : is(/large|mega|\b500\b/i) ? 'large' : null;
+  const asset = is(/real estate|\bREITs?\b/i) ? 'estate' : is(/\bTIPS\b|inflation.protected/i) ? 'tips'
+    : is(/bond|treasur|\bmuni|mortgage|credit/i) ? 'bond' : is(/\bgold\b/i) ? 'gold' : is(/bitcoin|ether|crypto/i) ? 'crypto' : is(/commodit|\boil\b/i) ? 'commodity'
+    : region || size || is(/stock|equit|index|market|growth|value|dividend|sector|S&P|nasdaq|QQQ/i) ? 'stock' : null;
+  return asset && { asset, region, size };
+}
+
+const NEAR = { tips: 'bond', estate: 'stock', gold: 'commodity' };   // the class to take if the fund has no class of its own
+
+// The place in `classes` of the one class that fits best, or null.
+export function guessClass({ name, type = '', doubt }, classes) {
+  if (doubt) return null;
+  let fund = { asset: 'stock', region: 'us', size: null };   // a company can be large or small
+  if (/depositary/i.test(type)) fund.region = 'foreign';
+  else if (type === 'REIT') fund.asset = 'estate';
+  else if (type !== 'Common Stock') {
+    const said = traits(name);
+    if (!said) return null;
+    fund = { ...said, region: said.region ?? 'us', size: said.size ?? (said.asset === 'stock' ? 'large' : null) };
+  }
+  const wanted = classes.map(traits), home = wanted.some(c => c?.region === 'us');
+  const scores = wanted.map(c => {
+    if (!c) return -1;
+    if (c.region === 'world') c.region = home ? 'abroad' : fund.region;   // next to a US class, "Global" is the rest
+    const asset = c.asset === fund.asset ? 8 : c.asset === NEAR[fund.asset] ? 0 : -1;
+    const region = !c.region ? 0 : c.region === fund.region ? 4
+      : fund.region === 'foreign' || (c.region === 'abroad' && fund.region === 'emerging') ? c.region === 'us' ? -1 : 2 : -1;
+    const size = !c.size ? 0 : c.size === fund.size ? 1 : -1;
+    return Math.min(asset, region, size) < 0 ? -1 : asset + region + size;
+  });
+  const best = Math.max(...scores);
+  return best >= 0 && scores.indexOf(best) === scores.lastIndexOf(best) ? scores.indexOf(best) : null;
+}
+
+// The US listing in a reply of the symbol search of Twelve Data, or null.
+export function readListing(reply, ticker) {
+  const same = (Array.isArray(reply?.data) ? reply.data : []).filter(r => r?.symbol === ticker && typeof r.instrument_name === 'string');
+  const us = same.find(r => r.country === 'United States');
+  if (!us) return null;
+  const name = us.instrument_name, type = String(us.instrument_type);
+  // The legal form is foreign, or Toronto lists the same stock: the company may not be a US one.
+  const doubt = type === 'Common Stock' && (/\b(plc|ltd|limited|AG|SE|N\.?V|S\.?A)\b/i.test(name)
+    || same.some(r => r.exchange === 'TSX' && r.instrument_type === type && r.instrument_name === name));
+  return { name, type, doubt };
+}
