@@ -1,8 +1,9 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
+const NAMES = Object.values(CLASSES).flat().flatMap(name => sizesOf(name).length ? sizesOf(name).map(([name]) => name) : name);   // each class in each size
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
 const account = (type, cash, ...holdings) => ({ type, cash, holdings });
 const near = (got, want, what) => {
@@ -540,6 +541,44 @@ test('the home country of a company picks its class', () => {
   assert.deepEqual([COUNTRIES.length, isEmerging('South Korea'), isEmerging('Taiwan'), isEmerging('Argentina')], [51, false, true, undefined]);
 });
 
+test('the classes of the home country follow the home country', () => {
+  const move = (names, from, to) => { const { classes, into } = moveHome(names.map(name => ({ name })), from, to); return [classes.map(c => c.name), into]; };
+  const us = ['Cash', 'US stocks', 'International stocks', 'Bonds'], at = short => us.map(name => name.replace('US', short)), other = at('Home country');
+  assert.deepEqual(move(us, 'United States', 'Australia'), [at('AU'), { 1: 2 }]);
+  assert.deepEqual(move(at('AU'), 'Australia', 'United States'), [us, { 1: 2 }]);
+  assert.deepEqual(move(at('AU'), 'Australia', 'Japan'), [at('JP'), { 1: 2 }]);
+  assert.deepEqual(move(us, 'United States', 'Another country'), [other, { 1: 2 }]);
+  // No market is known for "Another country", and without an international class the visitor picks.
+  assert.deepEqual(move(other, 'Another country', 'Japan'), [at('JP'), { 1: null }]);
+  assert.deepEqual(move(['Cash', 'US stocks', 'Bonds'], 'United States', 'Australia'), [['Cash', 'AU stocks', 'Bonds'], { 1: null }]);
+  // Each size stays, bonds stay, and Australian funds are developed markets for a visitor in India.
+  assert.deepEqual(move(['Cash', 'US large cap', 'US small cap', 'International large cap', 'International small cap', 'US bonds'], 'United States', 'Italy'),
+    [['Cash', 'IT large cap', 'IT small cap', 'International large cap', 'International small cap', 'US bonds'], { 1: 3, 2: 4 }]);
+  assert.deepEqual(move(['Cash', 'AU stocks', 'International developed stocks', 'Emerging markets stocks'], 'Australia', 'India')[1], { 1: 2 });
+  assert.deepEqual(move(['Cash', 'IN stocks', 'International developed stocks', 'Emerging markets stocks'], 'India', 'Australia')[1], { 1: 3 });
+  // A name that is in use stays with its class.
+  assert.deepEqual(move(['Cash', 'US stocks', 'AU stocks', 'International stocks'], 'Australia', 'United States'), [['Cash', 'US stocks', 'AU stocks', 'International stocks'], {}]);
+  assert.deepEqual(move(['US stocks', 'Home country stocks'], 'Another country', 'United States'), [['US stocks', 'Home country stocks'], { 1: null }]);
+});
+
+test('the short name of each country is its class', () => {
+  assert.equal(new Set(COUNTRIES.map(shortOf)).size, COUNTRIES.length);
+  assert.deepEqual(['United States', 'Australia', 'United Kingdom', 'Another country'].map(shortOf), ['US', 'AU', 'UK', 'Home country']);
+  const stock = (home, classes, country) => guessClass({ name: 'X', type: 'Common Stock', home: [home] }, classes, country);
+  for (const country of COUNTRIES.slice(0, -1)) {
+    const classes = [`${shortOf(country)} stocks`, 'International stocks'];
+    assert.deepEqual([stock(country, classes, country), stock(country === 'United States' ? 'Japan' : 'United States', classes, country)], [0, 1], country);
+    assert.deepEqual([isForeign(classes[0], country), paysIncome(classes[0])], [country !== 'United States', false], country);
+  }
+  assert.equal(guessClass({ name: 'iShares MSCI Netherlands ETF', type: 'ETF' }, ['Crypto', 'International stocks', 'NL stocks'], 'Netherlands'), 2);
+  assert.equal(guessClass({ name: 'Ether Trust', type: 'ETF' }, ['Crypto', 'US stocks']), 0);
+  assert.deepEqual(byMarketSize([{ name: 'International stocks', target: 80 }], 'Australia').map(c => c.name), ['International stocks', 'AU stocks']);
+  // A file of an older version, and one that has both names.
+  const names = (home, ...classes) => readSaved(JSON.stringify({ mode: 'cash', home, classes: classes.map(name => ({ name, target: 0 })), accounts: [] })).classes.map(c => c.name);
+  assert.deepEqual([names('Australia', 'Cash', 'Home country large cap'), names('Another country', 'Home country stocks'), names(undefined, 'US stocks', 'Home country stocks')],
+    [['Cash', 'AU large cap'], ['Home country stocks'], ['US stocks', 'Home country stocks']]);
+});
+
 test('an index fund in several classes is split by market size', () => {
   const split = (name, classes, country) => guessClass({ name }, classes, country);
   const world = 'Vanguard Total World Stock ETF', abroad = 'Vanguard Total International Stock ETF';
@@ -572,7 +611,7 @@ test('the stock classes can take the shares of the world market', () => {
 });
 
 test('the class list: each name is read right, no class twice, own picks are never guessed', () => {
-  const names = Object.values(CLASSES).flat().filter(n => !n.startsWith('Home')), at = (name, type) => names[guessClass({ name, type }, names)];
+  const names = NAMES.filter(n => !n.startsWith('Home')), at = (name, type) => names[guessClass({ name, type }, names)];
   const markets = [['US', ''], ['International developed', 'International Developed '], ['Emerging markets', 'Emerging Markets ']];
   for (const [market, text] of markets) for (const size of ['large', 'mid', 'small']) assert.equal(at(`${text}${size}-cap ETF`), `${market} ${size} cap`);
   assert.deepEqual(['Total Bond Market ETF', 'International Bond ETF', 'U.S. TIPS ETF', 'Real Estate ETF', 'Gold Trust', 'Bitcoin Trust', 'Commodity Index'].map(n => at(n)),
@@ -583,10 +622,19 @@ test('the class list: each name is read right, no class twice, own picks are nev
     assert.equal(guessClass({ name: 'Total World Stock Index' }, [`Global ${size}`, ...OWN]), size === 'stocks' ? 0 : null);
   }
   for (const own of OWN) for (const type of ['ETF', 'Common Stock', 'REIT']) assert.equal(guessClass({ name: 'My picks stock index', type }, [own]), null);
-  const offered = (list, own, country = 'United States') => choices(list.map(name => ({ name })), own, country).flatMap(g => g[1]);
+  const offered = (list, own, country = 'United States') => choices(list.map(name => ({ name })), own, country).groups.flatMap(g => g[1].map(([name]) => name));
   assert.deepEqual([offered(['Cash', 'US stocks', 'My picks'], 'US stocks').filter(n => /^(US stocks|Cash|My|Home)/.test(n)), offered(['US stocks', 'My picks'], 'My picks').filter(n => /^(US stocks|My)/.test(n))], [['US stocks', 'My picks 2'], ['My picks']]);
-  assert.ok(offered([], null, 'Canada').includes('Home country small cap') && offered(['Home country stocks'], 'Home country stocks').includes('Home country stocks'));
-  assert.deepEqual(choices(OWN.map(name => ({ name })), null, 'Canada').at(-1)[0], 'Other');
+  assert.deepEqual([offered([], null), offered([], null, 'Canada'), offered([], null, 'Another country')].map(list => [list.filter(n => / stocks$/.test(n)).slice(0, 3), new Set(list).size === list.length]),
+    [[['US stocks', 'International stocks', 'International developed stocks'], true], [['US stocks', 'CA stocks', 'International stocks'], true], [['US stocks', 'Home country stocks', 'International stocks'], true]]);
+  assert.deepEqual(choices(OWN.map(name => ({ name })), null, 'Canada').groups.at(-1)[0], 'Other');
+  // The size is a list of its own. A new market keeps the size, or takes a free one.
+  const all = ['Cash', 'US large cap', 'US stocks', 'International large cap', 'Bonds'].map(name => ({ name })), of = own => choices(all, own);
+  assert.deepEqual(of('US large cap').sizes, [['US large cap', 'Large cap'], ['US mid cap', 'Mid cap'], ['US small cap', 'Small cap']]);
+  assert.deepEqual(of('US large cap').groups[0], ['Stocks', [['US large cap', 'US stocks'], ['International stocks', 'International stocks'], ['International developed large cap', 'International developed stocks'],
+    ['Emerging markets large cap', 'Emerging markets stocks'], ['Global large cap', 'Global stocks']]]);
+  assert.deepEqual(['Bonds', 'My picks', 'Large US', undefined].map(own => of(own).sizes), [[], [], [], []]);
+  const full = ['stocks', 'large cap', 'mid cap', 'small cap'].map(size => ({ name: `US ${size}` }));
+  assert.ok(!choices(full, 'Bonds').groups[0][1].some(([, text]) => text === 'US stocks'));
 });
 
 test('own picks above their percentage are sold, first the one at a loss', () => {
@@ -607,7 +655,7 @@ test('the last empty percentage gets what the others leave', () => {
   // No country is the US, for the split and for the list.
   assert.deepEqual(byMarketSize([{ name: 'Home country', target: 50 }, { name: 'International', target: 30 }]).map(c => c.target), [50, 30]);
   assert.deepEqual(byMarketSize([{ name: 'International stocks', target: 80 }]).map(c => c.name), ['International stocks', 'US stocks']);
-  assert.ok(!choices([], null).flat(2).some(name => name.startsWith('Home')));
+  assert.ok(!choices([], null).groups.flat(3).some(name => name.startsWith('Home')));
 });
 
 test('a net loss lowers up to $3,000 of other income, after the past losses', () => {
@@ -642,7 +690,7 @@ test('bonds go to the accounts that are not taxable, if nothing else changes', (
 });
 
 test('international stocks only in the taxable accounts', () => {
-  const abroad = country => Object.values(CLASSES).flat().filter(name => isForeign(name, country));
+  const abroad = country => NAMES.filter(name => isForeign(name, country));
   assert.deepEqual(abroad().map(name => name.split(' ')[0]).filter((v, i, all) => all.indexOf(v) === i), ['International', 'Emerging']);
   assert.ok(abroad().length === 12 && abroad('Japan').includes('Home country stocks') && !abroad().some(name => /bond|Global|picks/i.test(name)));
   // Cash, US, international, bonds

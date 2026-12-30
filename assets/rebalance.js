@@ -649,6 +649,11 @@ export function readSaved(text) {
       && items(a.sold ?? [], s => isDay(s.date) && typeof s.fund === 'string' && Number.isFinite(s.gain) && typeof s.short === 'boolean')
       && Object.values(a.bought ?? {}).every(isDay)) && Object.values(s.known ?? {}).every(cls);
   if (!good) throw new Error('this is not a file that this page saved, or it is damaged');
+  // An older version of this page did not use the short name of the country.
+  for (const c of s.classes) {
+    const name = c.name.replace(/^Home country(?= )/, shortOf(s.home ?? US.name));
+    if (!s.classes.some(other => other.name === name)) c.name = name;
+  }
   // An older version of this page did not save the shares of a lot.
   for (const a of s.accounts) for (const h of a.holdings) if (h.lots?.some(l => l.shares === undefined)) {
     delete h.lots;
@@ -663,40 +668,49 @@ export const typeOf = name => /\b40[13] ?\(?[abk]\b|\b457|brokeragelink|retireme
 
 /* --- The class of a fund, from its name --- */
 
-// The FTSE list of September 2026: market, its share of the world's stocks in whole percent, and
+// The FTSE list of September 2026: short name, market, its share of the world's stocks in percent, and
 // how a text can name it, if not only by its name. Shares below 1% are in the "rest" lines.
 const DEVELOPED = [
-  ['United States', 63, String.raw`U\.?S\b|USA\b|United States|(?<!latin |north )america`], ['Australia', 2], ['Austria'], ['Belgium', 0, 'belgi'],
-  ['Canada', 3, 'canad'], ['Denmark', 0, 'denmark|danish'], ['Finland', 0, 'finland|finnish'], ['France', 2, 'france|french'], ['Germany', 2, 'german'],
-  ['Greece', 0, 'greece|greek'], ['Hong Kong'], ['Ireland', 0, 'ireland|irish'], ['Israel'], ['Italy', 1, 'ital(y|ian)'], ['Japan', 6], ['Luxembourg'],
-  ['Netherlands', 1, 'netherlands|dutch'], ['New Zealand'], ['Norway', 0, 'norw'], ['Poland', 0, 'poland|polish'], ['Portugal', 0, 'portug'], ['Singapore'],
-  ['South Korea', 2, 'korea|south korea'], ['Spain', 1, 'spain|spanish'], ['Sweden', 1, 'swed'], ['Switzerland', 2, 'swi(ss|tz)'],
-  ['United Kingdom', 3, String.raw`U\.?K\b|united kingdom|brit(ain|ish)`], ['rest of the developed markets', 1],
+  ['US', 'United States', 63, String.raw`U\.?S\b|USA\b|United States|(?<!latin |north )america`], ['AU', 'Australia', 2], ['AT', 'Austria'], ['BE', 'Belgium', 0, 'belgi'],
+  ['CA', 'Canada', 3, 'canad'], ['DK', 'Denmark', 0, 'denmark|danish'], ['FI', 'Finland', 0, 'finland|finnish'], ['FR', 'France', 2, 'france|french'], ['DE', 'Germany', 2, 'german'],
+  ['GR', 'Greece', 0, 'greece|greek'], ['HK', 'Hong Kong'], ['IE', 'Ireland', 0, 'ireland|irish'], ['IL', 'Israel'], ['IT', 'Italy', 1, 'ital(y|ian)'], ['JP', 'Japan', 6], ['LU', 'Luxembourg'],
+  ['NL', 'Netherlands', 1, 'netherlands|dutch'], ['NZ', 'New Zealand'], ['NO', 'Norway', 0, 'norw'], ['PL', 'Poland', 0, 'poland|polish'], ['PT', 'Portugal', 0, 'portug'], ['SG', 'Singapore'],
+  ['KR', 'South Korea', 2, 'korea|south korea'], ['ES', 'Spain', 1, 'spain|spanish'], ['SE', 'Sweden', 1, 'swed'], ['CH', 'Switzerland', 2, 'swi(ss|tz)'],
+  ['UK', 'United Kingdom', 3, String.raw`U\.?K\b|united kingdom|brit(ain|ish)`], ['', 'rest of the developed markets', 1],
 ];
 const EMERGING = [
-  ['Brazil'], ['Chile'], ['China', 3, 'chin(a|ese)'], ['Colombia'], ['Czech Republic', 0, 'czech'], ['Egypt'], ['Hungary', 0, 'hungar'], ['Iceland'], ['India', 2, String.raw`indian?\b`],
-  ['Indonesia'], ['Kuwait'], ['Malaysia'], ['Mexico', 0, 'mexic'], ['Philippines', 0, 'philippine'], ['Qatar'], ['Romania'], ['Saudi Arabia', 0, 'saudi'], ['South Africa'],
-  ['Taiwan', 3], ['Thailand', 0, 'thai'], ['Turkey', 0, 'turk|türk'], ['United Arab Emirates', 0, String.raw`emirates|UAE\b`], ['Vietnam'], ['rest of the emerging markets', 2],
+  ['BR', 'Brazil'], ['CL', 'Chile'], ['CN', 'China', 3, 'chin(a|ese)'], ['CO', 'Colombia'], ['CZ', 'Czech Republic', 0, 'czech'], ['EG', 'Egypt'], ['HU', 'Hungary', 0, 'hungar'], ['IS', 'Iceland'], ['IN', 'India', 2, String.raw`indian?\b`],
+  ['ID', 'Indonesia'], ['KW', 'Kuwait'], ['MY', 'Malaysia'], ['MX', 'Mexico', 0, 'mexic'], ['PH', 'Philippines', 0, 'philippine'], ['QA', 'Qatar'], ['RO', 'Romania'], ['SA', 'Saudi Arabia', 0, 'saudi'], ['ZA', 'South Africa'],
+  ['TW', 'Taiwan', 3], ['TH', 'Thailand', 0, 'thai'], ['TR', 'Turkey', 0, 'turk|türk'], ['UAE', 'United Arab Emirates', 0, String.raw`emirates|UAE\b`], ['VN', 'Vietnam'], ['', 'rest of the emerging markets', 2],
 ];
-const markets = (list, emerging) => list.map(([name, share = 0, text = name]) => ({ name, share, text, emerging }));
-const MARKETS = [...markets(DEVELOPED, false), ...markets(EMERGING, true)], US = MARKETS[0], OTHER = { name: 'Another country', share: 0, text: '(?!)' };
+const markets = (list, emerging) => list.map(([short, name, share = 0, text = name]) => ({ short, name, share, text, emerging }));
+const MARKETS = [...markets(DEVELOPED, false), ...markets(EMERGING, true)], US = MARKETS[0], OTHER = { short: 'Home country', name: 'Another country', share: 0, text: '(?!)' };
 export const COUNTRIES = [...MARKETS, OTHER].map(m => m.name).filter(name => !name.startsWith('rest'));
+export const shortOf = country => [...MARKETS, OTHER].find(m => m.name === country).short;
 export const isEmerging = country => MARKETS.find(m => country.includes(m.name))?.emerging;
 
 // The classes that the visitor can choose, by group. The page reads what a class holds from its name.
+// "Home country" stands for the short name of the home country, for example "AU stocks".
 export const OWN = ['My picks', 'My picks 2', 'My picks 3'];   // never guessed: only the visitor puts something there
-const stocks = size => ['US', 'Home country', 'International', 'International developed', 'Emerging markets', 'Global'].map(market => `${market} ${size}`);
 export const CLASSES = {
-  'Stocks, all sizes': stocks('stocks'), 'Stocks, large cap': stocks('large cap'), 'Stocks, mid cap': stocks('mid cap'), 'Stocks, small cap': stocks('small cap'),
+  Stocks: ['US stocks', 'Home country stocks', 'International stocks', 'International developed stocks', 'Emerging markets stocks', 'Global stocks'],
   Bonds: ['Bonds', 'US bonds', 'International bonds', 'TIPS (inflation-protected bonds)'],
   Other: ['Real estate', 'Gold', 'Commodities', 'Crypto'],
   'Your own choice': OWN,
 };
-// The groups for one class: without the classes that other rows use, and with one of OWN.
+// The company size is the end of the name of a stock class: "US stocks", "US large cap".
+const SIZE = / (stocks|(large|mid|small) cap)$/;
+export const sizesOf = name => !SIZE.test(name) ? [] : [['stocks', 'All sizes'], ['large cap', 'Large cap'], ['mid cap', 'Mid cap'], ['small cap', 'Small cap']]
+  .map(([size, text]) => [name.replace(SIZE, ` ${size}`), text]);
+// What one class can become, by group and by size. Each choice is [name of the class, text].
+// Names of other classes are left out, and one of OWN is there. A new market keeps a free size.
 export function choices(classes, own, country = US.name) {
-  const free = name => name === own || !(classes.some(c => c.name === name) || (name.startsWith('Home') && country === US.name));
-  const next = OWN.find(name => name === own) ?? OWN.find(free);
-  return Object.entries(CLASSES).map(([group, names]) => [group, names.filter(name => names === OWN ? name === next : free(name))]).filter(([, names]) => names.length);
+  const free = name => name === own || !classes.some(c => c.name === name);
+  const next = OWN.find(name => name === own) ?? OWN.find(free), size = own?.match(SIZE)?.[0] ?? ' stocks';
+  const first = name => [name.replace(SIZE, size), ...sizesOf(name).map(([name]) => name)].find(free);
+  const groups = Object.entries(CLASSES).map(([group, names]) => [group, [...new Set(names.map(name => name.replace('Home country', shortOf(country))))]
+    .filter(name => names !== OWN || name === next).map(name => [first(name), name]).filter(([name]) => name)]);
+  return { groups: groups.filter(([, names]) => names.length), sizes: sizesOf(own ?? '').filter(([name]) => free(name)) };
 }
 // Bonds and real estate funds pay income that is taxed each year in a taxable account.
 export const paysIncome = name => ['bond', 'tips', 'estate'].includes(traits(name, US.name)?.asset);
@@ -739,12 +753,13 @@ function marketsIn(name, home, fund) {
 
 // What the name of a fund or of a class says, or null if it says too little.
 function traits(text, home, fund = false) {
-  const name = text.replace(/fixed income|\bbn?d\b/gi, 'bond').replace(/\bintl\b/gi, 'international').replace(/\btreas\b/gi, 'treasury').replace(/\b(global x|american (funds|century|beacon))\b/gi, ''), is = re => re.test(name);
+  const full = fund || !SIZE.test(text) ? text : text.replace(/^[A-Z]{2,3}(?= )/, short => MARKETS.find(m => m.short === short)?.name ?? short);
+  const name = full.replace(/fixed income|\bbn?d\b/gi, 'bond').replace(/\bintl\b/gi, 'international').replace(/\btreas\b/gi, 'treasury').replace(/\b(global x|american (funds|century|beacon))\b/gi, ''), is = re => re.test(name);
   if (is(MIXED)) return null;
   const region = marketsIn(name, home, fund);
   const size = is(/\bs?mid(.?cap)?\b|\b(400|2500)\b|extended market|completion/i) ? 'mid' : is(/small|micro.?cap|\b(600|2000)\b/i) ? 'small' : is(/large|mega|\b500\b/i) ? 'large' : null;
   const asset = is(/real estate|\bREITs?\b/i) ? 'estate' : is(/\bTIPS\b|inflation.protected/i) ? 'tips'
-    : is(/bond|treasur|\bmuni|mortgage|credit/i) ? 'bond' : is(/\bgold\b/i) ? 'gold' : is(/bitcoin|ether|crypto/i) ? 'crypto' : is(/commodit|\boil\b/i) ? 'commodity'
+    : is(/bond|treasur|\bmuni|mortgage|credit/i) ? 'bond' : is(/\bgold\b/i) ? 'gold' : is(/bitcoin|\bether|crypto/i) ? 'crypto' : is(/commodit|\boil\b/i) ? 'commodity'
     : region || size || is(/stock|equit|index|market|growth|value|dividend|sector|S&P|nasdaq|QQQ/i) ? 'stock' : null;
   const total = asset === 'stock' && !size && is(ALL_SIZES);
   return asset && {
@@ -797,7 +812,7 @@ function spread(parts, total) {
 export function byMarketSize(classes, country = US.name) {
   const stocks = sum(targetsOf(classes).filter((_, i) => traits(classes[i].name, country)?.asset === 'stock'), v => v);
   if (!(stocks > 0)) throw new Error('Type the percent you want in stocks next to one of your stock classes first.');
-  const here = country === US.name ? 'US stocks' : 'Home country stocks', abroad = 'International stocks';
+  const here = `${shortOf(country)} stocks`, abroad = 'International stocks';
   for (const more of [[], [here], [abroad], [here, abroad]]) {
     const all = [...classes, ...more.map(name => ({ name, target: 0 }))], mix = guessClass({ name: 'Total World Stock Index' }, all.map(c => c.name), country);
     if (mix === null) continue;
@@ -805,6 +820,21 @@ export function byMarketSize(classes, country = US.name) {
     return all.map((c, i) => traits(c.name, country)?.asset === 'stock' ? { ...c, target: parts[i] } : c);
   }
   throw new Error('Two of your classes hold the same stocks, so this page cannot share them out. Give each class a market or a size in its name.');
+}
+
+// The classes after the home moves: "US stocks" becomes "AU stocks". For a class i with a new name,
+// into[i] is the class that now has its funds, or null if the visitor has to pick.
+export function moveHome(classes, from, to) {
+  const into = {}, old = `${shortOf(from)} `, names = classes.map(c => c.name);
+  const moved = classes.map((c, i) => {
+    const what = c.name.slice(old.length), name = `${shortOf(to)} ${what}`;
+    const used = names.includes(name);
+    if (!c.name.startsWith(old) || traits(c.name, from)?.asset !== 'stock' || (used && from !== OTHER.name)) return c;
+    into[i] = what;
+    return used ? c : { ...c, name };
+  });
+  for (const i in into) into[i] = from === OTHER.name ? null : guessClass({ name: `${from} ${into[i]}`, type: 'ETF' }, moved.map(c => c.name), to);
+  return { classes: moved, into };
 }
 
 // The US listing in a reply of the symbol search of Twelve Data, or null.

@@ -40,7 +40,7 @@
     .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.75rem 0; }
     .buttons > a { margin-right: 0.5rem; }
     .note { font-size: 0.85rem; color: var(--orange); }
-    .note:empty, .said:empty, .mix:empty, #split:empty, [hidden] { display: none !important; }
+    .note:empty, .said:empty, .mix:empty, #split:empty, #abroad:empty, [hidden] { display: none !important; }
 
     #figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem 2rem; margin: 1rem 0; padding: 0.75rem 1rem; border-left: 4px solid var(--blue); background: var(--chrome); border-radius: 6px; }
     #figures dt { font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); }
@@ -52,14 +52,22 @@
     .want table { border-collapse: collapse; width: 100%; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
     .want th { font: 0.85rem var(--font-ui); color: var(--text-secondary); text-align: right; padding: 0 0.5rem 0.35rem; }
     .want td { text-align: right; padding: 0.35rem 0.5rem; border-top: 1px solid var(--border); white-space: nowrap; }
-    .want :is(th, td):first-child { padding-left: 0; text-align: left; width: 100%; }
+    .want :is(th, td):first-child { padding-left: 0; text-align: left; width: 46%; }
+    .want th:first-child { padding-left: calc(0.5rem + 1px); }
     .want td:last-child { padding-right: 0; width: 2.25rem; }
     .want td input { width: 4.5rem; }
     /* The arrow of a browser moves the name by some pixels, and each browser by its own number. */
-    .want select { appearance: none; max-width: 18rem; border-color: transparent; padding: 0 1.25rem 0 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23aab2bf' stroke-width='1.5'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 0.4rem center; }
-    .want select:hover { border-color: var(--text-muted); }
+    .want select { appearance: none; padding-right: 1.5rem; background: var(--editor) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23aab2bf' stroke-width='1.5'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 0.5rem center; }
     .want select:disabled { opacity: 1; border-color: transparent; background: none; }
-    .want option, .want optgroup { background: var(--chrome); }
+    .kind { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .kind > select { flex: 1 1 auto; width: auto; max-width: 100%; field-sizing: content; }
+    .kind > select + select { flex-grow: 0; }
+    .home, .home > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+    .home { justify-content: space-between; margin-bottom: 0.25rem; }
+    .home > h2 { margin: 0; }
+    .article #split { font-size: 0.85rem; }
+    .home > small { flex-basis: 100%; }
+    .home select { width: auto; max-width: 100%; }
 
     .account { border-top: 1px solid var(--border); container-type: inline-size; }
     .account > summary { display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto; gap: 0 0.5rem; align-items: baseline; padding: 0.6rem 0; color: var(--text-primary); font-size: 0.95rem; }
@@ -146,8 +154,11 @@
       .want tr { display: grid; grid-template-columns: 1fr 1fr 1fr 2.75rem; }
       .want tr > * { border: 0; padding: 0.15rem 0; }
       .want tbody tr { border-top: 1px solid var(--border); padding: 0.35rem 0; }
-      .want tr > :first-child { grid-column: 1 / -1; }
-      .want tr > :last-child { width: auto; }
+      .want th:first-child { display: none; }
+      .want tr > :first-child { grid-column: 1 / 4; width: auto; }
+      .want tr > :last-child { grid-area: 1 / 4; width: auto; }
+      .want tr > :nth-child(2) { text-align: left; padding-left: calc(0.5rem + 1px); }
+      .want tr > :nth-child(3) { text-align: center; }
     }
   </style>
 </head>
@@ -197,9 +208,13 @@
 
         <div class="tool">
           <section class="card want">
-            <h2>Allocation</h2>
+            <div class="home">
+              <h2>Allocation</h2>
+              <span><label for="home">Home country</label> <select id="home" aria-describedby="abroad"></select></span>
+              <small id="abroad"></small>
+            </div>
             <table>
-              <thead><tr><th scope="col">Class</th><th scope="col">Now</th><th scope="col">Target</th><th scope="col">After</th><th></th></tr></thead>
+              <thead><tr><th scope="col">Class</th><th scope="col">Now</th><th scope="col">Target (%)</th><th scope="col">After</th><th></th></tr></thead>
               <tbody id="classes"></tbody>
             </table>
             <small id="total"></small>
@@ -233,8 +248,6 @@
                 <small>Net losses from past years that no gain has used yet. Add the net loss of this year only if your files do not show those sales. The plan can take gains up to this amount without tax.</small></label>
               <label class="check"><input type="checkbox" id="home-only"> Buy international stocks only in taxable accounts</label>
               <small>There you can often get the foreign tax on dividends back. In an IRA, a 401(k) or an HSA you cannot.</small>
-              <label>Home country (the taxes stay US taxes)
-                <select id="home"></select></label>
             </details>
             <div id="plan" aria-live="polite"></div>
           </section>
@@ -259,8 +272,8 @@
           <details><summary>What the classes and the market size mean</summary><div>
             <p>Leave one percent empty, and it gets what the others leave.</p>
             <p>"My picks" is for anything you want at a percent of its own, for example one company or a Bitcoin fund. Choose "My picks" as the class of these holdings in your accounts. The plan sells them if they grow above that percent, and buys more if they fall below it. The page never puts a fund there by itself.</p>
-            <p>"Home country" and "international" follow the country you choose in "More options". "Global" is the whole world, your home country too.</p>
-            <p>Large, mid and small cap are the sizes of the companies: about 73%, 18% and 9% of the market. If you have no mid cap class, a fund of the whole market counts its mid-size companies as large cap.</p>
+            <p>A short name such as "US" or "AU" is one country. "International" is everything outside of the home country you choose above the table. "Global" is the whole world, your home country too.</p>
+            <p>The second list of a stock class is the size of the companies. Large, mid and small cap are about 73%, 18% and 9% of the market. If you have no mid cap class, a fund of the whole market counts its mid-size companies as large cap.</p>
             <p>"Split my stocks by market size" keeps the total of your stock classes and shares it out the way the world market does: 63% US, 27% other developed markets, 10% emerging markets. It leaves the other classes alone. These are rounded shares of the FTSE Global All Cap index of November 2026.</p>
             <p>Developed and emerging follow <a href="https://www.lseg.com/content/dam/ftse-russell/en_us/documents/country-classification/ftse-country-classification-update-2026.pdf">the FTSE list of 2026</a>. MSCI differs: it counts South Korea and Poland as emerging, so an MSCI emerging markets fund holds them.</p>
           </div></details>
@@ -321,7 +334,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, COUNTRIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=9';
+    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, COUNTRIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=10';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -394,7 +407,7 @@ Roth IRA,Cash,,,,150,
       return input;
     }
     function choice(object, key, name, options) {
-      const option = ([value, text]) => Array.isArray(text) ? el('optgroup', { label: value }, ...text.map(t => option([t, t]))) : el('option', { value }, text);
+      const option = ([value, text]) => Array.isArray(text) ? el('optgroup', { label: value }, ...text.map(option)) : el('option', { value }, text);
       const select = el('select', { 'aria-label': name }, ...options.map(option));
       select.value = object[key] ?? '';
       select.addEventListener('change', () => {
@@ -406,7 +419,9 @@ Roth IRA,Cash,,,,150,
       return select;
     }
 
+    let was = new Map();   // the classes that a new home country changed, to put them back
     function dropClass(i) {
+      was.clear();
       state.classes.splice(i, 1);
       const moved = cls => Array.isArray(cls) ? cls.filter((_, c) => c !== i) : cls === i ? null : cls > i ? cls - 1 : cls;
       for (const h of state.accounts.flatMap(a => a.holdings)) h.cls = moved(h.cls);
@@ -414,16 +429,16 @@ Roth IRA,Cash,,,,150,
     }
     const offer = own => choices(state.classes, own, state.home);
     function drawClass(c, i) {
-      const groups = i === CASH ? [] : offer(c.name);
-      const known = groups.some(([, names]) => names.includes(c.name));   // an older file can have other names
-      const name = choice(c, 'name', 'Class', known ? groups : [[c.name, c.name], ...groups]);
-      name.disabled = i === CASH;
+      const { groups, sizes } = i === CASH ? { groups: [] } : offer(c.name);
+      const known = groups.some(([, names]) => names.some(([name]) => name === c.name));   // an older file can have other names
+      const name = el('div', { className: 'kind' }, choice(c, 'name', 'Class', known ? groups : [[c.name, c.name], ...groups]), known && sizes.length > 0 && choice(c, 'name', 'Company size', sizes));
+      name.firstChild.disabled = i === CASH;
       name.addEventListener('change', () => {
         const held = [...new Set(state.accounts.flatMap(a => a.holdings).filter(h => h.cls === i && h.fund && !(state.lookup && filled.has(h))).map(h => h.fund))];
         refill();
         $('split').textContent = held.length ? `${list(held)}: the class is now ${c.name}. Change it in the accounts if that is wrong.` : '';
       });
-      return el('tr', { className: 'target' }, el('td', null, name), el('td', { className: 'now' }), el('td', null, amount(c, 'target', `Target of ${c.name} in %`), ' %'), el('td', { className: 'after' }),
+      return el('tr', { className: 'target' }, el('td', null, name), el('td', { className: 'now' }), el('td', null, amount(c, 'target', `Target of ${c.name} in %`)), el('td', { className: 'after' }),
         el('td', null, i !== CASH && remove(() => {
           dropClass(i);
           edited(); draw();
@@ -572,12 +587,13 @@ Roth IRA,Cash,,,,150,
       $('mode').querySelector(`[value=${state.mode}]`).checked = true;
       $('lookup').checked = !!state.lookup;
       $('classes').replaceChildren(...state.classes.map(drawClass));
-      $('add-class').disabled = !offer().length;
+      $('add-class').disabled = !offer().groups.length;
       drawAccounts();
       $('losses').value = state.losses ?? '';
       $('band').value = state.band ?? '';
       $('home-only').checked = !!state.homeOnly;
-      $('home').value = state.home ?? COUNTRIES[0];
+      const home = $('home').value = state.home ?? COUNTRIES[0];
+      $('abroad').textContent = home === COUNTRIES[0] ? '' : `"${shortOf(home)}" is ${home === COUNTRIES.at(-1) ? 'a country that is not in the list' : home}. "International" is everything outside of it. The taxes stay US taxes.`;
       fields()[at]?.focus();
       showPlan();
     }
@@ -592,7 +608,7 @@ Roth IRA,Cash,,,,150,
     }
     function drawOptions() {
       $('limit').hidden = !['rebalance', 'taxed'].includes(state.mode);
-      const used = [!$('limit').hidden && state.band, state.losses, state.homeOnly, (state.home ?? COUNTRIES[0]) !== COUNTRIES[0]].filter(Boolean).length;
+      const used = [!$('limit').hidden && state.band, state.losses, state.homeOnly].filter(Boolean).length;
       $('options').firstElementChild.textContent = `More options${used ? ` (${used} in use)` : ''}`;
     }
 
@@ -858,7 +874,7 @@ Roth IRA,Cash,,,,150,
     $('classes').addEventListener('input', () => { $('split').textContent = ''; });
     $('mode').addEventListener('change', e => { state.mode = e.target.value; edited(); });
     $('add-class').addEventListener('click', () => {
-      state.classes.push({ name: offer().at(-1)[1][0], target: 0 });
+      state.classes.push({ name: offer().groups.at(-1)[1][0][0], target: 0 });
       edited(); draw();
       $('classes').lastElementChild.querySelector('select').focus();
     });
@@ -873,7 +889,26 @@ Roth IRA,Cash,,,,150,
     $('home-only').addEventListener('change', () => { state.homeOnly = $('home-only').checked; edited(); });
     const group = (label, test) => el('optgroup', { label }, ...COUNTRIES.filter(test).map(name => el('option', null, name)));
     $('home').append(group('Developed markets', c => isEmerging(c) === false), group('Emerging markets', isEmerging), ...COUNTRIES.filter(c => isEmerging(c) === undefined).map(name => el('option', null, name)));
-    $('home').addEventListener('change', () => { state.home = $('home').value; edited(); refill(); });
+    $('home').addEventListener('change', () => {
+      const from = state.home ?? COUNTRIES[0], home = $('home').value, { classes, into } = moveHome(state.classes, from, home), moved = [];
+      const named = (cls, list) => list.filter((_, i) => Array.isArray(cls) ? cls[i] : cls === i).map(c => c.name).join();
+      const holds = cls => Object.keys(into).filter(i => Array.isArray(cls) ? cls[i] : cls === +i);
+      for (const h of state.accounts.flatMap(a => a.holdings)) {
+        const old = was.get(h), hit = holds(h.cls);
+        if (old?.home === home && old.now === JSON.stringify(h.cls)) { h.cls = named(old.cls, classes) === old.names ? old.cls : null; was.delete(h); }
+        else if (hit.length && !(state.lookup && filled.has(h))) {
+          const cls = structuredClone(h.cls);
+          if (!Array.isArray(cls)) h.cls = into[cls];
+          else for (const i of hit) { if (into[i] !== null) h.cls[into[i]] = (h.cls[into[i]] ?? 0) + h.cls[i]; h.cls[i] = null; }
+          was.set(h, { home: from, cls, names: named(cls, state.classes), now: JSON.stringify(h.cls) });
+          moved.push(h.fund);
+        }
+      }
+      for (const name in state.known) if (holds(state.known[name]).length) delete state.known[name];
+      Object.assign(state, { home, classes });
+      edited(); refill();
+      if (moved.length) $('split').textContent = `The class of ${list([...new Set(moved)])} changed with the home country. Check it in the accounts.`;
+    });
     $('weights').addEventListener('click', () => {
       const before = structuredClone(state.classes);
       try { state.classes = byMarketSize(state.classes, state.home); } catch (e) { $('split').textContent = e.message; return; }
