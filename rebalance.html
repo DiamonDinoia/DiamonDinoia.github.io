@@ -187,7 +187,7 @@
           <button type="button" class="year-pill main" id="import">Import files</button>
           <button type="button" class="year-pill" id="clear">Clear all</button>
           <button type="button" class="year-pill" id="save">Save to a file</button>
-          <a href="#files">How to get the files</a>
+          <a href="#files">How to get the files, or fill in a sample</a>
           <span id="example">These numbers are an example.</span>
           <input type="file" id="file" accept=".csv,.qfx,.ofx,.xml,.json" multiple hidden>
         </div>
@@ -243,12 +243,15 @@
         <section class="help">
           <h2>Help</h2>
           <details><summary>How to get the files from your brokers</summary><div id="files">
+            <p>In a taxable account, the page needs each purchase that you still hold and each sale of this year, because these sales change the tax on the next ones. An IRA, a 401(k) or an HSA needs only the positions.</p>
             <ul>
-              <li>IBKR: in the Client Portal, open Performance &amp; Reports, then Statements. <a href="https://www.interactivebrokers.com/support/faq/content/create-custom-statement-lot-details-1169368491">Create a custom statement</a> that has the open positions, and choose "No" for "Hide Details for Positions, Trades and Client Fees Sections?". Then <a href="https://www.interactivebrokers.com/support/faq/content/export-activity-statements-71863275">download it as CSV</a>. It lists each purchase with its date. An activity <a href="https://guides.interactivebrokers.com/reportingreference/reportguide/activity%20flex%20query%20reference.htm">Flex Query</a> works too, as XML or CSV. Give it the sections "Account Information", "Cash Report" and "Open Positions" with all their fields, and choose both "Summary" and "Lot" for the positions.</li>
-              <li>Robinhood: open Account, then Reports and statements, then Reports, and <a href="https://robinhood.com/us/en/support/articles/finding-your-reports-and-statements/">generate a new report</a>. Make one report for each account, and start it on the day you opened the account. The report has only trades, so the page takes each buy as a purchase, takes the sales from the oldest purchases, and asks you for today's prices.</li>
+              <li>IBKR: one file from January 1 to today is enough. In the Client Portal, open Performance &amp; Reports, then Statements. <a href="https://www.interactivebrokers.com/support/faq/content/create-custom-statement-lot-details-1169368491">Create a custom statement</a> that has the open positions and the trades, and choose "No" for "Hide Details for Positions, Trades and Client Fees Sections?". Choose the period "Custom Date Range", which can have <a href="https://www.interactivebrokers.com/support/faq/content/create-activity-statement-custom-date-40342310">365 days at most</a>. Then <a href="https://www.interactivebrokers.com/support/faq/content/export-activity-statements-71863275">download it as CSV</a>. You do not need the older years, because the file lists each purchase that you still hold, with its date and cost. In January, start the file in December, so that the page sees the sales of the last 30 days.</li>
+              <li>IBKR with a <a href="https://guides.interactivebrokers.com/reportingreference/reportguide/activity%20flex%20query%20reference.htm">Flex Query</a>, as XML or CSV: take the sections "Account Information", "Cash Report", "Open Positions" and "Trades" with all their fields. Choose "Summary" and "Lot" for the positions, and <a href="https://ibkrguides.com/reportingreference/reportguide/tradesfq.htm">"Executions", "Closed Lots" and "Wash Sales"</a> for the trades.</li>
+              <li>Robinhood: you can download all your transactions. Open Account, then Reports and statements, then Reports, and <a href="https://robinhood.com/us/en/support/articles/finding-your-reports-and-statements/">generate a new report</a>. Make one report for each account. Start it on the day you opened the account, and end it today. Robinhood needs 2 to 24 hours for it. The report has no prices, so the page asks you for them. It takes each sale from the oldest purchases. Crypto and futures are not in the report.</li>
               <li>TIAA: open Actions, look under TIAA documents, and choose <a href="https://tiaa.org/public/support/faqs/using-quicken">Download to Quicken</a>. You get a .qfx file. A CSV file with your investments works too. Both have no purchases, and a retirement account does not need them.</li>
-              <li>Fidelity, Schwab, Vanguard, E*TRADE, Merrill, T. Rowe Price, J.P. Morgan, Ameriprise and Webull: open the page with your positions and look for a download or an export as CSV. Most of these files have the total cost but no purchases, so add the purchases by hand if you bought in the last year.</li>
-              <li>Your own spreadsheet: save it as CSV. The first line has the names Account, Symbol, Shares, Value, Cost and Purchase date, and each purchase has its own line. A line with the symbol Cash and a value is the cash. Only the symbol, the shares and the value have to be there.</li>
+              <li>Fidelity, Schwab, Vanguard, E*TRADE, Merrill, T. Rowe Price, J.P. Morgan, Ameriprise and Webull: open the page with your positions and look for a download or an export as CSV. Most of these files have the total cost, but no purchases and no sales. The page cannot read the lists of transactions of these brokers. For a taxable account, copy the buys and sales from there to the sample below.</li>
+              <li>Your own spreadsheet: <button type="button" class="year-pill" id="sample">Download the sample</button> Fill it in, save it as CSV, and import it. Each buy, each sale and the cash has its own line. For a taxable account, write all the buys and sales since you opened it. For the other accounts, one buy for each fund is enough, without a date. "Amount" is the dollars for all the shares of the line. "Current price" is the price of one share today, once for each fund. An account name with "IRA", "401(k)", "HSA" or "Individual" also gives the type.</li>
+              <li>A list of positions works too. Its first line has the names Symbol, Shares and Value, and also Account, Cost and Purchase date if you have them.</li>
             </ul>
             <p>The readers for TIAA (CSV), the Flex Query and the brokers in the line of Fidelity were tested only with public sample files, so compare the numbers with your broker.</p>
             <p>After an import, check the account type and pick a class for each fund, or check the box in the accounts. The page remembers the classes, so the next import is faster.</p>
@@ -339,6 +342,15 @@
         { name: '401(k) at work', type: 'plan', cash: 0, holdings: [fund('S&P 500 fund', 1, 10000), fund('Foreign stock fund', 2, 0), fund('Bond fund', 3, 30000)] },
       ],
     };
+    const SAMPLE = `Account,Action,Date,Symbol,Shares,Amount,Current price
+Individual,Buy,2024-03-15,VTI,40,10400,340
+Individual,Buy,2026-02-10,VTI,10,3400,
+Individual,Sell,2026-09-21,VTI,5,1650,
+Individual,Buy,2024-03-15,VXUS,100,5900,80
+Individual,Cash,,,,2500,
+Roth IRA,Buy,,BND,50,3600,74
+Roth IRA,Cash,,,,150,
+`;
     let state = example, saving = false;   // saved numbers are there only if the visitor allowed it
     try { state = readSaved(localStorage.getItem(STORE)); saving = true; } catch { /* nothing saved, so the example stays */ }
 
@@ -884,11 +896,13 @@
       frame();
     });
     $('refuse').addEventListener('click', () => { refused = true; frame(); });
-    $('save').addEventListener('click', () => {
-      const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }));
-      el('a', { href: url, download: `rebalance-${today()}.json` }).click();
+    function download(name, type, text) {
+      const url = URL.createObjectURL(new Blob([text], { type }));
+      el('a', { href: url, download: name }).click();
       setTimeout(() => URL.revokeObjectURL(url), 1e4);
-    });
+    }
+    $('save').addEventListener('click', () => download(`rebalance-${today()}.json`, 'application/json', JSON.stringify(state, null, 1)));
+    $('sample').addEventListener('click', () => download('rebalance-sample.csv', 'text/csv', SAMPLE));
     $('clear').addEventListener('click', () => {
       if (!state.example && !confirm('Delete all the numbers on this page?')) return;
       state = { mode: 'rebalance', classes: classes(), accounts: [] };
