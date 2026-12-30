@@ -1,6 +1,6 @@
 # Privacy Policy for Tilt Rush
 
-Last updated: December 25, 2026
+Last updated: December 30, 2026
 
 Tilt Rush is a mobile game developed by Marco Barbone ("we", "us", or "our").
 
@@ -12,7 +12,7 @@ Tilt Rush may process the following data:
 
 - Gameplay data such as scores and run history stored locally on the device.
 - Google Play Games Services data, such as your Play Games player ID, display name, authentication status, and leaderboard score submissions, if you choose to sign in.
-- If you sign in to Google Play Games: your game progress. This is the stars you collected, the shop items you own and use, your lifetime totals, the number of your runs, and a random ID for each device. The ID keeps the stars of two devices apart.
+- If you sign in to Google Play Games: your game progress. This is the stars you collected, the shop items you own and use, your lifetime and season totals, the number of your runs, and a random ID for each device. The ID keeps the stars of two devices apart.
 - App diagnostics and analytics data through Firebase, such as crash reports, device/app version information, and usage events, when Firebase services are enabled in the app build.
 - Advertising data processed by Google AdMob and its ad partners, which may include the Android advertising ID, other device identifiers, IP address, and ad interaction data.
 - When a run sets a new personal best, the app sends a run record to the developer through Firebase. A run record holds the tilt and the time step of each frame, the random seed of the run, the start position of the ship, the number of runs finished on the device, the screen size in pixels, the score, the run time, the app version, and the upload time. It holds no player ID, device ID, or account name. The developer can match a record to a leaderboard entry by its score.
