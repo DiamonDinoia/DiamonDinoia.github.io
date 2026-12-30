@@ -239,12 +239,14 @@ function beats(a, b) {
 // Returns [{ id, name, cash, funds: { fund: [lot] }, bought: { fund: last date }, notes }] with
 // lot = { date, shares, value, cost }. null: the file does not say. id '': the account has no number.
 export function readFile(text) {
+  if (/^(PK|%PDF)/.test(text)) throw new Error('this page cannot read Excel or PDF files. Save it as CSV');
   if (/<OFX>/i.test(text)) return readOFX(text);
-  const rows = parseCSV(text.replace(/^\uFEFF/, ''));
+  if (/<FlexQueryResponse/.test(text)) return readFlex(flexXML(text));
+  const rows = parseCSV(text);
   if (rows.some(r => r[0] === 'Open Positions' || r[0] === 'Account Information')) return readIBKR(rows);
+  if (rows.some(isFlex)) return readFlex(flexCSV(rows));
   const head = rows.findIndex(r => r.includes('Trans Code') && r.includes('Instrument'));
-  if (head >= 0) return readRobinhood(rows.slice(head));
-  throw new Error('this is not a file from IBKR, Robinhood or TIAA, or one that this page saved');
+  return head >= 0 ? readRobinhood(rows.slice(head)) : readPositions(rows);
 }
 
 function parseCSV(text) {
@@ -263,6 +265,12 @@ const number = text => {
 };
 const report = (name, id) => ({ id: id && `${name} ${id}`, name: id ? `${name} …${id.slice(-4)}` : name,
   cash: null, funds: {}, bought: {}, notes: [] });
+// Brokers write "BRK B", "BRK/B" or "BRK.B". A wash sale counts for all of them.
+const tickerOf = text => text.replace(/^([A-Z]{1,5})[ /]([A-Z])$/, '$1.$2');
+const usDay = text => {
+  const d = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return d && `${d[3]}-${d[1].padStart(2, '0')}-${d[2].padStart(2, '0')}`;
+};
 export const isDay = text => /^\d{4}-\d\d-\d\d$/.test(text) && Date.parse(text) > 0;
 const latest = (map, fund, date) => { if (isDay(date) && !(map[fund] >= date)) map[fund] = date; };
 
@@ -283,26 +291,126 @@ function readIBKR(rows) {
     if (cash >= 0) account.cash = cash;
     if (cash < 0) account.notes.push('The cash is negative (a margin loan), and the plan does not pay it back.');
   }
-  const open = read('Open Positions');
-  const skipped = new Set();
-  for (const p of open.filter(r => r.DataDiscriminator === 'Summary')) {
+  addPositions(account, read('Open Positions').map(r => ({ fund: r.Symbol, currency: r.Currency, kind: r['Asset Category'], level: r.DataDiscriminator,
     // "2026-04-01 (Vesting: 2026-05-15)": the year starts at the second date.
-    const lot = r => ({ date: r.Open?.match(/\d{4}-\d\d-\d\d/g)?.at(-1) ?? null, shares: number(r.Quantity), value: number(r.Value), cost: number(r['Cost Basis']) });
-    const all = lot(p);
-    if (p.Currency !== 'USD' || /option|future|forex|cfd|warrant/i.test(p['Asset Category']) || !(all.value > 0 && all.cost >= 0)) {
-      skipped.add(p.Symbol);
-      continue;
-    }
-    // Some statements list only a part of the lots.
-    const lots = open.filter(r => r.DataDiscriminator === 'Lot' && r.Symbol === p.Symbol && r.Currency === p.Currency).map(lot);
-    const whole = Math.abs(sum(lots, l => l.shares) - all.shares) < 1e-6 && lots.every(l => l.value > 0 && l.cost >= 0);
-    (account.funds[p.Symbol] ??= []).push(...(whole ? lots : [all]));
-  }
-  if (skipped.size) account.notes.push(`Not imported (an option, a short position or a price that is not in dollars): ${[...skipped].join(', ')}.`);
+    date: r.Open?.match(/\d{4}-\d\d-\d\d/g)?.at(-1) ?? null, shares: number(r.Quantity), value: number(r.Value), cost: number(r['Cost Basis']) })));
   for (const t of read('Trades')) {
-    if (t.DataDiscriminator === 'Order' && number(t.Quantity) > 0) latest(account.bought, t.Symbol, t['Date/Time']?.slice(0, 10));
+    if (t.DataDiscriminator === 'Order' && number(t.Quantity) > 0) latest(account.bought, tickerOf(t.Symbol), t['Date/Time']?.slice(0, 10));
   }
   return [account];
+}
+
+// IBKR lists a "Summary" line for the whole position, a "Lot" line for each purchase, or both.
+function addPositions(account, lines) {
+  const good = p => p.currency === 'USD' && p.value > 0 && p.cost >= 0 && !/option|future|forex|cfd|warrant|^(I?OPT|FS?OP|FUT|CASH|WAR)$/i.test(p.kind);
+  const skipped = [];
+  for (const group of Map.groupBy(lines, p => `${p.fund} ${p.currency}`).values()) {
+    const lots = group.filter(p => /^lot$/i.test(p.level)), all = group.filter(p => /^summary$/i.test(p.level)), [{ fund }] = group;
+    // Some statements list only a part of the lots.
+    const whole = lots.every(good) && (!all.length || Math.abs(sum(lots, l => l.shares) - sum(all, l => l.shares)) < 1e-6);
+    const use = lots.length && whole ? lots : all;
+    if (use.length && use.every(good)) (account.funds[tickerOf(fund)] ??= []).push(...use.map(({ date, shares, value, cost }) => ({ date, shares, value, cost })));
+    else skipped.push(fund);
+  }
+  if (skipped.length) account.notes.push(`Not imported (an option, a short position or a price that is not in dollars): ${[...new Set(skipped)].join(', ')}.`);
+}
+
+// A Flex Query of IBKR, as XML or CSV. Both become records with the names of the XML in lower case.
+const isFlex = row => row.some(h => /^(client)?accountid$/i.test(h));
+const flexRecord = pairs => Object.fromEntries(pairs.map(([key, value]) => [key.toLowerCase().replace(/^client(?=account)|primary$|\//g, ''), value ?? '']));
+const flexXML = text => [...text.matchAll(/<(?:OpenPosition|CashReportCurrency|AccountInformation|Trade)((?:\s+\w+="[^"]*")+)/g)].map(([, inside]) =>
+  flexRecord([...inside.matchAll(/(\w+)="([^"]*)"/g)].map(([, key, value]) => [key, value.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&amp;', '&')])));
+function flexCSV(rows) {
+  let head = [];
+  return rows.flatMap(r => {
+    if (isFlex(r)) { head = r; return []; }
+    return [flexRecord(head.map((h, i) => [h, r[i]]))];
+  });
+}
+function readFlex(records) {
+  const day = text => (text ?? '').match(/^(\d{4})-?(\d\d)-?(\d\d)/)?.slice(1).join('-') ?? null;
+  const accounts = [];
+  for (const [id, mine] of Map.groupBy(records.filter(r => r.accountid), r => r.accountid)) {
+    const all = mine.filter(r => r.positionvalue && r.symbol), last = all.map(r => r.reportdate ?? '').sort().at(-1);
+    const open = all.filter(r => (r.reportdate ?? '') === last);   // a query for several days repeats the positions
+    if (!open.length) continue;
+    const account = report('IBKR', id), info = mine.find(r => r.accounttype !== undefined);
+    const base = info?.currency ?? (open.some(r => r.currency === 'USD' && number(r.fxratetobase) === 1) ? 'USD' : '');
+    const cash = number(mine.findLast(r => r.currency === 'BASE_SUMMARY' && r.endingcash)?.endingcash);
+    if (base && base !== 'USD') account.notes.push(`The base currency is ${base}, so type the cash in dollars.`);
+    if (base === 'USD' && cash >= 0) account.cash = cash;
+    if (base === 'USD' && cash < 0) account.notes.push('The cash is negative (a margin loan), and the plan does not pay it back.');
+    addPositions(account, open.map(r => ({ fund: r.symbol, currency: r.currency, kind: r.assetcategory ?? r.assetclass, level: r.levelofdetail ?? 'SUMMARY',
+      date: day(r.holdingperioddatetime) ?? day(r.opendatetime), shares: number(r.position ?? r.quantity), value: number(r.positionvalue), cost: number(r.costbasismoney) })));
+    for (const r of mine) if (r.buysell === 'BUY' && r.symbol) latest(account.bought, tickerOf(r.symbol), day(r.tradedate));
+    accounts.push(account);
+  }
+  if (!accounts.length) throw new Error('this Flex Query has no open positions in it. Add the section "Open Positions" to the query');
+  return accounts;
+}
+
+// A list of positions with a line of column names: Fidelity, Schwab, Vanguard, E*TRADE, Merrill, TIAA,
+// T. Rowe Price, J.P. Morgan, Ameriprise, Webull, or a spreadsheet of the visitor.
+const COLUMNS = {
+  symbol: /^(symbol|ticker)$/, name: /^((security )?description|(investment |fund )?name|your investments)$/, shares: /^(quantity|shares)$/,
+  value: /^((current|market|mkt\.|total) )?value( \$| \(\$\))?$/, price: /^((last|share|current|market|mkt\.) )?price( \$| \(\$\))?$/,
+  cost: /^(cost basis( total)?|(total )?cost)$/, gain: /^(total gain \$|unrealized gain\/loss \(\$\))$/, each: /^(average cost( basis)?|cost per share|cost price|unit cost|price paid \$)$/,
+  number: /^((fund )?account number|account( #|( name)?\/number| description)?|plan number)$/, label: /^(account (type|name|registration)|plan name)$/,
+  date: /^((purchase|acquisition|open) date|date acquired)$/, currency: /^currency$/,
+};
+const TRADES = /^(action|trade date|activity date|run date|transaction type)$/;
+function readPositions(rows) {
+  const accounts = {};
+  let cols = null, title = '', trades = false, named = false;
+  for (const r of rows) {
+    if (named) title = r[0];
+    named = r[0] === 'Account' && r[1] === 'Net Account Value';   // E*TRADE: the next line has the name of the account
+    // Schwab: "Qty (Quantity)", Webull: "last_price"
+    const head = r.map(h => h.toLowerCase().replaceAll('_', ' ').replace(/^.*\((quantity|market value)\)$/, '$1'));
+    const at = Object.fromEntries(Object.entries(COLUMNS).map(([key, test]) => [key, head.findIndex(h => test.test(h))])), has = key => at[key] >= 0;
+    if (Object.keys(at).filter(has).length > 1) {
+      const log = head.some(h => TRADES.test(h));
+      trades ||= log;
+      cols = !log && has('shares') && (has('symbol') || has('name')) && ['value', 'price', 'cost', 'each'].some(has) ? at : null;
+      if (head[0] === 'your investments') title ||= 'TIAA';
+      continue;
+    }
+    const full = r.filter(c => c);
+    if (full.length === 1 && !/^(total|data as of|view|filters|generated|\$)/i.test(full[0])) title = full[0].match(/^Positions for (?:account )?(.+) as of/)?.[1] ?? full[0];
+    if (!cols || full.length < 2) continue;
+
+    const cell = key => (r[cols[key]] ?? '').replace(/^(--|n\/a)$/i, ''), amount = key => number(cell(key)), first = (...list) => list.find(Number.isFinite) ?? null;
+    const [, name, inside] = cell('name').match(/^(.*) \(([A-Z]{1,5})\)$/) ?? [, cell('name')];   // TIAA: "Name of the fund (VIIIX)"
+    const symbol = cell('symbol') || inside || '', what = name || symbol;
+    if (!what || /^total /i.test(symbol) || /^((account|positions|grand) )?total$|^all investments$/i.test(symbol || name)) continue;
+    const shares = first(amount('shares')), value = first(amount('value'), shares * amount('price')), ticker = /^[A-Z][A-Z0-9]{0,5}([./ -][A-Z0-9]{1,3})?$/.test(symbol);
+    if (shares === null && value === null && !ticker) continue;   // a footnote
+    // Vanguard writes the number of the fund before the number of the account.
+    const id = cell('number').replace(/^\d{4}-(?=\d{8}$)/, '') || title, label = cell('label'), end = id.replace(/\W/g, '').slice(-4);
+    const account = accounts[`#${id}`] ??= { ...report('', ''), id, name: label ? `${label} …${end}` : /[a-z]/i.test(id) ? id.replace('...', '…') : id ? `Account …${end}` : 'Imported account', skipped: [], money: [] };
+    const option = /^-|. (call|put)\b|\d{6}[CP]\d/i.test(symbol) || /^(call|put) /i.test(name) || r.some(c => /^options?$/i.test(c));
+    const abroad = !['', 'USD'].includes(cell('currency')) || /^\d{1,6}$|\d\.[A-Z]+$|\.[A-Z]{2}$/.test(symbol);
+    const money = symbol.endsWith('**') || /money market|cash reserves|bank deposit/i.test(what);   // Fidelity: "SPAXX**"
+    if (!option && !abroad && (money || /^(cash|pending activity)\b/i.test(what))) {
+      account.cash = (account.cash ?? 0) + first(value, shares, 0);
+      if (money && !symbol.endsWith('**')) account.money.push(symbol || name);
+      continue;
+    }
+    if (option || abroad || shares < 0 || value < 0 || (value === null && !(shares > 0)) || /^brokeragelink$/i.test(what)) { account.skipped.push(symbol || name); continue; }
+    if (value === 0) continue;
+    // A bond has a long number in place of a ticker, so it goes by its name.
+    const fund = ticker ? tickerOf(symbol) : what;
+    const date = [usDay(cell('date')), cell('date')].find(isDay) ?? null;
+    (account.funds[fund] ??= []).push({ date, shares, value, cost: first(amount('cost'), value - amount('gain'), shares * amount('each')) });
+    latest(account.bought, fund, date);
+  }
+  if (!Object.keys(accounts).length) throw new Error(trades ? 'this file lists trades. Download the positions, the list of what you own now' : 'this is not a file that the page can read. A list of positions needs a line with column names, for example Symbol, Quantity and Value');
+  return Object.values(accounts).map(({ skipped, money, ...account }) => {
+    if (skipped.length) account.notes.push(`Not imported (an option, a short position, a price that is not in dollars or is missing, or a link to another account): ${skipped.join(', ')}.`);
+    if (money.length) account.notes.push(`Money market funds count as cash: ${money.join(', ')}.`);
+    if (account.cash < 0) { account.cash = null; account.notes.push('The cash is negative (a margin loan), and the plan does not pay it back.'); }
+    return account;
+  });
 }
 
 // Account activity report: the trades since the start date, newest first.
@@ -310,12 +418,8 @@ function readIBKR(rows) {
 function readRobinhood([head, ...rows]) {
   const accounts = {};
   const col = name => head.indexOf(name);
-  const day = text => {
-    const d = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    return d && `${d[3]}-${d[1].padStart(2, '0')}-${d[2].padStart(2, '0')}`;
-  };
   const trades = rows.reverse().map(r => ({
-    account: r[col('Account Type')] ?? '', date: day(r[col('Activity Date')] ?? ''), fund: r[col('Instrument')], code: r[col('Trans Code')],
+    account: r[col('Account Type')] ?? '', date: usDay(r[col('Activity Date')] ?? ''), fund: tickerOf(r[col('Instrument')] ?? ''), code: r[col('Trans Code')],
     quantity: r[col('Quantity')], shares: number(r[col('Quantity')]), amount: Math.abs(number(r[col('Amount')])),
   })).filter(t => t.date && t.fund && t.quantity).sort((a, b) => a.date.localeCompare(b.date));
   for (const { account: id, date, fund, code, shares, amount } of trades) {
@@ -403,6 +507,10 @@ export function readSaved(text) {
   return s;
 }
 
+// The account type that the name of an account shows, or undefined.
+export const typeOf = name => /\b40[13] ?\(?[abk]\b|\b457|brokeragelink|retirement plan|^TIAA/i.test(name) ? 'plan' : /\b(IRA|Roth)\b/i.test(name) ? 'ira'
+  : /\bHSA\b|health savings/i.test(name) ? 'hsa' : /\b(individual|joint|transfer on death|TOD|trust)\b/i.test(name) ? 'taxable' : undefined;
+
 /* --- The class of a fund, from its name --- */
 
 // The FTSE list of September 2026: market, its share of the world's stocks in whole percent, and
@@ -454,7 +562,7 @@ export function targetsOf(classes) {
 const SIZES = { large: 73, mid: 18, small: 9 };   // the share of each size in the world, in percent
 
 // These hold several classes, or do not move like the class in their name.
-const MIXED = /\b(target|retirement|freedom|life\w+|balanced|allocation|moderate|conservative|aggressive|income|premium|covered|options?|buffer\w*|hedged?|bull|bear|inverse|short(?!.(term|duration|maturity|intermediate))|ultra\w*|leveraged?|daily|[2-4]x|miners|preferred|convertible|vix|futures|dollar|currency|neutral|arbitrage|alternatives?|multi.?(asset|strategy)|money market|t-bills?|0-3 month|cref stock)\b|\d0\/\d0/i;
+const MIXED = /\b(target|retirement|freedom|life\w+|balanced|allocation|moderate|conservative|aggressive|income|premium|covered|options?|buffer\w*|hedged?|bull|bear|inverse|short(?!.(term|duration|maturity|intermediate))|ultra\w*|leveraged?|daily|[2-4]x|miners|preferred|convertible|vix|futures|dollar|currency|neutral|arbitrage|alternatives?|multi.?(asset|strategy)|money market|(t-|treas(ury)? )bills?|0-3 month|cref stock)\b|\d0\/\d0/i;
 // An index fund that holds each market by its size, and the words of one that does not.
 const INDEX = /\b(total|index|MSCI|FTSE|ACWI|IMI|core|broad|[35]000)\b/i;
 const TILT = /growth|value|dividend|yield|quality|momentum|volatility|factor|equal|\bESG\b|select|leaders|social|climate|carbon|\b100\b|tech|energy|health|financ|bank|utilit|material|industrial|consumer|communication|infrastructure|clean|water|agri|timber|europe|eupac|asia|pacific/i;
@@ -481,7 +589,7 @@ function marketsIn(name, home, fund) {
 
 // What the name of a fund or of a class says, or null if it says too little.
 function traits(text, home, fund = false) {
-  const name = text.replace(/fixed income/gi, 'bond').replace(/\b(global x|american (funds|century|beacon))\b/gi, ''), is = re => re.test(name);
+  const name = text.replace(/fixed income|\bbn?d\b/gi, 'bond').replace(/\bintl\b/gi, 'international').replace(/\btreas\b/gi, 'treasury').replace(/\b(global x|american (funds|century|beacon))\b/gi, ''), is = re => re.test(name);
   if (is(MIXED)) return null;
   const region = marketsIn(name, home, fund);
   const size = is(/\bs?mid(.?cap)?\b|\b(400|2500)\b|extended market|completion/i) ? 'mid' : is(/small|micro.?cap|\b(600|2000)\b/i) ? 'small' : is(/large|mega|\b500\b/i) ? 'large' : null;

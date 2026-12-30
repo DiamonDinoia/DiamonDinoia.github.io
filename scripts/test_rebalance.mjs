@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
 const account = (type, cash, ...holdings) => ({ type, cash, holdings });
@@ -261,7 +261,70 @@ test('TIAA Quicken file, with and without closing tags', () => {
   }
 });
 
-test('another file is refused', () => assert.throws(() => readFile('a,b\n1,2'), /this is not a file/));
+// What a file gives: name, cash, and [date, shares, value, cost] for each purchase of a fund.
+const read = (...lines) => readFile(lines.join('\n')).map(a => [a.name, a.cash, Object.fromEntries(Object.entries(a.funds).map(([fund, lots]) => [fund, lots.map(l => [l.date, l.shares, l.value, l.cost])]))]);
+
+test('IBKR Flex Query, as XML and as CSV', () => {
+  const position = (symbol, level, open, shares, value, cost, more = '') => `<OpenPosition accountId="U0001234" currency="USD" fxRateToBase="1" assetCategory="STK" symbol="${symbol}" reportDate="20261229" position="${shares}" positionValue="${value}" costBasisMoney="${cost}" levelOfDetail="${level}" openDateTime="${open}" ${more}/>`;
+  const xml = lines => `<FlexQueryResponse><FlexStatements><FlexStatement>${lines.join('\n')}</FlexStatement></FlexStatements></FlexQueryResponse>`;
+  const lines = [position('BRK B', 'SUMMARY', '', 3, 1500, 900), position('BRK B', 'LOT', '20200109;100900', 1, 500, 200), position('BRK B', 'LOT', '20260401;100900', 2, 1000, 700),
+    position('X&amp;Y', 'SUMMARY', '', 1, 10, 5), position('VXUS', 'SUMMARY', '', 9, 900, 800).replace('20261229', '20261228'), position('SAP', 'SUMMARY', '', 1, 9, 9).replace('"USD"', '"EUR"'),
+    '<CashReportCurrency accountId="U0001234" currency="BASE_SUMMARY" endingCash="12.5" />', '<Trade accountId="U0001234" symbol="BRK B" buySell="BUY" tradeDate="20260401" />'];
+  const [a] = readFile(xml(lines));
+  assert.deepEqual([a.id, a.name, a.cash, a.bought], ['IBKR U0001234', 'IBKR …1234', 12.5, { 'BRK.B': '2026-04-01' }]);
+  // The position of the day before is not there.
+  assert.deepEqual(a.funds, { 'BRK.B': [{ date: '2020-01-09', shares: 1, value: 500, cost: 200 }, { date: '2026-04-01', shares: 2, value: 1000, cost: 700 }], 'X&Y': [{ date: null, shares: 1, value: 10, cost: 5 }] });
+  assert.match(a.notes.join(), /SAP/);
+  const [euro] = readFile(xml([...lines, '<AccountInformation accountId="U0001234" accountType="Individual" currency="EUR" />']));
+  assert.deepEqual([euro.cash, /base currency is EUR/.test(euro.notes)], [null, true]);
+  assert.deepEqual(read('"ClientAccountID","CurrencyPrimary","FXRateToBase","AssetClass","Symbol","ReportDate","Quantity","PositionValue","CostBasisMoney","LevelOfDetail","OpenDateTime"',
+    '"U1","USD","1","STK","VTI","20261229","2","600","400","SUMMARY",""', '"U2","USD","1","STK","VTI","20261229","1","300","250","LOT","20260401;100900"', '"ClientAccountID","CurrencyPrimary","EndingCash"', '"U1","BASE_SUMMARY","7"'),
+  [['IBKR U1', 7, { VTI: [[null, 2, 600, 400]] }], ['IBKR U2', null, { VTI: [['2026-04-01', 1, 300, 250]] }]].map(([name, ...rest]) => [name.replace(' ', ' …'), ...rest]));
+  assert.throws(() => readFile(xml(lines.slice(-1))), /Add the section "Open Positions"/);
+});
+
+test('lists of positions from US brokers', () => {
+  // Fidelity: "**" marks the cash fund, and the text below the table is not a position.
+  assert.deepEqual(read('Account Number,Account Name,Symbol,Description,Quantity,Last Price,Last Price Change,Current Value,Today\'s Gain/Loss Dollar,Cost Basis Total,Average Cost Basis,Type',
+    'X00000001,Individual,FCASH**,HELD IN FCASH,,,,$70.50,,,,Cash,', 'X00000001,Individual,VTI,VANGUARD TOTAL STOCK MKT,10,$300.00,+$1.00,$3000.00,+$1.00,$2500.00,$250.00,Cash,', 'X00000001,Individual, -VTI270115C300,VTI JAN 15 2027 $300 CALL,1,$1.00,,$100.00,,$90.00,,Margin,',
+    '200000002,Roth IRA,Pending Activity,,,,,$5.00,,,,,', '200000002,Roth IRA,FXAIX,FIDELITY 500 INDEX FUND,1,$200.00,,$200.00,,--,--,Cash,', '"The data and information in this spreadsheet is provided to you solely for your use."', '"Date downloaded 12/29/2026 5:00 p.m ET"'),
+  [['Individual …0001', 70.5, { VTI: [[null, 10, 3000, 2500]] }], ['Roth IRA …0002', 5, { FXAIX: [[null, 1, 200, null]] }]]);
+  // Schwab: the name of the account is a line above its table.
+  assert.deepEqual(read('"Positions for All-Accounts as of 05:00 PM ET, 2026/12/29"', '', '"Individual ...111"', '"Symbol","Description","Qty (Quantity)","Price","Mkt Val (Market Value)","Cost Basis","Gain $ (Gain/Loss $)"', '"VTI","VANGUARD TOTAL","10","300.00","$3,000.00","$2,500.00","$500.00"',
+    '"Cash & Cash Investments","--","--","--","$12.25","--","--"', '"Account Total","","--","--","$3,012.25","$2,500.00","$500.00"', '', '"Roth_IRA ...222"', '"Symbol","Description","Qty (Quantity)","Price","Mkt Val (Market Value)","Cost Basis"', '"BRK/B","BERKSHIRE","1","500","$500.00","$90.00"', '"Account Total","","","","$500.00","$90.00"'),
+  [['Individual …111', 12.25, { VTI: [[null, 10, 3000, 2500]] }], ['Roth_IRA …222', null, { 'BRK.B': [[null, 1, 500, 90]] }]]);
+  assert.equal(read('"Positions for account Joint ...333 as of 05:00 PM ET, 2026/12/29"', 'Symbol,Quantity,Price', 'VTI,1,300')[0][0], 'Joint …333');
+  // Vanguard: the positions, then the transactions.
+  assert.deepEqual(read('Account Number,Investment Name,Symbol,Shares,Share Price,Total Value,', '12345678,VANGUARD TOTAL BOND MARKET ETF,BND,10,70,700,', '12345678,VANGUARD FEDERAL MONEY MARKET,VMFXX,5,1,5,', '', 'Account Number,Trade Date,Settlement Date,Transaction Type,Investment Name,Symbol,Shares,Share Price', '12345678,2026-01-02,2026-01-05,Buy,VANGUARD TOTAL BOND MARKET ETF,BND,10,70'),
+    [['Account …5678', 5, { BND: [[null, 10, 700, null]] }]]);
+  // E*TRADE: the cost is the price paid for one share.
+  assert.deepEqual(read('Account Summary', 'Account,Net Account Value,Total Gain $', '"Individual Brokerage -0000",812.20,0', '', 'View Summary - All Positions', 'Filters applied:', 'Symbol,Last Price $,Quantity,Price Paid $,Total Gain $,Value $', 'VTI,300,2,200,200,600', 'CASH,,,,,212.20', 'TOTAL,,,,200,812.20', 'Generated at Dec 29 2026'),
+    [['Individual Brokerage -0000', 212.2, { VTI: [[null, 2, 600, 400]] }]]);
+  // Merrill has the gain, Webull the cost of one share, and J.P. Morgan notes below the table.
+  assert.deepEqual(read('Symbol,Description,Quantity,Value,Unrealized Gain/Loss ($)', 'VTI,VANGUARD TOTAL,2,"$600.00","$200.00"'), [['Imported account', null, { VTI: [[null, 2, 600, 400]] }]]);
+  assert.deepEqual(read('Symbol,Name,Quantity,Last_Price,Average Cost', 'VTI,Vanguard Total,2,300,150'), [['Imported account', null, { VTI: [[null, 2, 600, 300]] }]]);
+  assert.deepEqual(read('Description,Ticker,Quantity,Value,Cost', 'VANGUARD TOTAL,VTI,2,600,400', 'FOOTNOTES', 'M,"Some shares are not available."'), [['Imported account', null, { VTI: [[null, 2, 600, 400]] }]]);
+  // TIAA: the ticker is inside the name.
+  assert.deepEqual(read('EXAMPLE 403(B) PLAN', 'Your Investments,Shares,Market Value', 'Vanguard Institutional Index (VIIIX),2,"$1,000.50"', 'Total,,"$1,000.50"'), [['EXAMPLE 403(B) PLAN', null, { VIIIX: [[null, 2, 1000.5, null]] }]]);
+});
+
+test('a spreadsheet of the visitor, with a line for each purchase', () => {
+  assert.deepEqual(read('Account,Symbol,Shares,Value,Cost,Purchase date', 'Brokerage,VTI,10,3000,2000,2020-01-09', 'Brokerage,VTI,1,300,290,4/1/2026', 'Brokerage,Cash,,50,,', 'My IRA,A fund without a ticker,1,99,,'),
+    [['Brokerage', 50, { VTI: [['2020-01-09', 10, 3000, 2000], ['2026-04-01', 1, 300, 290]] }], ['My IRA', null, { 'A fund without a ticker': [[null, 1, 99, null]] }]]);
+  assert.deepEqual(read('Ticker,Quantity,Price', 'vti,2,300', 'VTI,2,300', 'SAP.DE,1,100', 'VXUS,3,'), [['Imported account', null, { vti: [[null, 2, 600, null]], VTI: [[null, 2, 600, null]], VXUS: [[null, 3, null, null]] }]]);   // the page asks for the price of VXUS
+  assert.match(readFile('Symbol,Shares,Value,Currency\nSAP,1,9,EUR\nVXUS,,,USD')[0].notes.join(), /SAP, VXUS/);
+});
+
+test('another file is refused, with the reason', () => {
+  for (const [text, why] of [['a,b\n1,2', /this is not a file/], ['', /this is not a file/], ['PK\u0003\u0004', /cannot read Excel or PDF/], ['%PDF-1.7', /cannot read Excel or PDF/],
+    ['Run Date,Action,Symbol,Quantity,Price,Amount\n12/01/2026,BOUGHT,VTI,1,300,-300', /lists trades/]]) assert.throws(() => readFile(text), why, text);
+});
+
+test('the name of an account shows its type', () => {
+  const types = { plan: ['ACME 401(K) …2', 'X 403(B) PLAN', 'X 457(B) PLAN', 'Y 401(A) RETIREMENT PLAN', 'Roth 401(k)', 'His 401k', 'BrokerageLink …3', 'TIAA …3456'], ira: ['Roth IRA …2', 'Traditional IRA', 'ROTH …1'],
+    hsa: ['His HSA …7', 'Health Savings Account'], taxable: ['Individual …1', 'Joint WROS', 'Robinhood Individual'], undefined: ['IBKR …4567', 'Account …1', 'Fund 4015', 'Miranda'] };
+  for (const [type, names] of Object.entries(types)) for (const name of names) assert.equal(String(typeOf(name)), type, name);
+});
 
 test('a holding keeps its lots only if every cost is known', () => {
   const lots = [{ date: null, shares: 1, value: 10, cost: 5 }, { date: '2026-01-02', shares: 1, value: 10, cost: 12 }];

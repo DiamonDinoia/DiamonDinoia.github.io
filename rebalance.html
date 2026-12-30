@@ -144,7 +144,7 @@
           </div>
           <div class="answer local" role="note">
             <p>This page runs only on your computer. It sends your numbers nowhere, and there is no account and no backup. It sends tickers to Twelve Data and Wikidata only if you check the box in part 2. If you allow it, this browser saves the numbers for your next visit. "Clear all" deletes them.</p>
-            <p>You can also save by hand: "Save to a file" puts all your numbers in one file, and "Import files" brings them back later or on another computer. The file is not encrypted.</p>
+            <p>You can also save by hand: "Save to a file" puts all your numbers in one file, also the account numbers from the files of your brokers, and "Import files" brings them back later or on another computer. The file is not encrypted.</p>
             <details><summary>Visit statistics and cookies</summary>
               <p>Cloudflare delivers this site and gives its owner visit statistics: page views, load times, country, device, browser and the page you came from. It also sets a cookie to detect bots. It does not get your numbers.</p></details>
           </div>
@@ -183,9 +183,9 @@
               <button type="button" class="year-pill" id="import">Import files</button>
               <button type="button" class="year-pill" id="save">Save to a file</button>
               <button type="button" class="year-pill" id="clear">Clear all</button>
-              <input type="file" id="file" accept=".csv,.qfx,.ofx,.json" multiple hidden>
+              <input type="file" id="file" accept=".csv,.qfx,.ofx,.xml,.json" multiple hidden>
             </div>
-            <p>The import reads files from IBKR, Robinhood and TIAA, and the files that this page saved. You can choose several files at once. <a href="#files">How to get the files</a></p>
+            <p>The import reads files from IBKR, Robinhood, TIAA, Fidelity, Schwab, Vanguard and other US brokers, your own spreadsheet as CSV, and the files that this page saved. You can choose several files at once. <a href="#files">How to get the files</a></p>
           </div>
 
           <div class="plan">
@@ -215,10 +215,13 @@
         <section>
         <h2 id="files">How to get the files</h2>
         <ul>
-          <li>IBKR: in the Client Portal, open Performance &amp; Reports, then Statements. <a href="https://www.interactivebrokers.com/support/faq/content/create-custom-statement-lot-details-1169368491">Create a custom statement</a> that has the open positions, and choose "No" for "Hide Details for Positions, Trades and Client Fees Sections?". Then <a href="https://www.interactivebrokers.com/support/faq/content/export-activity-statements-71863275">download it as CSV</a>. It lists each purchase with its date.</li>
+          <li>IBKR: in the Client Portal, open Performance &amp; Reports, then Statements. <a href="https://www.interactivebrokers.com/support/faq/content/create-custom-statement-lot-details-1169368491">Create a custom statement</a> that has the open positions, and choose "No" for "Hide Details for Positions, Trades and Client Fees Sections?". Then <a href="https://www.interactivebrokers.com/support/faq/content/export-activity-statements-71863275">download it as CSV</a>. It lists each purchase with its date. An activity <a href="https://guides.interactivebrokers.com/reportingreference/reportguide/activity%20flex%20query%20reference.htm">Flex Query</a> works too, as XML or CSV. Give it the sections "Account Information", "Cash Report" and "Open Positions" with all their fields, and choose both "Summary" and "Lot" for the positions.</li>
           <li>Robinhood: open Account, then Reports and statements, then Reports, and <a href="https://robinhood.com/us/en/support/articles/finding-your-reports-and-statements/">generate a new report</a>. Make one report for each account, and start it on the day you opened the account. The report has only trades, so the page takes each buy as a purchase, takes the sales from the oldest purchases, and asks you for today's prices.</li>
-          <li>TIAA: open Actions, look under TIAA documents, and choose <a href="https://tiaa.org/public/support/faqs/using-quicken">Download to Quicken</a>. You get a .qfx file. It has no purchases, and a retirement account does not need them.</li>
+          <li>TIAA: open Actions, look under TIAA documents, and choose <a href="https://tiaa.org/public/support/faqs/using-quicken">Download to Quicken</a>. You get a .qfx file. A CSV file with your investments works too. Both have no purchases, and a retirement account does not need them.</li>
+          <li>Fidelity, Schwab, Vanguard, E*TRADE, Merrill, T. Rowe Price, J.P. Morgan, Ameriprise and Webull: open the page with your positions and look for a download or an export as CSV. Most of these files have the total cost but no purchases, so add the purchases by hand if you bought in the last year.</li>
+          <li>Your own spreadsheet: save it as CSV. The first line has the names Account, Symbol, Shares, Value, Cost and Purchase date, and each purchase has its own line. A line with the symbol Cash and a value is the cash. Only the symbol, the shares and the value have to be there.</li>
         </ul>
+        <p>The readers for TIAA (CSV), the Flex Query and the brokers in the line of Fidelity were tested only with public sample files, so compare the numbers with your broker.</p>
         <p>After an import, check the account type and pick a class for each fund, or check the box in part 2. The page remembers the classes, so the next import is faster.</p>
         </section>
 
@@ -269,7 +272,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, taxSaved, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, COUNTRIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=8';
+    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, taxSaved, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, COUNTRIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=8';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -463,7 +466,7 @@
           });
           return label(`Price of one share of ${name} today ($), ${count(total(bought, l => l.shares))} shares`, price);
         }),
-        ...(a.notes ?? []).map(n => el('p', { className: 'note' }, n)),
+        ...(a.notes ?? []).map((n, i) => el('p', { className: 'note' }, `${n} `, button('OK', () => { a.notes.splice(i, 1); edited(); draw(); }, { 'aria-label': `OK, remove this note: ${n}` }))),
         el('div', { className: 'buttons' },
           button('Add a fund', () => {
             a.holdings.push({ fund: '', cls: null, value: null, cost: null });
@@ -586,10 +589,16 @@
       }
       const found = readFile(content);
       if (state.example) { state.accounts = []; into = undefined; delete state.example; }
-      if (into && found.length > 1) throw new Error(`This file has ${found.length} accounts, so use the import button below the accounts.`);
+      if (into && found.length > 1) throw new Error(`this file has ${found.length} accounts, so use the import button below the accounts.`);
+      if (into?.id && found[0].id && into.id !== found[0].id && !confirm(`The file is for the account "${found[0].name}". Replace the numbers of "${into.name}" with it?`)) return false;
       for (const f of found) {
         let a = into ?? state.accounts.find(a => f.id && a.id === f.id);
-        if (!a) state.accounts.push(a = { name: f.name, type: /\b(IRA|Roth)\b/i.test(f.name) ? 'ira' : f.name.startsWith('TIAA') ? 'plan' : 'taxable', cash: 0, holdings: [] });
+        if (!a) {
+          const type = typeOf(f.name);
+          state.accounts.push(a = { name: f.name, type: type ?? 'taxable', cash: 0, holdings: [] });
+          if (!type) f.notes.push('The file does not say the type of this account, so "Taxable account" is a guess. Check it.');
+          if (!f.id) f.notes.push('The file has no account number, so a second import would add this account again. To update it, press "Update from a file".');
+        }
         const entries = Object.entries(f.funds), known = entries.filter(([, lots]) => lots.every(l => l.value !== null));
         const fresh = known.map(([name, lots]) => {
           const h = { ...holding(name, lots), cls: classOf(name) }, old = a.holdings.find(o => o.lots && o.fund.toLowerCase() === name.toLowerCase());
@@ -611,6 +620,7 @@
     $('file').addEventListener('change', async () => {
       $('problem').textContent = '';
       const files = [...$('file').files], saved = f => f.name.endsWith('.json'), wrong = [];
+      if (files.filter(saved).length > 1) { $('problem').textContent = 'Import one saved file at a time, because each one replaces all the numbers.'; return; }
       // A saved file replaces everything, so it goes first.
       for (const file of files.sort((a, b) => saved(b) - saved(a))) {
         try { await load(file); } catch (e) { wrong.push(`${file.name}: ${e.message}`); }
@@ -774,6 +784,13 @@
       saving = false;
       $('banner').hidden = false;
       draw();
+    });
+    // Another tab saved its numbers. The next edit here would overwrite them, so this tab takes them.
+    addEventListener('storage', e => {
+      if (e.key !== STORE || !saving) return;
+      if (e.newValue) { state = readSaved(e.newValue); return draw(); }
+      saving = false;
+      $('banner').hidden = false;
     });
     draw();
   </script>
