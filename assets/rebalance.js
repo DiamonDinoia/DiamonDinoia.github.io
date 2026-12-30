@@ -107,22 +107,24 @@ const share = (cls, c) => Array.isArray(cls) ? cls[c] ?? 0 : +(cls === c);
 // optional: { value, cost, short }. cost null in an account with a tax rate: never sold.
 // losses: past losses that cancel gains, long-term ones first.
 // band: if the cash alone brings each class this close to its target (0.05 is 5 points), nothing is sold.
-export function rebalance(targets, accounts, mode, losses = 0, band = 0) {
+// income: the classes to buy outside of taxable accounts, if that costs nothing else.
+// foreign: the classes that only taxable accounts buy. The others sell them, if that costs nothing else.
+export function rebalance(targets, accounts, mode, losses = 0, band = 0, income = [], foreign = []) {
   if (band > 0 && ['rebalance', 'taxed'].includes(mode)) {
-    const plan = rebalance(targets, accounts, 'cash', losses);
+    const plan = rebalance(targets, accounts, 'cash', losses, 0, income, foreign);
     if (plan?.after.every((v, c) => Math.abs(v / plan.total - targets[c]) < band + 1e-9)) return { ...plan, within: true };
   }
   // The law nets the short-term and the long-term results, then one with the other. That tax is not
   // convex, but it is the smaller one of two convex taxes, so the best of two plans is exact:
   // each lot at its own rate, where a loss cancels only gains at its rate or a lower one,
   // and each lot at the highest rate of its account, where a loss cancels every gain.
-  const plan = solve(targets, accounts, mode, losses, false);
+  const plan = solve(targets, accounts, mode, losses, income, foreign, false);
   const short = accounts.some(a => isTaxed(a) && a.holdings.some(h => h.lots?.some(l => l.short)));
-  return plan && short ? solve(targets, accounts, mode, losses, true, new Set(), new Set(), plan) : plan;
+  return plan && short ? solve(targets, accounts, mode, losses, income, foreign, true, new Set(), new Set(), plan) : plan;
 }
 
 // keep: funds never sold at a loss. avoid: funds that no menu account buys. best: the plan to beat.
-function solve(targets, accounts, mode, losses, merged, keep = new Set(), avoid = new Set(), best = null) {
+function solve(targets, accounts, mode, losses, income, foreign, merged, keep = new Set(), avoid = new Set(), best = null) {
   const highest = k => Math.max(rateOf(accounts[k]), shortRateOf(accounts[k]));
   const taxed = k => isTaxed(accounts[k]), menu = k => TYPES[accounts[k].type].menu;
   const lots = accounts.flatMap((a, k) => [
@@ -141,7 +143,8 @@ function solve(targets, accounts, mode, losses, merged, keep = new Set(), avoid 
   const sells = lots.filter(l => l.cash || (mode !== 'cash' && l.cost !== null && !(gain(l) < 0 && keep.has(l.fund))));
   const listed = (k, c) => accounts[k].holdings.filter(h => h.cls === c && h.fund && !avoid.has(h.fund)).map(h => h.fund);
   const mixes = k => menu(k) ? accounts[k].holdings.map(h => h.cls).filter(Array.isArray) : [];
-  const buys = accounts.flatMap((_, k) => [...classes, ...mixes(k)].map(cls => ({ k, cls }))).filter(b => !menu(b.k) || listed(b.k, b.cls).length);
+  const astray = l => accounts[l.k].type !== 'taxable' && sum(foreign, c => share(l.cls, c));
+  const buys = accounts.flatMap((_, k) => [...classes, ...mixes(k)].map(cls => ({ k, cls }))).filter(b => (!menu(b.k) || listed(b.k, b.cls).length) && !astray(b));
 
   // The unknowns are fractions of the total: S sold of a lot, B bought, over and under each target.
   const upper = [], rows = [];
@@ -185,8 +188,10 @@ function solve(targets, accounts, mode, losses, merged, keep = new Set(), avoid 
     ...(mode === 'harvest' ? [net] : []),
     due,                                                              // the smallest tax
     pick(sells, S, l => !l.cash && taxed(l.k), 1),                    // the smallest sales in taxable accounts
+    pick(sells, S, astray, -1),                                       // the largest sales of what is in the wrong account
     pick(sells, S, l => !l.cash, 1),                                  // the smallest sales
     net,                                                              // the lots with the highest cost
+    pick(buys, B, b => accounts[b.k].type === 'taxable' && sum(income, c => share(b.cls, c)), 1),
   ].map(terms => { const cost = new Float64Array(upper.length); terms.forEach(([j, v]) => cost[j] += v); return cost; });
   const x = lexmin(upper, rows, costs);
   // Each choice below only takes trades away, so a plan that does not beat the best one stops here.
@@ -208,8 +213,8 @@ function solve(targets, accounts, mode, losses, merged, keep = new Set(), avoid 
     if (!fund && menu(b.k)) {
       // Wash sale: a taxable account sells this fund at a loss. Try the plan without each side.
       const f = funds[0];
-      best = solve(targets, accounts, mode, losses, merged, new Set([...keep, f]), avoid, best);
-      return solve(targets, accounts, mode, losses, merged, keep, new Set([...avoid, f]), best);
+      best = solve(targets, accounts, mode, losses, income, foreign, merged, new Set([...keep, f]), avoid, best);
+      return solve(targets, accounts, mode, losses, income, foreign, merged, keep, new Set([...avoid, f]), best);
     }
     bought.push({ ...b, amount, fund, not: [...lossFunds].filter(f => lots.some(l => l.fund === f && share(l.cls, b.cls))) });
   }
@@ -382,7 +387,7 @@ export function readSaved(text) {
   const holds = h => typeof h.fund === 'string' && cls(h.cls) && amount(h.value) && amount(h.cost)
     && (h.lots === undefined || (items(h.lots, lot) && h.lots.length > 0));
   const good = s && ['cash', 'rebalance', 'harvest', 'taxed'].includes(s.mode) && amount(s.losses)
-    && amount(s.band) && (s.home === undefined || COUNTRIES.includes(s.home))
+    && amount(s.band) && [undefined, true, false].includes(s.homeOnly) && (s.home === undefined || COUNTRIES.includes(s.home))
     && items(s.classes, c => typeof c.name === 'string' && amount(c.target)) && s.classes.length > 0
     && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.short) && amount(a.cash) && items(a.holdings, holds)
       && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0 && lot(l))) && items(a.notes ?? [], n => typeof n === 'string')
@@ -433,6 +438,10 @@ export function choices(classes, own, country = US.name) {
   const next = OWN.find(name => name === own) ?? OWN.find(free);
   return Object.entries(CLASSES).map(([group, names]) => [group, names.filter(name => names === OWN ? name === next : free(name))]).filter(([, names]) => names.length);
 }
+// Bonds and real estate funds pay income that is taxed each year in a taxable account.
+export const paysIncome = name => ['bond', 'tips', 'estate'].includes(traits(name, US.name)?.asset);
+// Stocks from outside of the US. Only a taxable account gets the foreign tax on their dividends back.
+export const isForeign = (name, country = US.name) => { const t = traits(name, country); return t?.asset === 'stock' && !t.markets.includes(US); };
 // The percent of each class. The last empty one gets what the others leave.
 export function targetsOf(classes) {
   const out = classes.map(c => c.target ?? 0), last = classes.findLastIndex(c => (c.target ?? null) === null);

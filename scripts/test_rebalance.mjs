@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
 const account = (type, cash, ...holdings) => ({ type, cash, holdings });
@@ -273,7 +273,7 @@ test('a holding keeps its lots only if every cost is known', () => {
 });
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
-  const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', known: { G: 1, H: null }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100 }],
+  const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', homeOnly: true, known: { G: 1, H: null }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100 }],
     accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, notes: ['n'], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] },
       holdings: [{ fund: 'F', cls: 1, value: 3, cost: 2, lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
   assert.deepEqual(readSaved(JSON.stringify(state)), state);
@@ -282,7 +282,7 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
     mixed.accounts[0].holdings[0].cls = cls;
     assert.deepEqual(readSaved(JSON.stringify(mixed)), mixed);
   }
-  const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.band = '1', s => s.home = 'Atlantis', s => s.home = null, s => s.classes[1].target = 'a', s => s.accounts = {},
+  const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.band = '1', s => s.home = 'Atlantis', s => s.home = null, s => s.homeOnly = 'yes', s => s.classes[1].target = 'a', s => s.accounts = {},
     s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].rate = '5', s => s.accounts[0].short = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.accounts[0].holdings[0].cls = ['60', 40], s => s.accounts[0].holdings[0].cls = [50, 25, 25], s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
     s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], s => s.accounts[0].wait.X = [{}], s => s.accounts[0].holdings[1] = null];
   for (const change of damage) {
@@ -432,6 +432,45 @@ test('the last empty percentage gets what the others leave', () => {
   assert.deepEqual(byMarketSize([{ name: 'International stocks', target: 80 }]).map(c => c.name), ['International stocks', 'US stocks']);
   assert.ok(!choices([], null).flat(2).some(name => name.startsWith('Home')));
 });
+
+test('bonds go to the accounts that are not taxable, if nothing else changes', () => {
+  const accounts = [{ type: 'taxable', cash: 10, holdings: [{ fund: 'A', cls: 1, value: 50, cost: 30 }] }, { type: 'ira', cash: 10, holdings: [{ fund: 'B', cls: 3, value: 10, cost: null }] }];
+  const run = (income, mode = 'cash', list = accounts) => rebalance([0, 0.5, 0.3, 0.2], list, mode, 0, 0, income), bonds = (p, k) => sum(p.buys.filter(b => b.k === k && b.cls === 3));
+  assert.deepEqual([bonds(run([3]), 0), Math.round(bonds(run([3]), 1))], [0, 2]);
+  assert.equal(run([3]).driftAfter.toFixed(9), run([]).driftAfter.toFixed(9));
+  // An account at 0% on gains still pays tax on interest.
+  assert.equal(bonds(run([3], 'cash', [{ ...accounts[0], rate: 0, short: 0 }, accounts[1]]), 0), 0);
+  // The target needs more bonds than the IRA can buy, so the taxable account buys the rest.
+  const many = rebalance([0, 0.4, 0, 0.6], accounts, 'cash', 0, 0, [3]);
+  assert.deepEqual([Math.round(bonds(many, 0)), Math.round(bonds(many, 1))], [10, 10]);
+  // Bonds that are in the taxable account stay there: a move would be one more sale.
+  const there = [{ type: 'taxable', cash: 0, holdings: [{ fund: 'B', cls: 3, value: 50, cost: 50 }] }, { type: 'ira', cash: 0, holdings: [{ fund: 'A', cls: 1, value: 50, cost: null }] }];
+  assert.equal(rebalance([0, 0.5, 0, 0.5], there, 'rebalance', 0, 0, [3]).sells.length, 0);
+  assert.deepEqual(['Bonds', 'International bonds', 'TIPS (inflation-protected bonds)', 'Real estate', 'US stocks', 'Gold', 'My picks', 'Cash'].map(paysIncome), [true, true, true, true, false, false, false, false]);
+});
+
+test('international stocks only in the taxable accounts', () => {
+  const abroad = country => Object.values(CLASSES).flat().filter(name => isForeign(name, country));
+  assert.deepEqual(abroad().map(name => name.split(' ')[0]).filter((v, i, all) => all.indexOf(v) === i), ['International', 'Emerging']);
+  assert.ok(abroad().length === 12 && abroad('Japan').includes('Home country stocks') && !abroad().some(name => /bond|Global|picks/i.test(name)));
+  // Cash, US, international, bonds
+  const accounts = [{ type: 'taxable', cash: 20, holdings: [] }, { type: 'ira', cash: 30, holdings: [{ fund: 'I', cls: 2, value: 10, cost: null }, { fund: 'U', cls: 1, value: 40, cost: null }] },
+    { type: 'plan', cash: 0, holdings: [{ fund: 'M', cls: [0, 0.6, 0.4, 0], value: 0, cost: null }] }];
+  const run = (targets, foreign, mode = 'rebalance', list = accounts) => rebalance(targets, list, mode, 0, 0, [], foreign), there = p => sum(p.buys.filter(b => b.k > 0 && (b.cls === 2 || Array.isArray(b.cls))));
+  const [free, rule] = [[], [2]].map(f => run([0, 0.6, 0.3, 0.1], f));
+  assert.deepEqual([free.driftAfter < 1e-9, rule.driftAfter < 1e-9, there(rule)], [true, true, 0]);
+  // The target needs more than the taxable account holds, so the rule costs 20 points.
+  const [more, less] = [[], [2]].map(f => run([0, 0.3, 0.6, 0.1], f, 'cash'));
+  assert.deepEqual([there(more) > 1, there(less), (less.driftAfter - more.driftAfter).toFixed(3)], [true, 0, '0.200']);
+  // What is in the IRA goes, if the target stays as close: the taxable account buys it back.
+  const swap = run([0, 0.7, 0.2, 0.1], [2]);
+  assert.deepEqual([swap.sells.find(s => s.fund === 'I')?.amount, swap.buys.filter(b => b.cls === 2).map(b => [b.k, Math.round(b.amount)])], [10, [[0, 20]]]);
+  assert.equal(run([0, 0.7, 0.3, 0], [2]).sells.find(s => s.fund === 'I'), undefined);
+  // A fund with a part abroad counts too.
+  const plan = [{ type: 'plan', cash: 10, holdings: [{ fund: 'M', cls: [0, 0.6, 0.4, 0], value: 0, cost: null }] }];
+  assert.deepEqual([there({ buys: run([0, 0.6, 0.4, 0], [], 'cash', plan).buys.map(b => ({ ...b, k: 1 })) }), run([0, 0.6, 0.4, 0], [2], 'cash', plan).buys], [10, []]);
+});
+
 test('a limit in points stops the sales if the cash alone brings each class close enough', () => {
   const accounts = [{ type: 'ira', cash: 5, holdings: [{ fund: 'A', cls: 1, value: 60, cost: null }, { fund: 'B', cls: 2, value: 35, cost: null }] }];
   const run = (band, mode = 'rebalance', targets = [0, 0.56, 0.44]) => rebalance(targets, accounts, mode, 0, band);   // the cash alone leaves 4 points
