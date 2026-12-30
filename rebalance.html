@@ -136,7 +136,7 @@
           </div>
           <div class="answer local" role="note">
             <p>This page runs only on your computer. It sends your numbers nowhere, and there is no account and no backup. It sends tickers to Twelve Data and Wikidata only if you check the box in part 2. If you allow it, this browser saves the numbers for your next visit. "Clear all" deletes them.</p>
-            <p>You can also save by hand: "Save to a file" puts all your numbers in one file, and "Import a file" brings them back later or on another computer. The file is not encrypted.</p>
+            <p>You can also save by hand: "Save to a file" puts all your numbers in one file, and "Import files" brings them back later or on another computer. The file is not encrypted.</p>
             <details><summary>Visit statistics and cookies</summary>
               <p>Cloudflare delivers this site and gives its owner visit statistics: page views, load times, country, device, browser and the page you came from. It also sets a cookie to detect bots. It does not get your numbers.</p></details>
           </div>
@@ -169,12 +169,12 @@
             <p class="note" id="problem" role="alert"></p>
             <div class="buttons">
               <button type="button" class="year-pill" id="add-account">Add an account</button>
-              <button type="button" class="year-pill" id="import">Import a file</button>
+              <button type="button" class="year-pill" id="import">Import files</button>
               <button type="button" class="year-pill" id="save">Save to a file</button>
               <button type="button" class="year-pill" id="clear">Clear all</button>
-              <input type="file" id="file" accept=".csv,.qfx,.ofx,.json" hidden>
+              <input type="file" id="file" accept=".csv,.qfx,.ofx,.json" multiple hidden>
             </div>
-            <p>The import reads files from IBKR, Robinhood and TIAA, and the files that this page saved. <a href="#files">How to get the files</a></p>
+            <p>The import reads files from IBKR, Robinhood and TIAA, and the files that this page saved. You can choose several files at once. <a href="#files">How to get the files</a></p>
           </div>
 
           <div class="plan">
@@ -544,7 +544,7 @@
     /* --- Import --- */
 
     let into;   // the account that the file updates, or undefined for the button that adds accounts
-    function pickFile(account) { into = account; $('file').value = ''; $('file').click(); }
+    function pickFile(account) { into = account; $('file').multiple = !account; $('file').value = ''; $('file').click(); }
 
     async function load(file) {
       const content = await file.text();
@@ -554,7 +554,7 @@
         return;
       }
       const found = readFile(content);
-      if (state.example) { state.accounts = []; into = undefined; }
+      if (state.example) { state.accounts = []; into = undefined; delete state.example; }
       if (into && found.length > 1) throw new Error(`This file has ${found.length} accounts, so use the import button below the accounts.`);
       for (const f of found) {
         let a = into ?? state.accounts.find(a => f.id && a.id === f.id);
@@ -579,8 +579,13 @@
 
     $('file').addEventListener('change', async () => {
       $('problem').textContent = '';
-      try { await load($('file').files[0]); } catch (e) { $('problem').textContent = `${$('file').files[0].name}: ${e.message}`; return; }
-      edited(); draw(); findClasses();
+      const files = [...$('file').files], saved = f => f.name.endsWith('.json'), wrong = [];
+      // A saved file replaces everything, so it goes first.
+      for (const file of files.sort((a, b) => saved(b) - saved(a))) {
+        try { await load(file); } catch (e) { wrong.push(`${file.name}: ${e.message}`); }
+      }
+      $('problem').textContent = wrong.join(' ');
+      if (wrong.length < files.length) { edited(); draw(); findClasses(); }
     });
 
     /* --- Plan --- */
