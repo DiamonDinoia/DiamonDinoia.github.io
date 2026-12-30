@@ -227,7 +227,7 @@
 
           <section class="card have">
             <h2>Accounts</h2>
-            <label class="check"><input type="checkbox" id="lookup"> Fill in the class of each fund or company. This sends its ticker to Twelve Data and Wikidata.</label>
+            <label class="check"><input type="checkbox" id="lookup"> Look up each ticker, to show the name and fill in the class. This sends the ticker to Twelve Data and Wikidata.</label>
             <div id="accounts"></div>
             <div class="buttons"><button type="button" class="year-pill" id="add-account">Add an account</button></div>
           </section>
@@ -285,7 +285,7 @@
           <details><summary>Taxes to watch for</summary><div>
             <ul>
               <li>Purchases: if you do not choose, the sale counts for <a href="https://www.irs.gov/publications/p550">the first shares you bought</a>, and these often have the largest gain. Choose the purchases when you place the order. Brokers call them tax lots, and <a href="https://robinhood.com/us/en/support/articles/tax-lots/">Robinhood shows them on the sell screen</a>.</li>
-              <li>Wash sale: you cannot deduct a loss if you buy the same fund, or a substantially identical one, <a href="https://www.irs.gov/publications/p550">within 30 days before or after the sale</a>. A buy by your spouse counts too. After a buy in an IRA <a href="https://www.irs.gov/pub/irs-drop/rr-08-05.pdf">the loss is gone for good</a>. In a list of buys and sales, the page finds the wash sales inside one account, and moves the loss to the new shares. It does not find the ones between two accounts.</li>
+              <li>Wash sale: you cannot deduct a loss if you buy the same fund, or a substantially identical one, <a href="https://www.irs.gov/publications/p550">within 30 days before or after the sale</a>. A buy by your spouse counts too. After a buy in an IRA <a href="https://www.irs.gov/pub/irs-drop/rr-08-05.pdf">the loss is gone for good</a>. In a list of buys and sales, the page finds the wash sales inside one account, and moves the loss to the new shares. It does not find the ones between two accounts. The plan compares the tickers or names as you typed them, so use the same one in each account.</li>
               <li>Losses first lower your gains, and then <a href="https://www.irs.gov/taxtopics/tc409">up to $3,000 a year of other income</a> ($1,500 if you are married and file separately). The rest moves to the next years. The plan counts the sales of this year that your files show, and takes your short-term rate for the part that lowers other income. The funds you buy instead have a lower cost, so a later sale can bring some of that tax back.</li>
               <li>Losses you can still use: if you type them in "More options", the plan can take gains up to that amount without tax. Losses that it uses cannot lower your other income.</li>
               <li>Tax rates: <a href="https://www.irs.gov/taxtopics/tc409">the federal rate on long-term gains</a> is 0%, 15% or 20%, and it depends on your income. Short-term gains are taxed like your other income. Add <a href="https://www.irs.gov/taxtopics/tc559">3.8% if your income is high</a>, and the rate of your state.</li>
@@ -457,12 +457,13 @@ Roth IRA,Cash,,,,150,
       }, { className: 'year-pill more' });
       const about = el('p'), note = el('p', { className: 'said', role: 'status' }), mix = el('div', { className: 'mix' }), sum = el('p', { role: 'status' });
       mix.addEventListener('input', () => { filled.delete(h); said.delete(h); });
-      const name = text(h, 'fund', 'Fund'), cls = choice(h, 'cls', `Class of ${h.fund}`, options);
+      const name = text(h, 'fund', 'Ticker or name'), cls = choice(h, 'cls', `Class of ${h.fund}`, options);
       name.addEventListener('change', () => {
         if (!state.lookup) return;
         if (filled.delete(h)) h.cls = null;
         findClass(h);
       });
+      name.placeholder = 'for example VTI';
       const drawMix = () => mix.replaceChildren(...(Array.isArray(h.cls) ? [...state.classes.map((c, i) => label(`${c.name} (%)`, amount(h.cls, i, `${c.name} in ${h.fund} in %`))), sum] : []));
       let notes = [];
       const change = () => { edited(); build(); refresh(); };
@@ -513,7 +514,7 @@ Roth IRA,Cash,,,,150,
       const showClass = () => { cls.value = Array.isArray(h.cls) ? 'mix' : h.cls ?? ''; drawMix(); };
       showClass();
       show.set(h, () => { showClass(); refresh(); });
-      return { refresh, row: el('div', { className: 'row hold' }, label('Fund', name), label('Class', cls),
+      return { refresh, row: el('div', { className: 'row hold' }, label('Ticker or name', name), label('Class', cls),
         label('Value ($)', amount(h, 'value', `Value of ${h.fund} in dollars`)), costs, more, remove(drop, h.fund), note, mix, lines) };
     }
 
