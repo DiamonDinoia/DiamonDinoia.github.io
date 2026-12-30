@@ -25,6 +25,7 @@
     .article button { font-size: 0.85rem; padding: 0.4rem 0.7rem; color: var(--text-secondary); border-color: var(--text-muted); }
     .article label { font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); }
     .article summary { cursor: pointer; padding: 0.25rem 0; font-size: 0.85rem; color: var(--text-secondary); }
+    .home { display: block; max-width: 20rem; }
     .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
     .plan > label { display: block; margin-bottom: 0.5rem; }
     .note { font-size: 0.85rem; color: var(--orange); }
@@ -145,15 +146,25 @@
           <div>
             <h2>1. The allocation you want</h2>
             <div id="classes"></div>
-            <div class="buttons"><button type="button" class="year-pill" id="add-class">Add a class</button></div>
             <p id="total"></p>
+            <label class="home">Home country (the taxes stay US taxes)
+              <select id="home"></select></label>
+            <div class="buttons">
+              <button type="button" class="year-pill" id="add-class">Add a class</button>
+              <button type="button" class="year-pill" id="weights">Split my stocks by market size</button>
+            </div>
+            <p id="split" role="status"></p>
+            <details><summary>What the home country and the market size do</summary>
+              <p>"Home country", "domestic" and "international" in the name of a class follow the country you choose. A class can also name a country, "developed" or "emerging markets", and "large" or "small".</p>
+              <p>"Split my stocks by market size" keeps the total of your stock classes and shares it out the way the world market does: 63% US, 27% other developed markets, 10% emerging markets. It leaves the other classes alone. These are rounded shares of the FTSE Global All Cap index of November 2026.</p>
+              <p>Developed and emerging follow <a href="https://www.lseg.com/content/dam/ftse-russell/en_us/documents/country-classification/ftse-country-classification-update-2026.pdf">the FTSE list of 2026</a>. MSCI differs: it counts South Korea and Poland as emerging, so an MSCI emerging markets fund holds them.</p></details>
 
             <h2>2. What you own</h2>
             <label class="check"><input type="checkbox" id="lookup"> Fill in the class of each fund or company. This sends its ticker to Twelve Data and Wikidata.</label>
             <details><summary>What these two get, and what they cannot tell</summary>
               <p>Twelve Data gets each ticker that has no class yet, and Wikidata gets the ones of companies. They do not get amounts, dates or account names. They see your IP address, and that the request comes from this site (privacy policies of <a href="https://twelvedata.com/privacy">Twelve Data</a> and <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikidata</a>).</p>
-              <p>Twelve Data answers with the name of the fund, and this page picks the class from the name. Wikidata answers with the home country of a company. A US company goes to your US or home country class, and any other company to your international or global class. Check each class: a company with its home abroad can still be in US index funds, for example Accenture.</p>
-              <p>They do not tell the percentages of a fund that mixes classes. The web page of the fund shows them. Choose "a mix, in %" as its class and type them. You also pick the class of a money market fund.</p></details>
+              <p>Twelve Data answers with the name of the fund, and this page picks the class from the name. If an index fund is in several of your classes, the page fills in a mix by market size. Wikidata answers with the home country of a company, and the company goes to the class that has that country. Check each class: a company with its home abroad can still be in US index funds, for example Accenture.</p>
+              <p>They do not tell the exact percentages of a fund that mixes classes. The web page of the fund shows them. For a fund that does not follow an index, choose "a mix, in %" as its class and type them. You also pick the class of a money market fund.</p></details>
             <div id="accounts"></div>
             <p class="note" id="problem" role="alert"></p>
             <div class="buttons">
@@ -239,7 +250,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, TYPES, CASH } from './assets/rebalance.js?v=6';
+    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, COUNTRIES, TYPES, CASH } from './assets/rebalance.js?v=7';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -314,7 +325,7 @@
 
     function drawClass(c, i) {
       const name = text(c, 'name', 'Class');
-      name.addEventListener('change', drawAccounts);
+      name.addEventListener('change', refill);
       if (i === CASH) name.disabled = true;
       return el('div', { className: 'row target' }, name, amount(c, 'target', `Target of ${c.name} in %`), el('span', null, '%'),
         i !== CASH && button('×', () => {
@@ -334,6 +345,7 @@
       const cost = amount(h, 'cost', `Cost of ${h.fund} in dollars`, 'unknown');
       const title = el('summary'), lines = el('div'), lots = el('details', { className: 'lots' }, title, lines);
       const about = el('p'), note = el('p', { className: 'said', role: 'status' }), mix = el('div', { className: 'mix' }), sum = el('p', { role: 'status' });
+      mix.addEventListener('input', () => { filled.delete(h); said.delete(h); });
       const name = text(h, 'fund', 'Fund'), cls = choice(h, 'cls', `Class of ${h.fund}`, options);
       name.addEventListener('change', () => {
         if (!state.lookup) return;
@@ -450,6 +462,7 @@
       $('classes').replaceChildren(...state.classes.map(drawClass));
       drawAccounts();
       $('losses').value = state.losses ?? '';
+      $('home').value = state.home ?? COUNTRIES[0];
       fields()[at]?.focus();
       showPlan();
     }
@@ -473,10 +486,14 @@
       const same = h.fund ? classOf(h.fund, Array.isArray) : null;
       return Array.isArray(same) ? same : state.classes.map((_, i) => i === h.cls ? 100 : null);
     };
+    const answers = new Map();
     const ask = async url => {
+      if (answers.has(url)) return answers.get(url);
       const reply = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
       if (!reply.ok) throw new Error(`${new URL(url).host}: ${reply.status}`);
-      return reply.json();
+      const answer = await reply.json();
+      answers.set(url, answer);
+      return answer;
     };
 
     async function findClass(h) {
@@ -488,7 +505,7 @@
         edited();
         show.get(h)?.();
       };
-      const guess = found => guessClass(found, state.classes.map(c => c.name));
+      const guess = found => guessClass(found, state.classes.map(c => c.name), state.home);
       const same = fund ? classOf(fund) : null;
       if (h.cls !== null) return;
       if (same !== null) return tell('', same);
@@ -496,7 +513,7 @@
       tell('Asking Twelve Data…');
       let found, home = null, failed = false;
       try { found = readListing(await ask(`https://api.twelvedata.com/symbol_search?outputsize=30&symbol=${ticker}`), ticker); } catch (e) { console.warn(e); failed = true; }
-      const company = found?.type === 'Common Stock';
+      const company = /Common Stock|Depositary/.test(found?.type);
       if (company && state.lookup) {
         try { home = readHome(await ask(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(homeQuery(ticker))}`), found.name); } catch (e) { console.warn(e); }
       }
@@ -504,11 +521,18 @@
       if (failed) return tell('Twelve Data did not answer. Pick a class, or turn the box off and on to ask again.');
       if (!found) return tell(`Twelve Data knows no US fund or stock ${ticker}. Pick a class.`);
       const cls = guess({ ...found, home });
-      tell(`${`${found.name}${home ? `, home country ${list(home.countries)}` : ''}`.replace(/\.$/, '')}. ${cls !== null ? 'Check the class.' : company ? 'Pick a class.' : 'Pick a class, or "a mix, in %".'}`, cls);
+      tell(`${`${found.name}${home ? `, home country ${list(home.map(c => c + ({ true: ' (emerging market)', false: ' (developed market)' }[isEmerging(c)] ?? '')))}` : ''}`.replace(/\.$/, '')}. ${Array.isArray(cls) ? 'The page split it by market size. The web page of the fund has the exact percentages.' : cls !== null ? 'Check the class.' : company ? 'Pick a class.' : 'Pick a class, or "a mix, in %".'}`, cls);
     }
 
     async function findClasses() {
       if (state.lookup) for (const h of state.accounts.flatMap(a => a.holdings)) if (h.fund) await findClass(h);
+    }
+
+    // The home country and the names of the classes can change what the page filled in.
+    function refill() {
+      if (state.lookup) for (const h of state.accounts.flatMap(a => a.holdings)) if (filled.delete(h)) h.cls = null;
+      drawAccounts();
+      findClasses();
     }
 
     $('lookup').addEventListener('change', () => { state.lookup = $('lookup').checked; store(); drawAccounts(); findClasses(); });
@@ -654,6 +678,14 @@
     $('add-class').addEventListener('click', () => { state.classes.push({ name: 'New class', target: 0 }); edited(); draw(); });
     $('add-account').addEventListener('click', () => { state.accounts.push(empty()); edited(); draw(); });
     $('losses').addEventListener('input', () => { state.losses = $('losses').value === '' ? null : +$('losses').value; edited(); });
+    const group = (label, test) => el('optgroup', { label }, ...COUNTRIES.filter(test).map(name => el('option', null, name)));
+    $('home').append(group('Developed markets', c => isEmerging(c) === false), group('Emerging markets', isEmerging), ...COUNTRIES.filter(c => isEmerging(c) === undefined).map(name => el('option', null, name)));
+    $('home').addEventListener('change', () => { state.home = $('home').value; edited(); refill(); });
+    $('weights').addEventListener('click', () => {
+      try { state.classes = byMarketSize(state.classes, state.home); } catch (e) { $('split').textContent = e.message; return; }
+      edited(); draw(); refill();
+      $('split').textContent = 'Done. Your stock classes now have the shares of the world market.';
+    });
     $('import').addEventListener('click', () => pickFile());
     $('allow').addEventListener('click', () => {
       try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {

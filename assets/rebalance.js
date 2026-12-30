@@ -377,6 +377,7 @@ export function readSaved(text) {
   const holds = h => typeof h.fund === 'string' && cls(h.cls) && amount(h.value) && amount(h.cost)
     && (h.lots === undefined || (items(h.lots, lot) && h.lots.length > 0));
   const good = s && ['cash', 'rebalance', 'harvest', 'taxed'].includes(s.mode) && amount(s.losses)
+    && (s.home === undefined || COUNTRIES.includes(s.home))
     && items(s.classes, c => typeof c.name === 'string' && amount(c.target)) && s.classes.length > 0
     && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.short) && amount(a.cash) && items(a.holdings, holds)
       && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0 && lot(l))) && items(a.notes ?? [], n => typeof n === 'string')
@@ -392,48 +393,121 @@ export function readSaved(text) {
 
 /* --- The class of a fund, from its name --- */
 
+// The FTSE list of September 2026: market, its share of the world's stocks in whole percent, and
+// how a text can name it, if not only by its name. Shares below 1% are in the "rest" lines.
+const DEVELOPED = [
+  ['United States', 63, String.raw`U\.?S\b|USA\b|United States|(?<!latin |north )america`], ['Australia', 2], ['Austria'], ['Belgium', 0, 'belgi'],
+  ['Canada', 3, 'canad'], ['Denmark', 0, 'denmark|danish'], ['Finland', 0, 'finland|finnish'], ['France', 2, 'france|french'], ['Germany', 2, 'german'],
+  ['Greece', 0, 'greece|greek'], ['Hong Kong'], ['Ireland', 0, 'ireland|irish'], ['Israel'], ['Italy', 1, 'ital(y|ian)'], ['Japan', 6], ['Luxembourg'],
+  ['Netherlands', 1, 'netherlands|dutch'], ['New Zealand'], ['Norway', 0, 'norw'], ['Poland', 0, 'poland|polish'], ['Portugal', 0, 'portug'], ['Singapore'],
+  ['South Korea', 2, 'korea|south korea'], ['Spain', 1, 'spain|spanish'], ['Sweden', 1, 'swed'], ['Switzerland', 2, 'swi(ss|tz)'],
+  ['United Kingdom', 3, String.raw`U\.?K\b|united kingdom|brit(ain|ish)`], ['rest of the developed markets', 1],
+];
+const EMERGING = [
+  ['Brazil'], ['Chile'], ['China', 3, 'chin(a|ese)'], ['Colombia'], ['Czech Republic', 0, 'czech'], ['Egypt'], ['Hungary', 0, 'hungar'], ['Iceland'], ['India', 2, String.raw`indian?\b`],
+  ['Indonesia'], ['Kuwait'], ['Malaysia'], ['Mexico', 0, 'mexic'], ['Philippines', 0, 'philippine'], ['Qatar'], ['Romania'], ['Saudi Arabia', 0, 'saudi'], ['South Africa'],
+  ['Taiwan', 3], ['Thailand', 0, 'thai'], ['Turkey', 0, 'turk|türk'], ['United Arab Emirates', 0, String.raw`emirates|UAE\b`], ['Vietnam'], ['rest of the emerging markets', 2],
+];
+const markets = (list, emerging) => list.map(([name, share = 0, text = name]) => ({ name, share, text, emerging }));
+const MARKETS = [...markets(DEVELOPED, false), ...markets(EMERGING, true)], US = MARKETS[0], OTHER = { name: 'Another country', share: 0, text: '(?!)' };
+export const COUNTRIES = [...MARKETS, OTHER].map(m => m.name).filter(name => !name.startsWith('rest'));
+export const isEmerging = country => MARKETS.find(m => country.includes(m.name))?.emerging;
+const SIZES = { large: 73, mid: 18, small: 9 };   // the share of each size in the world, in percent
+
 // These hold several classes, or do not move like the class in their name.
 const MIXED = /\b(target|retirement|freedom|life\w+|balanced|allocation|moderate|conservative|aggressive|income|premium|covered|options?|buffer\w*|hedged?|bull|bear|inverse|short(?!.(term|duration|maturity|intermediate))|ultra\w*|leveraged?|daily|[2-4]x|miners|preferred|convertible|vix|futures|dollar|currency|neutral|arbitrage|alternatives?|multi.?(asset|strategy)|money market|t-bills?|0-3 month|cref stock)\b|\d0\/\d0/i;
+// An index fund that holds each market by its size, and the words of one that does not.
+const INDEX = /\b(total|index|MSCI|FTSE|ACWI|IMI|core|broad|[35]000)\b/i;
+const TILT = /growth|value|dividend|yield|quality|momentum|volatility|factor|equal|\bESG\b|select|leaders|social|climate|carbon|\b100\b|tech|energy|health|financ|bank|utilit|material|industrial|consumer|communication|infrastructure|clean|water|agri|timber|europe|eupac|asia|pacific/i;
+const ALL_SIZES = /\b(total|IMI|all.?cap|broad|core MSCI|[35]000|Vanguard FTSE (?!all))/i;
+
+// The markets in the name of a class for a visitor from `home`, or null if it names none.
+// The names of US funds are for a US visitor, and "developed" there means abroad.
+function marketsIn(name, home, fund) {
+  const out = [], all = fund ? MARKETS : [...MARKETS, OTHER], away = m => m.name !== home;
+  const named = m => `(?:${m.text}${away(m) ? '' : '|home\\b|domestic'})`;
+  const text = all.reduce((text, m) => text.replace(new RegExp(`\\b(ex|non|excluding|without)[ .-]*${named(m)}`, 'gi'), () => { out.push(m); return ''; }), name);
+  const is = re => re.test(text), countries = all.filter(m => new RegExp(`\\b${named(m)}`, 'i').test(text));
+  const abroad = is(/international|foreign|overseas|abroad/i), developed = all.filter(m => m.emerging === false);
+  const base = is(/emerging|\bEM\b|latin america/i) ? all.filter(m => m.emerging)
+    : countries.length ? countries
+    : is(/EAFE/i) ? developed.filter(m => m !== US && m.name !== 'Canada')
+    : is(/developed|europe|eupac|pacific/i) && !is(/asia/i) ? fund || abroad ? developed.filter(away) : developed
+    : is(/asia/i) || (abroad && !fund) ? all.filter(away)
+    : abroad ? is(/total|ACWI|world/i) || out.length ? all.filter(away) : developed.filter(away)
+    : is(/MSCI world\b/i) ? developed
+    : is(/\b(global|world\w*|ACWI)\b/i) || out.length ? all : null;
+  return base && base.filter(m => !out.includes(m));
+}
 
 // What the name of a fund or of a class says, or null if it says too little.
-function traits(text) {
-  const name = text.replace(/fixed income/gi, 'bond').replace(/global x\b/gi, ''), is = re => re.test(name);
+function traits(text, home, fund = false) {
+  const name = text.replace(/fixed income/gi, 'bond').replace(/\b(global x|american (funds|century|beacon))\b/gi, ''), is = re => re.test(name);
   if (is(MIXED)) return null;
-  const region = is(/emerging|china|india\b|brazil|taiwan|korea|mexico|latin america/i) ? 'emerging'
-    : is(/\b(ex|non).?U\.?S|international|foreign|overseas|developed|EAFE|europe|eupac|pacific|asia|japan|germany|kingdom|canada|australia/i) ? 'abroad'
-    : is(/\b(global|world\w*|ACWI)\b/i) ? 'world' : is(/\bU\.?S\b|\bUSA\b|\bhome\b|domestic|america/i) ? 'us' : null;
+  const region = marketsIn(name, home, fund);
   const size = is(/\bs?mid(.?cap)?\b|\b(400|2500)\b|extended market|completion/i) ? 'mid' : is(/small|micro.?cap|\b(600|2000)\b/i) ? 'small' : is(/large|mega|\b500\b/i) ? 'large' : null;
   const asset = is(/real estate|\bREITs?\b/i) ? 'estate' : is(/\bTIPS\b|inflation.protected/i) ? 'tips'
     : is(/bond|treasur|\bmuni|mortgage|credit/i) ? 'bond' : is(/\bgold\b/i) ? 'gold' : is(/bitcoin|ether|crypto/i) ? 'crypto' : is(/commodit|\boil\b/i) ? 'commodity'
     : region || size || is(/stock|equit|index|market|growth|value|dividend|sector|S&P|nasdaq|QQQ/i) ? 'stock' : null;
-  return asset && { asset, region, size };
+  const total = asset === 'stock' && !size && is(ALL_SIZES);
+  return asset && {
+    asset, total, bySize: asset === 'stock' && is(INDEX) && !is(TILT),
+    markets: region ?? (fund ? [US] : [...MARKETS, OTHER]),
+    sizes: size ? [size] : fund && asset === 'stock' && !total ? ['large'] : Object.keys(SIZES),
+  };
 }
 
 const NEAR = { tips: 'bond', estate: 'stock', gold: 'commodity' };   // the class to take if the fund has no class of its own
 
-// The place in `classes` of the one class that fits best, or null.
-export function guessClass({ name, type = '', doubt, home }, classes) {
-  if (home ? !home.region : doubt) return null;
-  let fund = { asset: 'stock', region: home?.region ?? 'us', size: null };   // a company can be large or small
-  if (/depositary/i.test(type)) fund.region = 'foreign';
-  else if (type === 'REIT') fund.asset = 'estate';
-  else if (type !== 'Common Stock') {
-    const said = traits(name);
-    if (!said) return null;
-    fund = { ...said, region: said.region ?? 'us', size: said.size ?? (said.asset === 'stock' ? 'large' : null) };
+// The place in `classes` of the class that holds all of a fund or company, a list with the percent
+// in each class if an index fund is in several, or null if the visitor has to pick.
+// home: the countries of a company. country: where the visitor lives.
+export function guessClass({ name, type = '', doubt, home }, classes, country = US.name) {
+  const receipt = /depositary/i.test(type);
+  if (doubt && !home) return null;
+  const fund = !receipt && !['Common Stock', 'REIT'].includes(type) ? traits(name, US.name, true) : {
+    asset: type === 'REIT' ? 'estate' : 'stock', sizes: Object.keys(SIZES),   // a company can be large or small
+    markets: home ? home.map(at => MARKETS.find(m => at.includes(m.name)) ?? OTHER) : receipt ? [...MARKETS, OTHER].filter(m => m !== US) : [US],
+  };
+  if (!fund) return null;
+  const wanted = classes.map(c => traits(c, country)), parts = classes.map(() => 0), used = new Set();
+  // The class that covers the least wins: "US stocks" before "Global stocks". -1: two are equal.
+  const place = (asset, market, size) => {
+    const cover = wanted.flatMap((c, i) => c && c.asset === asset && c.markets.includes(market) && c.sizes.includes(size) ? [{ i, much: c.markets.length * c.sizes.length }] : []);
+    const least = Math.min(...cover.map(c => c.much)), best = cover.filter(c => c.much === least);
+    return best.length ? best.length > 1 ? -1 : best[0].i : null;
+  };
+  for (const market of fund.markets) for (const size of fund.sizes) {
+    const at = place(fund.asset, market, size) ?? place(NEAR[fund.asset], market, size) ?? (fund.total && size === 'mid' ? place(fund.asset, market, 'large') : null);
+    if (at === null || at < 0) return null;
+    used.add(at);
+    parts[at] += market.share * SIZES[size];
   }
-  const wanted = classes.map(traits), us = wanted.some(c => c?.region === 'us');
-  const scores = wanted.map(c => {
-    if (!c) return -1;
-    if (c.region === 'world') c.region = us ? 'abroad' : fund.region;   // next to a US class, "Global" is the rest
-    const asset = c.asset === fund.asset ? 8 : c.asset === NEAR[fund.asset] ? 0 : -1;
-    const region = !c.region ? 0 : c.region === fund.region ? 4
-      : fund.region === 'foreign' || (c.region === 'abroad' && fund.region === 'emerging') ? c.region === 'us' ? -1 : 2 : -1;
-    const size = !c.size ? 0 : c.size === fund.size ? 1 : -1;
-    return Math.min(asset, region, size) < 0 ? -1 : asset + region + size;
-  });
-  const best = Math.max(...scores);
-  return best >= 0 && scores.indexOf(best) === scores.lastIndexOf(best) ? scores.indexOf(best) : null;
+  if (used.size < 2) return used.size ? [...used][0] : null;
+  if (!fund.bySize || !sum(parts, v => v)) return null;
+  const mix = spread(parts, 100), whole = mix.indexOf(100);
+  return whole < 0 ? mix.map(v => v || null) : whole;
+}
+
+// `total` in the proportions of `parts`, in whole numbers. The largest part takes the rounding error.
+function spread(parts, total) {
+  const all = sum(parts, v => v), out = parts.map(v => Math.round(total * v / all)), top = parts.indexOf(Math.max(...parts));
+  out[top] = +(out[top] + total - sum(out, v => v)).toFixed(2);
+  return out;
+}
+
+// The classes with the target of all stocks shared out by market size. It adds a missing class.
+export function byMarketSize(classes, country) {
+  const stocks = sum(classes.filter(c => traits(c.name, country)?.asset === 'stock'), c => c.target ?? 0);
+  if (!(stocks > 0)) throw new Error('Type the percent you want in stocks next to one of your stock classes first.');
+  const here = `${country} stocks`, abroad = 'International stocks';
+  for (const more of [[], [here], [abroad], [here, abroad]]) {
+    const all = [...classes, ...more.map(name => ({ name, target: 0 }))], mix = guessClass({ name: 'Total World Stock Index' }, all.map(c => c.name), country);
+    if (mix === null) continue;
+    const parts = spread(all.map((_, i) => Array.isArray(mix) ? mix[i] ?? 0 : +(mix === i)), stocks);
+    return all.map((c, i) => traits(c.name, country)?.asset === 'stock' ? { ...c, target: parts[i] } : c);
+  }
+  throw new Error('Two of your classes hold the same stocks, so this page cannot share them out. Give each class a market or a size in its name.');
 }
 
 // The US listing in a reply of the symbol search of Twelve Data, or null.
@@ -449,16 +523,14 @@ export function readListing(reply, ticker) {
 }
 
 // The companies with a ticker on the NYSE (Q13677) or Nasdaq (Q82059), and the country of each.
-export const homeQuery = ticker => `SELECT ?name ?in ?country WHERE { VALUES ?x { wd:Q13677 wd:Q82059 }
+export const homeQuery = ticker => `SELECT ?name ?country WHERE { VALUES ?x { wd:Q13677 wd:Q82059 }
   ?c p:P414 ?s; wdt:P17 ?in; rdfs:label ?name. ?s ps:P414 ?x; pq:P249 "${ticker}". ?in rdfs:label ?country.
   FILTER NOT EXISTS { ?s pq:P582 ?end } FILTER(LANG(?name) = "en" && LANG(?country) = "en") }`;
 
-// The home country in a reply of Wikidata, or null. region null: it is not clear which company it is.
+// The home countries in a reply of Wikidata, or null.
 export function readHome(reply, name) {
-  const found = (reply?.results?.bindings ?? []).map(b => ({ name: b.name.value, us: b.in.value.endsWith('/Q30'), country: b.country.value }));
+  const found = (reply?.results?.bindings ?? []).map(b => ({ name: b.name.value, country: b.country.value }));
   const first = text => text.toLowerCase().match(/[a-z0-9]+/)?.[0], same = found.filter(f => first(f.name) === first(name));
   const all = same.length ? same : found;   // an old company can have had the same ticker
-  if (!all.length) return null;
-  const region = all.every(f => f.us) ? 'us' : all.some(f => f.us) ? null : 'foreign';
-  return { region, countries: [...new Set(all.map(f => f.country))] };
+  return all.length ? [...new Set(all.map(f => f.country))] : null;
 }

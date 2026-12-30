@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
 const account = (type, cash, ...holdings) => ({ type, cash, holdings });
@@ -273,7 +273,7 @@ test('a holding keeps its lots only if every cost is known', () => {
 });
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
-  const state = { mode: 'harvest', losses: null, known: { G: 1, H: null }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100 }],
+  const state = { mode: 'harvest', losses: null, home: 'Japan', known: { G: 1, H: null }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100 }],
     accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, notes: ['n'], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] },
       holdings: [{ fund: 'F', cls: 1, value: 3, cost: 2, lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
   assert.deepEqual(readSaved(JSON.stringify(state)), state);
@@ -282,7 +282,7 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
     mixed.accounts[0].holdings[0].cls = cls;
     assert.deepEqual(readSaved(JSON.stringify(mixed)), mixed);
   }
-  const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.classes[1].target = 'a', s => s.accounts = {},
+  const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.home = 'Atlantis', s => s.home = null, s => s.classes[1].target = 'a', s => s.accounts = {},
     s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].rate = '5', s => s.accounts[0].short = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.accounts[0].holdings[0].cls = ['60', 40], s => s.accounts[0].holdings[0].cls = [50, 25, 25], s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
     s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], s => s.accounts[0].wait.X = [{}], s => s.accounts[0].holdings[1] = null];
   for (const change of damage) {
@@ -301,8 +301,9 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
 test('the class of a fund comes from its name, and only if one class fits best', () => {
   const plain = ['Cash', 'US stocks', 'International stocks', 'Bonds'], sizes = ['Cash', 'Large US', 'Small US', 'Global Large', 'Global Small'];
   const fine = ['Cash', 'US stocks', 'Developed markets', 'Emerging markets', 'US bonds', 'International bonds', 'TIPS', 'Real estate', 'Gold'];
+  const all = [null, 91, 9, null, null], abroad = [null, null, null, 91, 9];   // small companies too
   const names = {   // the class in each of the three lists, null: the visitor picks it
-    'Vanguard Total Stock Market ETF': [1, 1, 1],
+    'Vanguard Total Stock Market ETF': [1, all, 1],
     'Vanguard 500 Index Fund Admiral Shares': [1, 1, 1],
     'Invesco QQQ Trust, Series 1': [1, 1, 1],
     'Nuveen Equity Index Fund': [1, 1, 1],
@@ -310,10 +311,11 @@ test('the class of a fund comes from its name, and only if one class fits best',
     'iShares Micro-Cap ETF': [1, 2, 1],
     'State Street SPDR S&P MIDCAP 400 ETF Trust': [1, null, 1],
     'Vanguard Extended Market ETF': [1, null, 1],
-    'Vanguard FTSE Developed Markets ETF': [2, 3, 2],
-    'iShares Core MSCI EAFE ETF': [2, 3, 2],
-    'Vanguard FTSE All-World ex-US Small-Cap ETF': [2, 4, 2],
-    'Vanguard FTSE Emerging Markets ETF': [2, 3, 3],
+    'Vanguard FTSE Developed Markets ETF': [2, abroad, 2],
+    'iShares Core MSCI EAFE ETF': [2, abroad, 2],
+    'iShares MSCI EAFE ETF': [2, 3, 2],
+    'Vanguard FTSE All-World ex-US Small-Cap ETF': [2, 4, [null, null, 73, 27, null, null, null, null, null]],
+    'Vanguard FTSE Emerging Markets ETF': [2, abroad, 3],
     'Vanguard Total Bond Market ETF': [3, null, 4],
     'Vanguard Short-Term Treasury ETF': [3, null, 4],
     'Vanguard Total International Bond ETF': [3, null, 5],
@@ -323,7 +325,7 @@ test('the class of a fund comes from its name, and only if one class fits best',
     'Bond fund': [3, null, 4],
   };
   for (const [name, want] of Object.entries(names)) assert.deepEqual([plain, sizes, fine].map(list => guessClass({ name }, list)), want, name);
-  for (const name of ['Vanguard Total World Stock ETF', 'Vanguard Target Retirement 2055 Fund', 'iShares Core 60/40 Balanced Allocation ETF', 'ProShares UltraPro QQQ', 'ProShares Short S&P500',
+  for (const name of ['Vanguard Target Retirement 2055 Fund', 'iShares Core 60/40 Balanced Allocation ETF', 'ProShares UltraPro QQQ', 'ProShares Short S&P500',
     'Direxion Daily S&P 500 Bull 3X ETF', 'JPMorgan Equity Premium Income ETF', 'iShares 0-3 Month Treasury Bond ETF', 'ProShares VIX Short-Term Futures ETF', 'WisdomTree Bloomberg US Dollar Bullish Fund', 'iShares Bitcoin Trust ETF', 'Friends and family', '']) {
     for (const list of [plain, sizes, fine]) assert.equal(guessClass({ name }, list), null, name);
   }
@@ -348,21 +350,55 @@ test('the listing comes from the exact ticker in the US', () => {
   for (const reply of [null, {}, { data: 'x' }, { data: [null, { symbol: 'S' }] }, { code: 429, status: 'error' }]) assert.equal(readListing(reply, 'S'), null);
 });
 
-test('the home country of a company picks between home and abroad', () => {
-  const row = (name, item, country) => ({ name: { value: name }, in: { value: `http://www.wikidata.org/entity/${item}` }, country: { value: country } });
+test('the home country of a company picks its class', () => {
+  const row = (name, country) => ({ name: { value: name }, country: { value: country } });
   const read = (name, ...bindings) => readHome({ results: { bindings } }, name);
-  const canada = row('Shopify', 'Q16', 'Canada'), us = row('Apple', 'Q30', 'United States');
-  assert.deepEqual(read('Shopify Inc.', canada), { region: 'foreign', countries: ['Canada'] });
-  assert.deepEqual(read('Apple Inc.', us), { region: 'us', countries: ['United States'] });
-  assert.deepEqual(read('Apple Inc.', canada, us), { region: 'us', countries: ['United States'] });
-  assert.deepEqual(read('Other', canada, us), { region: null, countries: ['Canada', 'United States'] });
-  assert.deepEqual(read('Linde plc', row('Linde', 'Q27', 'Ireland'), row('Linde', 'Q145', 'United Kingdom')), { region: 'foreign', countries: ['Ireland', 'United Kingdom'] });
+  const canada = row('Shopify', 'Canada'), us = row('Apple', 'United States');
+  assert.deepEqual([read('Shopify Inc.', canada), read('Apple Inc.', canada, us), read('Other', canada, us, us)], [['Canada'], ['United States'], ['Canada', 'United States']]);
   for (const reply of [null, {}, { results: {} }, { results: { bindings: [] } }]) assert.equal(readHome(reply, 'X'), null);
   assert.ok(homeQuery('BRK.B').includes('pq:P249 "BRK.B"'));
-  const pick = (home, ...classes) => guessClass({ name: 'X', type: 'Common Stock', doubt: true, home }, classes);
-  const foreign = { region: 'foreign' };
-  for (const [here, rest] of [['Home country', 'Global'], ['US stocks', 'International stocks'], ['Domestic equity', 'Foreign equity']]) {
-    assert.deepEqual([pick({ region: 'us' }, 'Cash', here, rest), pick(foreign, 'Cash', here, rest)], [1, 2], here);
+  const pick = (home, classes, country) => guessClass({ name: 'X', type: 'Common Stock', doubt: true, home }, ['Cash', ...classes], country);
+  for (const pair of [['Home country', 'Global'], ['US stocks', 'International stocks'], ['Domestic equity', 'Foreign equity']]) {
+    assert.deepEqual([['United States'], ['Canada'], ['Argentina'], ['Ireland', 'United Kingdom']].map(home => pick(home, pair)), [1, 2, 2, 2], pair[0]);
   }
-  assert.deepEqual([pick({ region: null }, 'Cash', 'US stocks'), pick(null, 'Cash', 'US stocks'), pick(foreign, 'Cash', 'US stocks')], [null, null, null]);
+  const fine = ['US stocks', 'International developed', 'Emerging markets'];
+  assert.deepEqual([['United States of America'], ['Kingdom of the Netherlands'], ["People's Republic of China"], ['South Korea'], ['Argentina'], ['Ireland', 'China'], null].map(home => pick(home, fine)), [1, 2, 3, 2, null, null, null]);
+  assert.equal(pick(['Canada'], ['US stocks']), null);
+  // The same companies for a visitor who lives in Germany, and in a country on neither list.
+  assert.deepEqual([['Germany'], ['United States'], ['India']].map(home => pick(home, ['Domestic stocks', 'International stocks'], 'Germany')), [1, 2, 2]);
+  assert.deepEqual([['Germany'], ['United States'], ['India']].map(home => pick(home, ['German stocks', 'International developed', 'Emerging markets'], 'Germany')), [1, 2, 3]);
+  assert.deepEqual([['Argentina'], ['United States']].map(home => pick(home, ['Home country', 'International'], 'Another country')), [1, 2]);
+  assert.deepEqual([COUNTRIES.length, isEmerging('South Korea'), isEmerging('Taiwan'), isEmerging('Argentina')], [51, false, true, undefined]);
 });
+
+test('an index fund in several classes is split by market size', () => {
+  const split = (name, classes, country) => guessClass({ name }, classes, country);
+  const world = 'Vanguard Total World Stock ETF', abroad = 'Vanguard Total International Stock ETF';
+  assert.deepEqual(split(world, ['Cash', 'US stocks', 'International stocks', 'Bonds']), [null, 63, 37, null]);
+  assert.deepEqual(split(world, ['US stocks', 'Developed markets', 'Emerging markets']), [63, 27, 10]);
+  assert.deepEqual(split(world, ['Large US', 'Small US', 'Global Large', 'Global Small']), [57, 6, 34, 3]);
+  assert.deepEqual(split(world, ['Large cap', 'Mid cap', 'Small cap']), [73, 18, 9]);
+  assert.deepEqual(split(world, ['Japan', 'UK', 'China', 'Rest of the world']), [6, 3, 3, 88]);
+  assert.deepEqual(split(world, ['Home country', 'International'], 'Germany'), [2, 98]);
+  assert.deepEqual(split(abroad, ['Canadian stocks', 'International stocks'], 'Canada'), [8, 92]);
+  assert.deepEqual(split(abroad, ['US stocks', 'International developed', 'Emerging markets']), [null, 73, 27]);
+  assert.deepEqual(split('iShares MSCI World ETF', ['US stocks', 'International stocks']), [70, 30]);
+  assert.deepEqual(split('iShares MSCI EAFE ETF', ['Japan', 'Developed markets', 'Emerging markets']), [25, 75, null]);
+  // Not an index fund, not covered, or in two classes that are equal.
+  for (const [name, ...classes] of [['Vanguard Global Equity Fund', 'US stocks', 'International stocks'], ['iShares Global Tech Index', 'US stocks', 'International stocks'],
+    [world, 'US stocks', 'Emerging markets'], [world, 'US growth', 'US value', 'International stocks']]) assert.equal(split(name, classes), null, name);
+  assert.equal(split('iShares MSCI Emerging Markets ex China ETF', ['China', 'Emerging markets', 'US stocks']), 1);
+});
+
+test('the stock classes can take the shares of the world market', () => {
+  const share = (country, ...classes) => byMarketSize(classes.map(([name, target]) => ({ name, target })), country).map(c => [c.name, c.target]);
+  assert.deepEqual(share('United States', ['Cash', 5], ['US stocks', 80], ['International stocks', null], ['Bonds', 15]), [['Cash', 5], ['US stocks', 50], ['International stocks', 30], ['Bonds', 15]]);
+  assert.deepEqual(share('United States', ['Large US', 62.5], ['Small US', 0], ['Global Large', 0], ['Global Small', 0], ['Bonds', 37.5]).map(c => c[1]), [35.5, 4, 21, 2, 37.5]);
+  assert.deepEqual(share('United States', ['US stocks', 100]), [['US stocks', 63], ['International stocks', 37]]);
+  assert.deepEqual(share('Canada', ['Canadian stocks', 80], ['International stocks', 0], ['Bonds', 20]).map(c => c[1]), [2, 78, 20]);
+  assert.deepEqual(share('India', ['US stocks', 60], ['Developed markets', 0], ['Emerging markets', 0]).map(c => c[1]), [38, 16, 6]);
+  assert.deepEqual(share('United States', ['Global stocks', 60], ['Bonds', 40]).map(c => c[1]), [60, 40]);
+  assert.throws(() => share('United States', ['Cash', 10], ['US stocks', 0], ['Bonds', 90]), /percent you want in stocks/);
+  assert.throws(() => share('United States', ['US growth', 50], ['US value', 50]), /same stocks/);
+});
+
