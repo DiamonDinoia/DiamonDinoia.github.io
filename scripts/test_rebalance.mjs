@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
 const account = (type, cash, ...holdings) => ({ type, cash, holdings });
@@ -402,6 +402,36 @@ test('the stock classes can take the shares of the world market', () => {
   assert.throws(() => share('United States', ['US growth', 50], ['US value', 50]), /same stocks/);
 });
 
+test('the class list: each name is read right, no class twice, own picks are never guessed', () => {
+  const names = Object.values(CLASSES).flat().filter(n => !n.startsWith('Home')), at = (name, type) => names[guessClass({ name, type }, names)];
+  const markets = [['US', ''], ['International developed', 'International Developed '], ['Emerging markets', 'Emerging Markets ']];
+  for (const [market, text] of markets) for (const size of ['large', 'mid', 'small']) assert.equal(at(`${text}${size}-cap ETF`), `${market} ${size} cap`);
+  assert.deepEqual(['Total Bond Market ETF', 'International Bond ETF', 'U.S. TIPS ETF', 'Real Estate ETF', 'Gold Trust', 'Bitcoin Trust', 'Commodity Index'].map(n => at(n)),
+    ['US bonds', 'International bonds', 'TIPS (inflation-protected bonds)', 'Real estate', 'Gold', 'Crypto', 'Commodities']);
+  for (const size of ['stocks', 'large cap', 'mid cap', 'small cap']) {
+    const pair = ['Home country', 'International'].map(m => `${m} ${size}`), stock = { name: 'X', type: 'Common Stock' };
+    assert.deepEqual(['Germany', 'United States', 'India'].map(home => guessClass({ ...stock, home: [home] }, pair, 'Germany')), size === 'stocks' ? [0, 1, 1] : [null, null, null]);
+    assert.equal(guessClass({ name: 'Total World Stock Index' }, [`Global ${size}`, ...OWN]), size === 'stocks' ? 0 : null);
+  }
+  for (const own of OWN) for (const type of ['ETF', 'Common Stock', 'REIT']) assert.equal(guessClass({ name: 'My picks stock index', type }, [own]), null);
+  const offered = (list, own, country = 'United States') => choices(list.map(name => ({ name })), own, country).flatMap(g => g[1]);
+  assert.deepEqual([offered(['Cash', 'US stocks', 'My picks'], 'US stocks').filter(n => /^(US stocks|Cash|My|Home)/.test(n)), offered(['US stocks', 'My picks'], 'My picks').filter(n => /^(US stocks|My)/.test(n))], [['US stocks', 'My picks 2'], ['My picks']]);
+  assert.ok(offered([], null, 'Canada').includes('Home country small cap') && offered(['Home country stocks'], 'Home country stocks').includes('Home country stocks'));
+  assert.deepEqual(choices(OWN.map(name => ({ name })), null, 'Canada').at(-1)[0], 'Other');
+});
+
+test('the last empty percentage gets what the others leave', () => {
+  const run = (...targets) => targetsOf(targets.map(target => ({ target })));
+  assert.deepEqual([run(0, 50, 30, null), run(33.3, null, 33.3), run(null, 60, undefined), run(90, 30, null), run(60, 30), run(null, 100)],
+    [[0, 50, 30, 20], [33.3, 33.4, 33.3], [0, 60, 40], [90, 30, 0], [60, 30], [0, 100]]);
+  const split = byMarketSize([['US stocks', 50], ['International stocks', null], ['Bonds', 15], ['My picks', 5]].map(([name, target]) => ({ name, target })), 'United States');
+  assert.deepEqual(split.map(c => c.target), [50, 30, 15, 5]);
+  assert.deepEqual(byMarketSize([{ name: 'US stocks', target: 80 }, { name: 'International stocks', target: 0 }, { name: 'Bonds', target: null }], 'United States').map(c => c.target), [50, 30, null]);
+  // No country is the US, for the split and for the list.
+  assert.deepEqual(byMarketSize([{ name: 'Home country', target: 50 }, { name: 'International', target: 30 }]).map(c => c.target), [50, 30]);
+  assert.deepEqual(byMarketSize([{ name: 'International stocks', target: 80 }]).map(c => c.name), ['International stocks', 'US stocks']);
+  assert.ok(!choices([], null).flat(2).some(name => name.startsWith('Home')));
+});
 test('a limit in points stops the sales if the cash alone brings each class close enough', () => {
   const accounts = [{ type: 'ira', cash: 5, holdings: [{ fund: 'A', cls: 1, value: 60, cost: null }, { fund: 'B', cls: 2, value: 35, cost: null }] }];
   const run = (band, mode = 'rebalance', targets = [0, 0.56, 0.44]) => rebalance(targets, accounts, mode, 0, band);   // the cash alone leaves 4 points

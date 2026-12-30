@@ -417,6 +417,29 @@ const markets = (list, emerging) => list.map(([name, share = 0, text = name]) =>
 const MARKETS = [...markets(DEVELOPED, false), ...markets(EMERGING, true)], US = MARKETS[0], OTHER = { name: 'Another country', share: 0, text: '(?!)' };
 export const COUNTRIES = [...MARKETS, OTHER].map(m => m.name).filter(name => !name.startsWith('rest'));
 export const isEmerging = country => MARKETS.find(m => country.includes(m.name))?.emerging;
+
+// The classes that the visitor can choose, by group. The page reads what a class holds from its name.
+export const OWN = ['My picks', 'My picks 2', 'My picks 3'];   // never guessed: only the visitor puts something there
+const stocks = size => ['US', 'Home country', 'International', 'International developed', 'Emerging markets', 'Global'].map(market => `${market} ${size}`);
+export const CLASSES = {
+  'Stocks, all sizes': stocks('stocks'), 'Stocks, large cap': stocks('large cap'), 'Stocks, mid cap': stocks('mid cap'), 'Stocks, small cap': stocks('small cap'),
+  Bonds: ['Bonds', 'US bonds', 'International bonds', 'TIPS (inflation-protected bonds)'],
+  Other: ['Real estate', 'Gold', 'Commodities', 'Crypto'],
+  'Your own choice': OWN,
+};
+// The groups for one class: without the classes that other rows use, and with one of OWN.
+export function choices(classes, own, country = US.name) {
+  const free = name => name === own || !(classes.some(c => c.name === name) || (name.startsWith('Home') && country === US.name));
+  const next = OWN.find(name => name === own) ?? OWN.find(free);
+  return Object.entries(CLASSES).map(([group, names]) => [group, names.filter(name => names === OWN ? name === next : free(name))]).filter(([, names]) => names.length);
+}
+// The percent of each class. The last empty one gets what the others leave.
+export function targetsOf(classes) {
+  const out = classes.map(c => c.target ?? 0), last = classes.findLastIndex(c => (c.target ?? null) === null);
+  if (last >= 0) out[last] = Math.max(0, +(100 - sum(out, v => v)).toFixed(4));
+  return out;
+}
+
 const SIZES = { large: 73, mid: 18, small: 9 };   // the share of each size in the world, in percent
 
 // These hold several classes, or do not move like the class in their name.
@@ -494,7 +517,7 @@ export function guessClass({ name, type = '', doubt, home }, classes, country = 
   return whole < 0 ? mix.map(v => v || null) : whole;
 }
 
-// `total` in the proportions of `parts`, in whole numbers. The largest part takes the rounding error.
+// `total` in the proportions of `parts`, as whole numbers. The largest part takes what the others leave.
 function spread(parts, total) {
   const all = sum(parts, v => v), out = parts.map(v => Math.round(total * v / all)), top = parts.indexOf(Math.max(...parts));
   out[top] = +(out[top] + total - sum(out, v => v)).toFixed(2);
@@ -502,10 +525,10 @@ function spread(parts, total) {
 }
 
 // The classes with the target of all stocks shared out by market size. It adds a missing class.
-export function byMarketSize(classes, country) {
-  const stocks = sum(classes.filter(c => traits(c.name, country)?.asset === 'stock'), c => c.target ?? 0);
+export function byMarketSize(classes, country = US.name) {
+  const stocks = sum(targetsOf(classes).filter((_, i) => traits(classes[i].name, country)?.asset === 'stock'), v => v);
   if (!(stocks > 0)) throw new Error('Type the percent you want in stocks next to one of your stock classes first.');
-  const here = `${country} stocks`, abroad = 'International stocks';
+  const here = country === US.name ? 'US stocks' : 'Home country stocks', abroad = 'International stocks';
   for (const more of [[], [here], [abroad], [here, abroad]]) {
     const all = [...classes, ...more.map(name => ({ name, target: 0 }))], mix = guessClass({ name: 'Total World Stock Index' }, all.map(c => c.name), country);
     if (mix === null) continue;

@@ -18,7 +18,7 @@
     .article input:is([type=number], [type=date]) { font-family: var(--font-mono); }
     .article input::placeholder { color: var(--text-secondary); font-style: italic; opacity: 1; }
     .article input:read-only { color: var(--text-secondary); border-style: dashed; }
-    .article input[type=date] { color-scheme: dark; }
+    .article :is(input, select) { color-scheme: dark; }
     .article input[type=checkbox] { width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; flex: none; accent-color: var(--blue); }
     .check { display: flex; gap: 0.6rem; align-items: center; max-width: 40rem; min-height: 2.75rem; }
     .article :is(input, select, button, summary):focus-visible { outline: 2px solid var(--blue); }
@@ -46,13 +46,18 @@
     .head, #accounts, #classes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--least)), 1fr)); gap: 1rem 2rem; align-items: start; }
     .head { --least: 26rem; }
     #accounts { --least: 38rem; gap: 1rem; }
-    #classes { --least: 20rem; gap: 0.5rem 2rem; }
+    #classes { --least: 28rem; gap: 0.5rem 2rem; }
     .help { columns: 3 26rem; column-gap: 2rem; }
     .help section { break-inside: avoid; }
     .help h2 { margin-top: 0; padding-top: 1.5rem; }
     .row { display: grid; gap: 0.5rem; align-items: end; }
     .row > button { height: 2.25rem; }
     .target { grid-template-columns: minmax(0, 1fr) 4.5rem 1rem 2.75rem; align-items: center; }
+    @media (max-width: 30rem) {   /* the name of a class needs the whole line */
+      #classes { row-gap: 1rem; }
+      .target { grid-template-columns: 4.5rem 1fr 2.75rem; }
+      .target > select { grid-column: 1 / -1; }
+    }
     .account { container-type: inline-size; background: var(--chrome); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem 1rem; }
     .account input, .account select { background: var(--editor); }
     .top { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; margin-bottom: 0.75rem; }
@@ -71,9 +76,10 @@
     .article .mix p, .lots p { margin: 0.25rem 0; font-size: 0.85rem; color: var(--text-secondary); }
     .lot { grid-template-columns: 1fr 1fr 2.75rem; padding: 0.4rem 0; }
     .lot > label:first-child, .lot > p { grid-column: 1 / -1; }
-    @container (min-width: 34rem) {
-      .hold { grid-template-columns: 5fr 6fr 4fr 4fr 2.75rem; padding: 0.35rem 0; }
-      .untaxed .hold { grid-template-columns: 5fr 6fr 4fr 2.75rem; }
+    @container (max-width: 26rem) { .hold > label:nth-child(-n+2) { grid-column: 1 / -1; } }
+    @container (min-width: 42rem) {   /* the longest class name has to fit */
+      .hold { grid-template-columns: 4fr minmax(var(--name, 16rem), 6fr) 3fr 3fr 2.75rem; padding: 0.35rem 0; }
+      .untaxed .hold { grid-template-columns: 4fr minmax(var(--name, 16rem), 6fr) 3fr 2.75rem; }
       .hold > label:nth-child(2) { grid-column: auto; }
       .hold ~ .hold > label > span, .lot ~ .lot > label > span { display: none; }
       .lot { grid-template-columns: 9.25rem 5.5rem 6rem minmax(0, 1fr) 2.75rem; padding: 0.2rem 0; }
@@ -89,11 +95,13 @@
       .tool h2:first-child { margin-top: 0; }
     }
     @media (max-width: 40rem), (pointer: coarse) {
+      .account { --name: 18rem; }
       .article :is(input, select, button) { height: auto; min-height: 2.75rem; font-size: 1rem; }
       .article summary { padding: 0.6rem 0; }
     }
     @media (max-width: 40rem) {
       .account, .answer, .banner { padding-left: 0.75rem; padding-right: 0.75rem; }
+      .article select { padding-left: 0.4rem; padding-right: 0.4rem; }
     }
   </style>
 </head>
@@ -154,8 +162,11 @@
               <button type="button" class="year-pill" id="weights">Split my stocks by market size</button>
             </div>
             <p id="split" role="status"></p>
-            <details><summary>What the home country and the market size do</summary>
-              <p>"Home country", "domestic" and "international" in the name of a class follow the country you choose. A class can also name a country, "developed" or "emerging markets", and "large" or "small".</p>
+            <details><summary>What the classes and the market size mean</summary>
+              <p>Leave one percent empty, and it gets what the others leave.</p>
+              <p>"My picks" is for anything you want at a percent of its own, for example one company or a Bitcoin fund. Choose "My picks" as the class of these holdings in part 2. The page never puts a fund there by itself.</p>
+              <p>"Home country" and "international" follow the country you choose. "Global" is the whole world, your home country too.</p>
+              <p>Large, mid and small cap are the sizes of the companies: about 73%, 18% and 9% of the market. If you have no mid cap class, a fund of the whole market counts its mid-size companies as large cap.</p>
               <p>"Split my stocks by market size" keeps the total of your stock classes and shares it out the way the world market does: 63% US, 27% other developed markets, 10% emerging markets. It leaves the other classes alone. These are rounded shares of the FTSE Global All Cap index of November 2026.</p>
               <p>Developed and emerging follow <a href="https://www.lseg.com/content/dam/ftse-russell/en_us/documents/country-classification/ftse-country-classification-update-2026.pdf">the FTSE list of 2026</a>. MSCI differs: it counts South Korea and Poland as emerging, so an MSCI emerging markets fund holds them.</p></details>
 
@@ -232,7 +243,7 @@
           <li>The gains and losses of a year count together. Short-term losses first lower short-term gains, long-term losses first lower long-term gains, and what is left of one lowers the other. A loss does not lower a gain in another account that has higher rates.</li>
           <li>In your taxed accounts together, the gains never exceed the losses, unless you allow sales where tax is due. Then the plan first comes as close to your target as it can, and then makes the tax as small as possible. A small step closer can cost a lot of tax, so compare it with the plan without tax.</li>
           <li>A 401(k) or an HSA buys only the funds you list in it, so add the other funds of its menu with a value of 0.</li>
-          <li>The plan is in dollars. <a href="https://www.interactivebrokers.com/en/trading/fractional-trading.php">IBKR</a> and <a href="https://robinhood.com/us/en/support/articles/fractional-shares/">Robinhood</a> can trade parts of a share for many stocks and ETFs. For whole shares, round the sales at a gain down, the sales at a loss up, and the buys down to the cash you have. Then there is still no tax.</li>
+          <li>The plan is in dollars. <a href="https://www.interactivebrokers.com/en/trading/fractional-trading.php">IBKR</a> and <a href="https://robinhood.com/us/en/support/articles/fractional-shares/">Robinhood</a> can trade parts of a share for many stocks and ETFs. The plan does not count trading fees. For whole shares, round the sales at a gain down, the sales at a loss up, and the buys down to the cash you have. Then there is still no tax.</li>
           <li>A dollar in a traditional IRA or 401(k) counts as a full dollar, although you pay income tax when you take it out.</li>
         </ul>
         </section>
@@ -253,13 +264,13 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, COUNTRIES, TYPES, CASH } from './assets/rebalance.js?v=7';
+    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, COUNTRIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=8';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
     const $ = id => document.getElementById(id);
     const STORE = 'rebalance';
-    const classes = () => ['Cash', 'US stocks', 'International stocks', 'Bonds'].map((name, i) => ({ name, target: [0, 50, 30, 20][i] }));
+    const classes = () => ['Cash', 'US stocks', 'International stocks', 'Bonds'].map((name, i) => ({ name, target: [0, 50, 30, null][i] }));
     const empty = () => ({ name: 'My account', type: 'taxable', cash: 0, holdings: [{ fund: '', cls: null, value: null, cost: null }] });
     const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
     const localDay = date => date.toLocaleDateString('en-CA');   // 2026-01-31
@@ -279,7 +290,7 @@
 
     const dollars = v => v.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
     const percent = v => `${(v * 100).toFixed(1)}%`;
-    const list = items => new Intl.ListFormat('en').format(items);
+    const list = (items, type = 'conjunction') => new Intl.ListFormat('en', { type }).format(items);
     const count = v => v.toLocaleString('en-US', { maximumFractionDigits: 4 });
     const day = date => new Date(date).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
     const result = gain => Math.abs(gain) < 0.5 ? 'no gain' : `a ${gain > 0 ? 'gain' : 'loss'} of ${dollars(Math.abs(gain))}`;
@@ -315,7 +326,8 @@
       return input;
     }
     function choice(object, key, name, options) {
-      const select = el('select', { 'aria-label': name }, ...options.map(([value, text]) => el('option', { value }, text)));
+      const option = ([value, text]) => Array.isArray(text) ? el('optgroup', { label: value }, ...text.map(t => option([t, t]))) : el('option', { value }, text);
+      const select = el('select', { 'aria-label': name }, ...options.map(option));
       select.value = object[key] ?? '';
       select.addEventListener('change', () => {
         object[key] = key !== 'cls' ? select.value : select.value === 'mix' ? mixFor(object) : select.value === '' ? null : +select.value;
@@ -326,16 +338,26 @@
       return select;
     }
 
+    function dropClass(i) {
+      state.classes.splice(i, 1);
+      const moved = cls => Array.isArray(cls) ? cls.filter((_, c) => c !== i) : cls === i ? null : cls > i ? cls - 1 : cls;
+      for (const h of state.accounts.flatMap(a => a.holdings)) h.cls = moved(h.cls);
+      for (const name in state.known) state.known[name] = moved(state.known[name]);
+    }
+    const offer = own => choices(state.classes, own, state.home);
     function drawClass(c, i) {
-      const name = text(c, 'name', 'Class');
-      name.addEventListener('change', refill);
-      if (i === CASH) name.disabled = true;
+      const groups = i === CASH ? [] : offer(c.name);
+      const known = groups.some(([, names]) => names.includes(c.name));   // an older file can have other names
+      const name = choice(c, 'name', 'Class', known ? groups : [[c.name, c.name], ...groups]);
+      name.disabled = i === CASH;
+      name.addEventListener('change', () => {
+        const held = [...new Set(state.accounts.flatMap(a => a.holdings).filter(h => h.cls === i && h.fund && !(state.lookup && filled.has(h))).map(h => h.fund))];
+        refill();
+        $('split').textContent = held.length ? `${list(held)}: the class is now ${c.name}. Change it in part 2 if that is wrong.` : '';
+      });
       return el('div', { className: 'row target' }, name, amount(c, 'target', `Target of ${c.name} in %`), el('span', null, '%'),
         i !== CASH && button('×', () => {
-          state.classes.splice(i, 1);
-          const moved = cls => Array.isArray(cls) ? cls.filter((_, c) => c !== i) : cls === i ? null : cls > i ? cls - 1 : cls;
-          for (const h of state.accounts.flatMap(a => a.holdings)) h.cls = moved(h.cls);
-          for (const name in state.known) state.known[name] = moved(state.known[name]);
+          dropClass(i);
           edited(); draw();
         }, { 'aria-label': `Remove ${c.name}` }));
     }
@@ -460,9 +482,11 @@
     function draw() {
       const at = fields().indexOf(document.activeElement);
       $('example').hidden = !state.example;
+      $('split').textContent = '';
       $('mode').value = state.mode;
       $('lookup').checked = !!state.lookup;
       $('classes').replaceChildren(...state.classes.map(drawClass));
+      $('add-class').disabled = !offer().length;
       drawAccounts();
       $('losses').value = state.losses ?? '';
       $('band').value = state.band ?? '';
@@ -478,6 +502,7 @@
       store();
       clearTimeout(wait);
       if (!slow) return showPlan();
+      problems();   // the totals do not wait
       $('plan').setAttribute('aria-busy', true);
       wait = setTimeout(showPlan, 400);
     }
@@ -535,7 +560,7 @@
     // The home country and the names of the classes can change what the page filled in.
     function refill() {
       if (state.lookup) for (const h of state.accounts.flatMap(a => a.holdings)) if (filled.delete(h)) h.cls = null;
-      drawAccounts();
+      draw();
       findClasses();
     }
 
@@ -591,8 +616,9 @@
     /* --- Plan --- */
 
     function problems() {
-      const { sum, right, text } = sumUp(state.classes.map(c => c.target));
-      $('total').textContent = text;
+      const want = targetsOf(state.classes), { sum, right, text } = sumUp(want), last = state.classes.findLastIndex(c => (c.target ?? null) === null);
+      $('total').textContent = `${text}${last < 0 ? right ? '' : ' Empty one of the fields, and it gets the rest.' : right ? `. ${state.classes[last].name} gets the rest, ${want[last]}%.` : ''}`;
+      [...$('classes').children].forEach((row, i) => { row.querySelector('input').placeholder = want[i]; });
       $('total').className = right ? '' : 'note';
       const all = state.accounts.flatMap(a => a.holdings), out = [];
       const names = hs => list([...new Set(hs.map(h => h.fund || 'a fund without a name'))]);
@@ -621,7 +647,9 @@
     }
     function buy(b) {
       if (b.cls === CASH && !b.fund) return [`Keep ${dollars(b.amount)} in cash.`];
-      return [`Buy ${dollars(b.amount)} of ${b.fund ?? `any ${state.classes[b.cls].name} fund${b.not.length ? ` other than ${list(b.not)}` : ''}`}.`];
+      const { name } = state.classes[b.cls] ?? {}, not = b.not.length ? ` other than ${list(b.not)}` : '';
+      const mine = OWN.includes(name) ? [...new Set(state.accounts.flatMap(a => a.holdings).filter(h => h.cls === b.cls && h.fund && !b.not.includes(h.fund)).map(h => h.fund))] : null;
+      return [`Buy ${dollars(b.amount)} of ${b.fund ?? (!mine ? `any ${name} fund${not}` : mine.length ? `${list(mine, 'disjunction')} (${name})` : `anything you want in ${name}${not}`)}.`];
     }
 
     function taxLines(plan) {
@@ -662,7 +690,7 @@
       }) }));
       let plan;
       const start = performance.now();
-      try { plan = rebalance(state.classes.map(c => (c.target ?? 0) / 100), accounts, state.mode, state.losses ?? 0, (state.band ?? 0) / 100); } catch (e) {
+      try { plan = rebalance(targetsOf(state.classes).map(v => v / 100), accounts, state.mode, state.losses ?? 0, (state.band ?? 0) / 100); } catch (e) {
         console.error(e);
         return $('plan').replaceChildren(el('p', null, 'The solver found no plan for these numbers. Change one of them a little, for example the cash, and it tries again.'));
       }
@@ -672,7 +700,7 @@
         return lines.length ? [el('h3', null, a.name || 'Account'), el('ul', null, ...lines.map(line => el('li', null, ...line)))] : [];
       });
       const cell = v => `${dollars(v)} (${percent(v / plan.total)})`;
-      const rows = state.classes.map((c, i) => [c.name, cell(plan.before[i]), cell(plan.after[i]), percent((c.target ?? 0) / 100)]);
+      const want = targetsOf(state.classes), rows = state.classes.map((c, i) => [c.name, cell(plan.before[i]), cell(plan.after[i]), percent(want[i] / 100)]);
       $('plan').replaceChildren(
         el('p', { className: 'big' }, `Money in the wrong class: ${percent(plan.driftBefore)} now, ${percent(plan.driftAfter)} after the trades.`),
         ...taxLines(plan).map(t => el('p', null, t)),
@@ -685,8 +713,13 @@
         ...warnings(plan, accounts).map(t => el('p', { className: 'note' }, t)));
     }
 
+    $('classes').addEventListener('input', () => { $('split').textContent = ''; });
     $('mode').addEventListener('change', () => { state.mode = $('mode').value; edited(); });
-    $('add-class').addEventListener('click', () => { state.classes.push({ name: 'New class', target: 0 }); edited(); draw(); });
+    $('add-class').addEventListener('click', () => {
+      state.classes.push({ name: offer().at(-1)[1][0], target: 0 });
+      edited(); draw();
+      $('classes').lastElementChild.querySelector('select').focus();
+    });
     $('add-account').addEventListener('click', () => { state.accounts.push(empty()); edited(); draw(); });
     $('losses').addEventListener('input', () => { state.losses = $('losses').value === '' ? null : +$('losses').value; edited(); });
     $('band').addEventListener('input', () => { state.band = $('band').value === '' ? null : +$('band').value; edited(); });
@@ -694,9 +727,14 @@
     $('home').append(group('Developed markets', c => isEmerging(c) === false), group('Emerging markets', isEmerging), ...COUNTRIES.filter(c => isEmerging(c) === undefined).map(name => el('option', null, name)));
     $('home').addEventListener('change', () => { state.home = $('home').value; edited(); refill(); });
     $('weights').addEventListener('click', () => {
+      const before = structuredClone(state.classes);
       try { state.classes = byMarketSize(state.classes, state.home); } catch (e) { $('split').textContent = e.message; return; }
-      edited(); draw(); refill();
-      $('split').textContent = 'Done. Your stock classes now have the shares of the world market.';
+      edited(); refill();
+      $('split').replaceChildren('Done. Your stock classes now have the shares of the world market. ', button('Undo', () => {
+        while (state.classes.length > before.length) dropClass(state.classes.length - 1);   // the split adds classes at the end
+        state.classes = before;
+        edited(); refill();
+      }));
     });
     $('import').addEventListener('click', () => pickFile());
     $('allow').addEventListener('click', () => {
