@@ -11,8 +11,12 @@ export const TYPES = {
 export const rateOf = account => account.rate ?? TYPES[account.type].rate;
 export const shortRateOf = account => account.short ?? Math.max(TYPES[account.type].short ?? 0, rateOf(account));
 export const isTaxed = account => rateOf(account) > 0 || shortRateOf(account) > 0;
-// The tax that a net loss saves this year: it lowers up to $3,000 of income, after the past losses.
-export const taxSaved = (loss, past, accounts) => Math.min(loss, Math.max(0, 3000 - past)) * Math.max(0, ...accounts.map(shortRateOf)) / 100;
+// The tax that a loss saves this year: a net loss lowers up to $3,000 of income.
+// past: the net loss before this one, below 0 for a net gain, which takes its part of the loss first.
+export const taxSaved = (loss, past, accounts) => {
+  const lowers = net => Math.min(3000, Math.max(0, net));
+  return (lowers(past + loss) - lowers(past)) * Math.max(0, ...accounts.map(shortRateOf)) / 100;
+};
 export const CASH = 0;   // class 0 is always cash
 
 /* --- Solver --- */
@@ -87,10 +91,11 @@ function lexmin(upper, rows, costs) {
 }
 
 const sum = (list, value) => list.reduce((s, item) => s + value(item), 0);
+const addDays = (date, days) => new Date(Date.parse(date) + days * 864e5).toISOString().slice(0, 10);
 
 // The day from which a sale is long-term: held for more than a year, counted from the day after the purchase.
 export function longFrom(date) {
-  const day = new Date(Date.parse(date) + 864e5);
+  const day = new Date(addDays(date, 1));
   day.setUTCFullYear(day.getUTCFullYear() + 1);
   return day.toISOString().slice(0, 10);
 }
@@ -102,32 +107,62 @@ export function priced(h, today) {
   return h.lots.map(l => ({ ...l, value: h.value * l.shares / all, short: !!l.date && longFrom(l.date) > today }));
 }
 
+// The sales of this year that count for the tax.
+export const soldThisYear = (account, today) => isTaxed(account) ? (account.sold ?? []).filter(s => s.date.slice(0, 4) === today.slice(0, 4)) : [];
+
+// The funds sold at a loss in the last 30 days, and the first day to buy each without a wash sale.
+export function barredFunds(accounts, today) {
+  const until = {};
+  for (const s of accounts.filter(isTaxed).flatMap(a => a.sold ?? [])) if (s.gain < -0.005 && s.date <= today) latest(until, s.fund, addDays(s.date, 31));
+  return Object.fromEntries(Object.entries(until).filter(([, day]) => day > today));
+}
+
 // The part of a holding that is in class c. A mixed fund has a list with its fraction in each class.
 const share = (cls, c) => Array.isArray(cls) ? cls[c] ?? 0 : +(cls === c);
 
 // targets: a fraction for each class, cash first. A holding is { fund, cls, value, cost, lots }, lots
 // optional: { value, cost, short }. cost null in an account with a tax rate: never sold.
+// An account can have sold: the results { gain, short } of its sales this year, before the plan.
 // losses: past losses that cancel gains, long-term ones first.
 // band: if the cash alone brings each class this close to its target (0.05 is 5 points), nothing is sold.
 // income: the classes to buy outside of taxable accounts, if that costs nothing else.
 // foreign: the classes that only taxable accounts buy. The others sell them, if that costs nothing else.
-export function rebalance(targets, accounts, mode, losses = 0, band = 0, income = [], foreign = []) {
+// barred: the funds that no account buys.
+// The tax of a plan is what it adds to the tax of the year, below 0 if it lowers that tax.
+export function rebalance(targets, accounts, mode, losses = 0, band = 0, income = [], foreign = [], barred = []) {
   if (band > 0 && ['rebalance', 'taxed'].includes(mode)) {
-    const plan = rebalance(targets, accounts, 'cash', losses, 0, income, foreign);
+    const plan = rebalance(targets, accounts, 'cash', losses, 0, income, foreign, barred);
     if (plan?.after.every((v, c) => Math.abs(v / plan.total - targets[c]) < band + 1e-9)) return { ...plan, within: true };
   }
   // The law nets the short-term and the long-term results, then one with the other. That tax is not
   // convex, but it is the smaller one of two convex taxes, so the best of two plans is exact:
   // each lot at its own rate, where a loss cancels only gains at its rate or a lower one,
   // and each lot at the highest rate of its account, where a loss cancels every gain.
-  const plan = solve(targets, accounts, mode, losses, income, foreign, false);
-  const short = accounts.some(a => isTaxed(a) && a.holdings.some(h => h.lots?.some(l => l.short)));
-  return plan && short ? solve(targets, accounts, mode, losses, income, foreign, true, new Set(), new Set(), plan) : plan;
+  const short = accounts.some(a => isTaxed(a) && (a.sold?.some(s => s.short) || a.holdings.some(h => h.lots?.some(l => l.short))));
+  const ways = short ? [false, true] : [false];
+  const task = { targets, accounts, mode, losses, income, foreign, barred, owed: Math.min(...ways.map(merged => taxOwed(accounts, losses, merged))) };
+  return ways.reduce((best, merged) => solve(task, merged, new Set(), new Set(barred), best), null);
+}
+
+const rateFor = (account, short, merged) => merged ? Math.max(rateOf(account), shortRateOf(account)) : short ? shortRateOf(account) : rateOf(account);
+const taken = (accounts, least, merged) => sum(accounts, a => sum(a.sold ?? [], s => rateFor(a, s.short, merged) >= least ? s.gain : 0));
+
+// The tax on the sales of this year before the plan.
+function taxOwed(accounts, losses, merged) {
+  const longest = Math.max(...accounts.map(a => rateFor(a, false, merged)));
+  const rates = [...new Set(accounts.flatMap(a => [true, false].map(short => rateFor(a, short, merged))))].sort((a, b) => b - a);
+  let tax = 0, most = 0;
+  for (const r of rates) {
+    const net = taken(accounts, r, merged) - (r <= longest ? losses : 0);
+    if (net > most) { tax += (net - most) * r / 100; most = net; }
+  }
+  return tax;
 }
 
 // keep: funds never sold at a loss. avoid: funds that no menu account buys. best: the plan to beat.
-function solve(targets, accounts, mode, losses, income, foreign, merged, keep = new Set(), avoid = new Set(), best = null) {
-  const highest = k => Math.max(rateOf(accounts[k]), shortRateOf(accounts[k]));
+function solve(task, merged, keep, avoid, best) {
+  const { targets, accounts, mode, losses, income, foreign, barred, owed } = task;
+  const highest = k => rateFor(accounts[k], true, true);
   const taxed = k => isTaxed(accounts[k]), menu = k => TYPES[accounts[k].type].menu;
   const lots = accounts.flatMap((a, k) => [
     { from: { value: a.cash }, k, cls: CASH, value: a.cash, cost: a.cash, cash: true },
@@ -160,16 +195,21 @@ function solve(targets, accounts, mode, losses, income, foreign, merged, keep = 
   accounts.forEach((_, k) => equal([...pick(sells, S, l => l.k === k, 1), ...pick(buys, B, b => b.k === k, -1)], 0));
   classes.forEach(c => equal([...pick(sells, S, l => share(l.cls, c), -1), ...pick(buys, B, b => share(b.cls, c), 1),
     [over + c, -1], [under + c, 1]], targets[c] - before[c] / total));
-  // Each rate has one row: the net gain of the lots with at least this rate is at most the taxed
-  // gains so far, plus the past losses if a long-term gain can have this rate.
-  const long = k => merged ? highest(k) : rateOf(accounts[k]), rate = l => l.short && !merged ? shortRateOf(accounts[l.k]) : long(l.k);
+  // Each rate has one row: the net gain of the lots with at least this rate, and of the sales before the
+  // plan, is at most the taxed gains so far, plus the past losses if a long-term gain can have this rate.
+  const long = k => rateFor(accounts[k], false, merged), rate = l => rateFor(accounts[l.k], l.short, merged);
   const each = accounts.map((_, k) => k), top = Math.max(...each.map(highest)), longest = Math.max(...each.map(long));
-  const rates = [...new Set([...each.map(long), ...sells.filter(l => l.short).map(rate)])].filter(r => r > 0).sort((a, b) => b - a);
+  const past = accounts.flatMap((a, k) => (a.sold ?? []).map(s => ({ ...s, k })));
+  const rates = [...new Set([...each.map(long), ...[...sells, ...past].filter(l => l.short).map(rate)])].filter(r => r > 0).sort((a, b) => b - a);
   const gains = least => sells.flatMap((l, i) => gain(l) && rate(l) >= least ? [[S + i, gain(l)]] : []);
   const scale = Math.max(1, ...gains(0).map(([, v]) => Math.abs(v)));
-  const due = mode === 'taxed' ? rates.map(r => [free(1), r / 100 * scale]) : [];   // taxed gain / scale, and its tax
-  rates.forEach((r, i) => atMost([...gains(r).map(([j, v]) => [j, v / scale]), ...due.slice(0, i + 1).map(([j]) => [j, -1])],
-    r <= longest ? losses / total / scale : 0));
+  const room = rates.map(r => (r <= longest ? losses : 0) - taken(accounts, r, merged));
+  const due = mode === 'taxed' || room.some(v => v < 0) ? rates.map(r => [free(1), r / 100 * scale]) : [];   // taxed gain / scale, and its tax
+  rates.forEach((r, i) => atMost([...gains(r).map(([j, v]) => [j, v / scale]), ...due.slice(0, i + 1).map(([j]) => [j, -1])], room[i] / total / scale));
+  // The other modes add no tax to the year. One of the two taxes can be above the law. It then allows
+  // more, and the other plan wins.
+  const more = mode !== 'taxed' && due.length ? [[free(1), 1]] : [];
+  if (more.length) atMost([...due, [more[0][0], -1]], owed / total);
   const net = sells.flatMap((l, i) => gain(l) ? [[S + i, gain(l) * (highest(l.k) / top)]] : []);
 
   // Ties in the drift: minimise the largest relative miss m_c, then the sum of the two largest, ...
@@ -185,15 +225,17 @@ function solve(targets, accounts, mode, losses, income, foreign, merged, keep = 
     return [[R, q + 1], ...wanted.map((_, i) => [D + i, 1])];
   });
   const costs = [
+    more,
     classes.flatMap(c => [[over + c, 0.5], [under + c, 0.5]]),       // drift: share in the wrong class
     ...fair,
     ...(mode === 'harvest' ? [net] : []),
-    due,                                                              // the smallest tax
+    mode === 'taxed' ? due : [],                                      // the smallest tax
     pick(sells, S, l => !l.cash && taxed(l.k), 1),                    // the smallest sales in taxable accounts
     pick(sells, S, astray, -1),                                       // the largest sales of what is in the wrong account
     pick(sells, S, l => !l.cash, 1),                                  // the smallest sales
     net,                                                              // the lots with the highest cost
     pick(buys, B, b => accounts[b.k].type === 'taxable' && sum(income, c => share(b.cls, c)), 1),
+    due,                                                              // the tax of the plan, if no cost above has it
   ].map(terms => { const cost = new Float64Array(upper.length); terms.forEach(([j, v]) => cost[j] += v); return cost; });
   const x = lexmin(upper, rows, costs);
   // Each choice below only takes trades away, so a plan that does not beat the best one stops here.
@@ -215,17 +257,17 @@ function solve(targets, accounts, mode, losses, income, foreign, merged, keep = 
     if (!fund && menu(b.k)) {
       // Wash sale: a taxable account sells this fund at a loss. Try the plan without each side.
       const f = funds[0];
-      best = solve(targets, accounts, mode, losses, income, foreign, merged, new Set([...keep, f]), avoid, best);
-      return solve(targets, accounts, mode, losses, income, foreign, merged, keep, new Set([...avoid, f]), best);
+      best = solve(task, merged, new Set([...keep, f]), avoid, best);
+      return solve(task, merged, keep, new Set([...avoid, f]), best);
     }
-    bought.push({ ...b, amount, fund, not: [...lossFunds].filter(f => lots.some(l => l.fund === f && share(l.cls, b.cls))) });
+    bought.push({ ...b, amount, fund, not: [...new Set([...lossFunds, ...barred])].filter(f => lots.some(l => l.fund === f && share(l.cls, b.cls))) });
   }
   const amount = (list, c) => sum(list, t => t.amount * share(t.cls, c));
   const after = classes.map(c => before[c] - amount(sold, c) + amount(bought, c));
   const drift = held => sum(classes, c => Math.abs(held[c] / total - targets[c])) / 2;
   return {
     total, before, after, sells: sold, buys: bought, kept: keep, driftBefore: drift(before), driftAfter: drift(after),
-    gain: sum(sold, s => s.gain), tax: sum(due, ([j, v]) => v * x[j]) * total, score,
+    gain: sum(sold, s => s.gain), tax: due.length ? sum(due, ([j, v]) => v * x[j]) * total - owed : 0, score,
   };
 }
 
@@ -236,8 +278,10 @@ function beats(a, b) {
 
 /* --- Broker files --- */
 
-// Returns [{ id, name, cash, funds: { fund: [lot] }, bought: { fund: last date }, notes }] with
+// Returns [{ id, name, cash, funds: { fund: [lot] }, bought: { fund: last date }, sold, notes }] with
 // lot = { date, shares, value, cost }. null: the file does not say. id '': the account has no number.
+// sold: [{ date, fund, gain, short }], a line for each purchase that a sale closed, or undefined if the
+// file has no trades.
 export function readFile(text) {
   if (/^(PK|%PDF)/.test(text)) throw new Error('this page cannot read Excel or PDF files. Save it as CSV');
   if (/<OFX>/i.test(text)) return readOFX(text);
@@ -246,7 +290,9 @@ export function readFile(text) {
   if (rows.some(r => r[0] === 'Open Positions' || r[0] === 'Account Information')) return readIBKR(rows);
   if (rows.some(isFlex)) return readFlex(flexCSV(rows));
   const head = rows.findIndex(r => r.includes('Trans Code') && r.includes('Instrument'));
-  return head >= 0 ? readRobinhood(rows.slice(head)) : readPositions(rows);
+  if (head >= 0) return readRobinhood(rows.slice(head));
+  const own = rows.findIndex(r => HISTORY.every(name => r.some(h => h.toLowerCase() === name)));
+  return own >= 0 ? readHistory(rows, own) : readPositions(rows);
 }
 
 function parseCSV(text) {
@@ -273,6 +319,66 @@ const usDay = text => {
 };
 export const isDay = text => /^\d{4}-\d\d-\d\d$/.test(text) && Date.parse(text) > 0;
 const latest = (map, fund, date) => { if (isDay(date) && !(map[fund] >= date)) map[fund] = date; };
+const isStock = kind => !/option|future|forex|cfd|warrant|^(I?OPT|FS?OP|FUT|CASH|WAR)$/i.test(kind ?? '');
+
+// The trades of one fund in one account, the oldest first: { date, buy, shares, amount }.
+// A sale takes the oldest purchase first, the rule of the IRS for a sale that names no purchase.
+// Wash sale: a purchase up to 30 days before or after a sale at a loss replaces shares of that sale.
+// The new shares take their loss as a cost, and the time that they were held.
+function replay(trades) {
+  let lots = [], left = 0;
+  const sold = [], losses = [];
+  const replace = (part, lot) => {
+    const shares = Math.min(part.shares, lot.shares), each = lot.cost / lot.shares, rest = lot.shares - shares;
+    part.shares -= shares;
+    part.sale.gain += part.loss * shares;
+    const fresh = { ...lot, shares, cost: (each + part.loss) * shares, date: addDays(lot.date, -part.held), used: true };
+    lots = lots.flatMap(l => l !== lot ? [l] : rest > 1e-6 ? [fresh, { ...lot, shares: rest, cost: each * rest }] : [fresh]);
+  };
+  const match = part => {
+    for (let lot; part.shares > 1e-6 && (lot = lots.find(l => !l.used && l.trade !== part.trade && l.trade.date >= part.from && l.trade.date <= part.to));) replace(part, lot);
+  };
+  for (const trade of trades) {
+    const { date, buy, shares, amount } = trade;
+    if (buy) {
+      lots.push({ date, shares, cost: amount, trade });
+      losses.forEach(match);
+      continue;
+    }
+    let open = shares;
+    const parts = [];
+    while (open > 1e-6 && lots.length) {
+      const [lot] = lots, part = Math.min(1, open / lot.shares), count = lot.shares * part;
+      const sale = { date, gain: amount * count / shares - lot.cost * part, short: !!lot.date && longFrom(lot.date) > date };
+      sold.push(sale);
+      if (sale.gain < 0) parts.push({ sale, trade: lot.trade, shares: count, loss: -sale.gain / count, held: lot.date ? (Date.parse(date) - Date.parse(lot.date)) / 864e5 : 0, from: addDays(date, -30), to: addDays(date, 30) });
+      open -= count;
+      lot.cost *= 1 - part;
+      lot.shares *= 1 - part;
+      if (lot.shares < 1e-6) lots.shift();
+    }
+    left += open > 1e-6 ? open : 0;
+    parts.forEach(match);
+    losses.push(...parts);
+  }
+  return { lots: lots.map(l => ({ date: l.date, shares: l.shares, value: null, cost: Number.isFinite(l.cost) ? l.cost : null })), sold, left };
+}
+
+// Fills an account from its trades, the oldest first. bad: { fund: why it cannot be read }.
+function settle(account, trades, bad = {}) {
+  account.sold = [];
+  for (const [fund, mine] of Map.groupBy(trades, t => t.fund)) {
+    for (const t of mine) if (t.buy) latest(account.bought, fund, t.date);
+    const { lots, sold, left } = replay(mine);
+    if (left) bad[fund] ??= 'the file has more sales than buys, so start it on the day the account opened';
+    else if (sold.some(s => !Number.isFinite(s.gain))) bad[fund] ??= 'a buy or a sale has no amount, so the gain is not known';
+    if (bad[fund]) continue;
+    if (lots.length) account.funds[fund] = lots;
+    account.sold.push(...sold.map(s => ({ ...s, fund })));
+  }
+  for (const [fund, why] of Object.entries(bad)) account.notes.push(`${fund} is not imported: ${why}. You can add it by hand.`);
+}
+const unsure = funds => `The file does not say if the sales of ${[...new Set(funds)].join(', ')} were short-term, so they count as short-term. Add the closed lots to the file.`;
 
 // Activity Statement: rows "section,Header,names..." and then "section,Data,values...".
 function readIBKR(rows) {
@@ -294,15 +400,41 @@ function readIBKR(rows) {
   addPositions(account, read('Open Positions').map(r => ({ fund: r.Symbol, currency: r.Currency, kind: r['Asset Category'], level: r.DataDiscriminator,
     // "2026-04-01 (Vesting: 2026-05-15)": the year starts at the second date.
     date: r.Open?.match(/\d{4}-\d\d-\d\d/g)?.at(-1) ?? null, shares: number(r.Quantity), value: number(r.Value), cost: number(r['Cost Basis']) })));
-  for (const t of read('Trades')) {
-    if (t.DataDiscriminator === 'Order' && number(t.Quantity) > 0) latest(account.bought, tickerOf(t.Symbol), t['Date/Time']?.slice(0, 10));
+  const trades = read('Trades').filter(t => t.Currency === 'USD' && isStock(t['Asset Category']) && t.Symbol);
+  if (trades.length) account.sold = [];
+  // A sale is an "Order" line, one or more "Trade" lines, or both. Its "ClosedLot" lines come next.
+  const level = trades.some(t => t.DataDiscriminator === 'Order') ? 'Order' : 'Trade', sales = [], open = [];
+  let last;
+  for (const t of trades) {
+    const fund = tickerOf(t.Symbol), gain = number(t['Realized P/L']), date = t['Date/Time']?.slice(0, 10);
+    if (t.DataDiscriminator === 'ClosedLot') {
+      if (last?.fund === fund && Number.isFinite(gain)) account.sold.push({ date: last.date, fund, gain, short: !/\bLT\b/.test(t.Code) });
+      else open.push(fund);
+    } else if (['Order', 'Trade'].includes(t.DataDiscriminator)) last = { fund, date };
+    if (t.DataDiscriminator !== level || !isDay(date)) continue;
+    if (number(t.Quantity) > 0) latest(account.bought, fund, date);
+    if (gain) sales.push({ date, fund, gain });
   }
+  if (open.length) account.notes.push(`The file has no sale for the closed lots of ${[...new Set(open)].join(', ')}, so their gain does not count.`);
+  // Without closed lots, the summary of the period has both results of each fund.
+  const closed = new Set(account.sold?.map(s => s.fund)), guess = [];
+  const results = Object.fromEntries(read('Realized & Unrealized Performance Summary').filter(r => r.Symbol && isStock(r['Asset Category']))
+    .map(r => [tickerOf(r.Symbol), ['S/T', 'L/T'].map(t => number(r[`Realized ${t} Profit`]) + number(r[`Realized ${t} Loss`]))]));
+  for (const [fund, mine] of Map.groupBy(sales.filter(s => !closed.has(s.fund)), s => s.fund)) {
+    const [short, long] = results[fund] ?? [NaN, 0], { date } = mine.at(-1);
+    if (short && long) account.sold.push({ date, fund, gain: short, short: true }, { date, fund, gain: long, short: false });
+    else account.sold.push(...mine.map(s => ({ ...s, short: !long })));
+    if (!results[fund]) guess.push(fund);
+  }
+  if (guess.length) account.notes.push(unsure(guess));
+  const [from, to = from] = (read('Statement').find(r => r['Field Name'] === 'Period')?.['Field Value'] ?? '').split(' - ').map(d => new Date(`${d} UTC`));
+  if (from > Date.UTC(to.getUTCFullYear(), 0, 1)) account.notes.push(`The statement starts on ${from.toISOString().slice(0, 10)}. The page does not know the sales of the year before that day.`);
   return [account];
 }
 
 // IBKR lists a "Summary" line for the whole position, a "Lot" line for each purchase, or both.
 function addPositions(account, lines) {
-  const good = p => p.currency === 'USD' && p.value > 0 && p.cost >= 0 && !/option|future|forex|cfd|warrant|^(I?OPT|FS?OP|FUT|CASH|WAR)$/i.test(p.kind);
+  const good = p => p.currency === 'USD' && p.value > 0 && p.cost >= 0 && isStock(p.kind);
   const skipped = [];
   for (const group of Map.groupBy(lines, p => `${p.fund} ${p.currency}`).values()) {
     const lots = group.filter(p => /^lot$/i.test(p.level)), all = group.filter(p => /^summary$/i.test(p.level)), [{ fund }] = group;
@@ -318,7 +450,7 @@ function addPositions(account, lines) {
 // A Flex Query of IBKR, as XML or CSV. Both become records with the names of the XML in lower case.
 const isFlex = row => row.some(h => /^(client)?accountid$/i.test(h));
 const flexRecord = pairs => Object.fromEntries(pairs.map(([key, value]) => [key.toLowerCase().replace(/^client(?=account)|primary$|\//g, ''), value ?? '']));
-const flexXML = text => [...text.matchAll(/<(?:OpenPosition|CashReportCurrency|AccountInformation|Trade)((?:\s+\w+="[^"]*")+)/g)].map(([, inside]) =>
+const flexXML = text => [...text.matchAll(/<(?:OpenPosition|CashReportCurrency|AccountInformation|Trade|Lot|WashSale)((?:\s+\w+="[^"]*")+)/g)].map(([, inside]) =>
   flexRecord([...inside.matchAll(/(\w+)="([^"]*)"/g)].map(([, key, value]) => [key, value.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&amp;', '&')])));
 function flexCSV(rows) {
   let head = [];
@@ -343,6 +475,14 @@ function readFlex(records) {
     addPositions(account, open.map(r => ({ fund: r.symbol, currency: r.currency, kind: r.assetcategory ?? r.assetclass, level: r.levelofdetail ?? 'SUMMARY',
       date: day(r.holdingperioddatetime) ?? day(r.opendatetime), shares: number(r.position ?? r.quantity), value: number(r.positionvalue), cost: number(r.costbasismoney) })));
     for (const r of mine) if (r.buysell === 'BUY' && r.symbol) latest(account.bought, tickerOf(r.symbol), day(r.tradedate));
+    // A sale has an execution, "closed lots", and "wash sale" lines that take back a loss.
+    const results = mine.filter(r => r.symbol && Number(r.fifopnlrealized) && (r.currency || 'USD') === 'USD' && isStock(r.assetcategory ?? r.assetclass));
+    const lots = results.filter(r => /^(CLOSED_LOT|WASH_SALE)$/.test(r.levelofdetail)), known = new Set(lots.map(r => r.symbol)), when = {};
+    const sales = results.filter(r => r.levelofdetail === 'EXECUTION' && !known.has(r.symbol));
+    if (mine.some(r => r.buysell)) account.sold = [...lots, ...sales].map(r => ({
+      date: when[r.symbol] = day(r.tradedate) ?? when[r.symbol], fund: tickerOf(r.symbol), gain: Number(r.fifopnlrealized), short: !/\bLT\b/.test(r.notes ?? r.notescodes ?? ''),
+    })).filter(s => s.date);
+    if (sales.length) account.notes.push(unsure(sales.map(r => tickerOf(r.symbol))));
     accounts.push(account);
   }
   if (!accounts.length) throw new Error('this Flex Query has no open positions in it. Add the section "Open Positions" to the query');
@@ -413,8 +553,31 @@ function readPositions(rows) {
   });
 }
 
+// The history of the visitor: each buy and each sale on its own line, and the cash.
+const HISTORY = ['action', 'date', 'symbol', 'shares', 'amount'];
+function readHistory(rows, at) {
+  const names = rows[at].map(h => h.toLowerCase()), accounts = {};
+  for (const [i, r] of rows.entries()) {
+    if (i <= at || !r.some(c => c)) continue;
+    const cell = name => r[names.indexOf(name)] ?? '', action = cell('action').toLowerCase(), day = cell('date'), symbol = cell('symbol');
+    const date = [usDay(day), day].find(isDay) ?? null, shares = number(cell('shares')), amount = Math.abs(number(cell('amount'))), price = number(cell('current price'));
+    const id = cell('account'), account = accounts[`#${id}`] ??= { ...report('', ''), id, name: id || 'Imported account', trades: [], prices: {} };
+    if (action === 'cash' && Number.isFinite(amount)) { account.cash = (account.cash ?? 0) + number(cell('amount')); continue; }
+    if (!['buy', 'sell'].includes(action) || !symbol || !(shares > 0) || (day ? !date : action === 'sell'))
+      throw new Error(`line ${i + 1} is not clear. The action is Buy, Sell or Cash. A buy and a sale need a symbol and the shares, a sale needs its date, and cash needs an amount`);
+    const fund = /^[a-z]{1,5}([./ ][a-z])?$/i.test(symbol) ? tickerOf(symbol.toUpperCase()) : symbol;
+    account.trades.push({ date, fund, buy: action === 'buy', shares, amount });
+    if (price > 0) account.prices[fund] = price;
+  }
+  if (!Object.keys(accounts).length) throw new Error('this file has no buys, sales or cash in it');
+  return Object.values(accounts).map(({ trades, prices, ...account }) => {
+    settle(account, trades.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '')));
+    for (const [fund, lots] of Object.entries(account.funds)) for (const l of lots) l.value = prices[fund] ? l.shares * prices[fund] : null;
+    return account;
+  });
+}
+
 // Account activity report: the trades since the start date, newest first.
-// The open lots assume first in, first out, the default of Robinhood.
 function readRobinhood([head, ...rows]) {
   const accounts = {};
   const col = name => head.indexOf(name);
@@ -423,29 +586,15 @@ function readRobinhood([head, ...rows]) {
     quantity: r[col('Quantity')], shares: number(r[col('Quantity')]), amount: Math.abs(number(r[col('Amount')])),
   })).filter(t => t.date && t.fund && t.quantity).sort((a, b) => a.date.localeCompare(b.date));
   for (const { account: id, date, fund, code, shares, amount } of trades) {
-    const account = accounts[id] ??= { ...report(`Robinhood ${id}`.trim(), ''), id: id && `Robinhood ${id}`, bad: {} };
-    const lots = account.funds[fund] ??= [];
+    const account = accounts[id] ??= { ...report(`Robinhood ${id}`.trim(), ''), id: id && `Robinhood ${id}`, trades: [], bad: {} };
     if (/^(BTO|BTC|STO|STC|OEXP|OASGN|OEXCS|OCA|OCC)$/.test(code)) account.options = true;
-    else if (code === 'Buy' && shares > 0 && amount >= 0) {
-      lots.push({ date, shares, value: null, cost: amount });
-      latest(account.bought, fund, date);
-    } else if (code === 'Sell' && shares > 0) {
-      let left = shares;
-      while (left > 1e-6 && lots.length) {
-        const [lot] = lots, part = Math.min(1, left / lot.shares);
-        left -= lot.shares * part;
-        lot.cost *= 1 - part;
-        lot.shares *= 1 - part;
-        if (lot.shares < 1e-6) lots.shift();
-      }
-      if (left > 1e-6) account.bad[fund] ??= 'the report has more sales than buys, so start it on the day the account opened';
-    } else account.bad[fund] ??= `the line "${code}" changes the shares`;
+    else if (['Buy', 'Sell'].includes(code) && shares > 0 && amount >= 0) account.trades.push({ date, fund, buy: code === 'Buy', shares, amount });
+    else account.bad[fund] ??= `the line "${code}" changes the shares`;
   }
   if (!trades.length) throw new Error('this report has no trades in it');
-  return Object.values(accounts).map(({ bad, options, ...account }) => {
-    for (const [fund, why] of Object.entries(bad)) account.notes.push(`${fund} is not imported: ${why}. You can add it by hand.`);
+  return Object.values(accounts).map(({ trades, bad, options, ...account }) => {
+    settle(account, trades, bad);
     if (options) account.notes.push('Options are not imported.');
-    account.funds = Object.fromEntries(Object.entries(account.funds).filter(([fund, lots]) => lots.length && !bad[fund]));
     return account;
   });
 }
@@ -497,6 +646,7 @@ export function readSaved(text) {
     && items(s.classes, c => typeof c.name === 'string' && amount(c.target)) && s.classes.length > 0
     && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.short) && amount(a.cash) && items(a.holdings, holds)
       && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0 && lot(l))) && items(a.notes ?? [], n => typeof n === 'string')
+      && items(a.sold ?? [], s => isDay(s.date) && typeof s.fund === 'string' && Number.isFinite(s.gain) && typeof s.short === 'boolean')
       && Object.values(a.bought ?? {}).every(isDay)) && Object.values(s.known ?? {}).every(cls);
   if (!good) throw new Error('this is not a file that this page saved, or it is damaged');
   // An older version of this page did not save the shares of a lot.

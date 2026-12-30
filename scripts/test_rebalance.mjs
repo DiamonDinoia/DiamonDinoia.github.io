@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, readSaved, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
 const account = (type, cash, ...holdings) => ({ type, cash, holdings });
@@ -111,6 +111,46 @@ test('short-term and long-term results are netted as the law says', () => {
   near([plan.tax, plan.sells[0].lots.length], [150, 1], 'the cheaper tax');
 });
 
+test('the sales of this year count in the tax of a plan', () => {
+  const sold = (short, long) => [{ short: true, gain: short }, { short: false, gain: long }];
+  const lot = (short, value, cost) => ({ short, value, cost });
+  const S = 0.24, L = 0.15, past = [[0, 0], [300, 0], [0, 300], [-300, 0], [0, -300], [500, -200], [100, -100], [-200, 500], [-400, -100]];
+  for (const [s0, l0] of past) for (const losses of [0, 150]) {
+    const owed = lawTax(s0, l0, losses, S, L), run = (mode, target, ...lots) => rebalance([0, 1 - target, target], [{ ...account('taxable', 0,
+      { ...fund('A', 1, lots.reduce((s, l) => s + l.value, 0), 0), lots }), sold: sold(s0, l0) }], mode, losses), name = `short ${s0}, long ${l0}, past losses ${losses}`;
+    // Everything is sold: the tax is the difference that the law gives.
+    for (const [s, l] of [[100, 100], [100, -100], [-100, 100], [-100, -100], [700, -300], [-300, 700]])
+      near([run('taxed', 1, lot(true, 5000, 5000 - s), lot(false, 5000, 5000 - l)).tax], [lawTax(s0 + s, l0 + l, losses, S, L) - owed], `${name}: sells ${s} and ${l}`);
+    // No tax is added, and no sale that adds none is missed: every split of two sales in steps of 2%.
+    for (const [s, l] of [[1000, 1000], [1000, -1000], [-1000, 1000]]) {
+      let most = 0;
+      for (let i = 0; i <= 50; i++) for (let j = 0; j <= 50; j++) if (lawTax(s0 + s * i / 50, l0 + l * j / 50, losses, S, L) <= owed + 1e-6) most = Math.max(most, 100 * (i + j));
+      const plan = run('rebalance', 1, lot(true, 5000, 5000 - s), lot(false, 5000, 5000 - l)), sales = plan.sells[0]?.lots ?? [], part = short => sales.filter(x => x.short === short).reduce((t, x) => t + x.gain, 0);
+      assert.ok(plan.after[2] > most - 0.01 && plan.after[2] < most + 300, `${name}: ${plan.after[2]} sold, ${most} on the grid`);
+      assert.ok(lawTax(s0 + part(true), l0 + part(false), losses, S, L) < owed + 0.01 && plan.tax < 0.01, `${name}: no tax`);
+      near([plan.tax], [lawTax(s0 + part(true), l0 + part(false), losses, S, L) - owed], `${name}: tax of the plan`);
+    }
+  }
+  // A gain already taken: a loss saves its tax. Without "harvest", nothing is sold for that.
+  const accounts = [{ ...account('taxable', 0, fund('A', 1, 5000, 6000)), sold: sold(0, 800) }];
+  near([rebalance([0, 1], accounts, 'harvest').tax, rebalance([0, 1], accounts, 'rebalance').sells.length, rebalance([0, 1], accounts, 'cash').tax], [-120, 0, 0], 'harvest');
+});
+
+test('the sales that count: this year in accounts with a tax, and no purchase for 30 days after a loss', () => {
+  const sale = (date, gain, fund = 'A') => ({ date, fund, gain, short: true }), today = '2027-01-10';
+  const a = { type: 'taxable', sold: [sale('2026-12-31', -5), sale('2027-01-01', 7)] };
+  assert.deepEqual([soldThisYear(a, today).map(s => s.gain), soldThisYear({ ...a, type: 'ira' }, today), soldThisYear({ type: 'taxable' }, today)], [[7], [], []]);
+  // Sold on December 11: the 30th day is January 10, so January 11 is free.
+  const at = (...sold) => barredFunds([{ type: 'taxable', sold }], today);
+  assert.deepEqual(at(sale('2026-12-11', -5), sale('2026-12-10', -5, 'B'), sale('2027-01-02', 5, 'C'), sale('2026-12-20', -5, 'D'), sale('2026-12-15', -1, 'D')), { A: '2027-01-11', D: '2027-01-20' });
+  assert.deepEqual(barredFunds([{ type: 'ira', sold: [sale('2027-01-02', -5)] }], today), {});
+  // No account buys the fund, and a free choice of a fund names it.
+  const run = (barred, ...funds) => rebalance([0, 1], [account('taxable', 1000, fund('A', 1, 500, 500)), account('plan', 1000, ...funds)], 'cash', 0, 0, [], [], barred).buys.map(b => [b.k, b.fund, b.not]);
+  assert.deepEqual(run([], fund('A', 1, 1)), [[0, 'A', []], [1, 'A', []]]);
+  assert.deepEqual(run(['A'], fund('A', 1, 1), fund('B', 1, 1)), [[0, undefined, ['A']], [1, 'B', ['A']]]);
+  assert.deepEqual(run(['A'], fund('A', 1, 1)), [[0, undefined, ['A']]]);
+});
+
 test('the short-term rate', () => {
   assert.deepEqual([{ type: 'taxable' }, { type: 'taxable', rate: 30 }, { type: 'taxable', short: 12 }, { type: 'ira' }, { type: 'hsa', rate: 9.3 }].map(shortRateOf), [24, 30, 12, 0, 9.3]);
 });
@@ -172,7 +212,7 @@ test('many shared funds: the search for the best wash sale choice does not stop 
 test('random portfolios: every plan obeys the rules and is not worse than no trade', () => {
   let seed = 7;
   const random = n => (seed = seed * 48271 % 2147483647) / 2147483647 * n | 0;
-  let taxed = 0, washed = 0, paid = 0, mixed = 0;
+  let taxed = 0, washed = 0, paid = 0, mixed = 0, lowered = 0;
   for (let run = 0; run < 400; run++) {
     const weights = Array.from({ length: 4 }, () => random(5) + 1), all = weights.reduce((a, b) => a + b);
     const targets = weights.map(w => w / all);
@@ -183,6 +223,7 @@ test('random portfolios: every plan obeys the rules and is not worse than no tra
         return { ...fund(`F${f}`, 1 + f % 3, lots.reduce((s, l) => s + l.value, 0), 0), lots };
       })) }));
     const losses = random(2) * some();
+    if (run % 2) accounts.filter(isTaxed).forEach((a, i) => a.sold = [true, false].map(short => ({ short, gain: ((run * 5 + i * 3 + short * 7) % 9 - 4) * 500 })));
     for (const mode of ['cash', 'rebalance', 'harvest', 'taxed']) {
       const plan = rebalance(targets, accounts, mode, losses);
       if (!plan) continue;
@@ -195,8 +236,10 @@ test('random portfolios: every plan obeys the rules and is not worse than no tra
       const rates = [...new Set(accounts.filter(isTaxed).map(a => `${shortRateOf(a)} ${rateOf(a)}`))];
       let tax = plan.tax;
       if (rates.length === 1) {
-        const [S, L] = rates[0].split(' ');
-        tax = lawTax(result(true), result(false), losses, S / 100, L / 100);
+        const [S, L] = rates[0].split(' '), year = short => accounts.flatMap(a => a.sold ?? []).filter(s => s.short === short).reduce((s, l) => s + l.gain, 0);
+        const law = (short, long) => lawTax(short, long, losses, S / 100, L / 100);
+        tax = law(year(true) + result(true), year(false) + result(false)) - law(year(true), year(false));
+        lowered += tax < -1;
         assert.ok(Math.abs(plan.tax - tax) < 1, `tax in run ${run}: ${plan.tax}, not ${tax}`);
         mixed += result(true) > 1 && result(false) < -1 && tax > 1;
       }
@@ -210,7 +253,7 @@ test('random portfolios: every plan obeys the rules and is not worse than no tra
       washed += plan.kept.size > 0;
     }
   }
-  assert.ok(taxed > 50 && washed > 5 && paid > 20 && mixed > 5, `too few cases: ${taxed} with a loss sale, ${washed} with a wash sale, ${paid} with a tax, ${mixed} with a short-term gain and a long-term loss`);
+  assert.ok(taxed > 50 && washed > 5 && paid > 20 && mixed > 5 && lowered > 20, `too few cases: ${taxed} with a loss sale, ${washed} with a wash sale, ${paid} with a tax, ${mixed} with a short-term gain and a long-term loss, ${lowered} with a lower tax`);
 });
 
 test('IBKR activity statement', () => {
@@ -240,11 +283,48 @@ test('Robinhood activity report', () => {
     '"11/23/2026","","","VTI","Vanguard\nDividend Reinvestment","Buy","1","$290.00","($290.00)"', '"9/3/2026","","","NEW","Referral","REC","1","",""',
     '"2/3/2026","","","VTI","Vanguard","Buy","2","$1,000.00","-$2,000.00"', '"2/2/2026","","","OLD","Old fund","Sell","1","$9.00","$9.00"',
     '"","","","","","","","",""', '"","The data provided is for informational purposes only."'].join('\n'));
-  assert.deepEqual(a.funds, { VTI: [{ date: '2026-02-03', shares: 0.5, value: null, cost: 500 }, { date: '2026-11-23', shares: 1, value: null, cost: 290 }] });
+  // Sold: 1.5 shares for 450 that cost 1500. The share bought two days before replaces one of them.
+  // Its cost gets the loss of 700, and its date moves back by 295 days.
+  assert.deepEqual(a.funds, { VTI: [{ date: '2026-02-03', shares: 0.5, value: null, cost: 500 }, { date: '2026-02-01', shares: 1, value: null, cost: 990 }] });
+  assert.deepEqual(a.sold, [{ date: '2026-11-25', gain: -350, short: true, fund: 'VTI' }]);
   assert.deepEqual(a.bought, { VTI: '2026-11-23' });
-  assert.match(a.notes.join(), /OLD is not imported.*REC/s);
+  assert.match(a.notes.join(), /REC.*OLD is not imported/s);
   const two = readFile('Activity Date,Instrument,Trans Code,Quantity,Amount,Account Type\n1/2/2026,A,Buy,1,($5),Individual\n1/2/2026,A,Buy,2,($9),Roth IRA');
   assert.deepEqual(two.map(a => [a.id, a.name, a.funds.A[0].shares]), [['Robinhood Roth IRA', 'Robinhood Roth IRA', 2], ['Robinhood Individual', 'Robinhood Individual', 1]]);
+});
+
+// The result of a list of trades: the open purchases, then the sales.
+const history = (...lines) => {
+  const [a] = readFile(['Account,Action,Date,Symbol,Shares,Amount,Current price', ...lines.map(l => `Main,${l}`)].join('\n')), r = v => v === null ? v : +v.toFixed(4);
+  return [Object.fromEntries(Object.entries(a.funds).map(([fund, lots]) => [fund, lots.map(l => [l.date, r(l.shares), r(l.cost)])])), a.sold.map(s => [s.date, s.fund, r(s.gain), s.short]), a.notes.join()];
+};
+
+test('a history of buys and sells: the oldest purchase goes first', () => {
+  assert.deepEqual(history('Sell,2026-02-01,VTI,15,3000', 'Buy,1/31/2025,vti,10,1000', 'Buy,2025-02-01,VTI,10,1500', 'Buy,,Bond fund,3,'),
+    [{ 'Bond fund': [[null, 3, null]], VTI: [['2025-02-01', 5, 750]] }, [['2026-02-01', 'VTI', 1000, false], ['2026-02-01', 'VTI', 250, true]], '']);
+  const [a] = readFile('account,action,date,symbol,shares,amount,current price\nMain,Buy,2025-01-02,VTI,2,100,60\nMain,Buy,2025-01-03,VTI,1,55,\nMain,Buy,2025-01-03,VT,1,55,\n,,,,,\nMain,Cash,,,,"1,000"\nMain,Cash,,,,-1');
+  assert.deepEqual([a.id, a.name, a.cash, a.funds.VTI.map(l => l.value), a.funds.VT[0].value, a.bought], ['Main', 'Main', 999, [120, 60], null, { VTI: '2025-01-03', VT: '2025-01-03' }]);
+  assert.match(history('Sell,2026-01-02,VTI,1,100')[2], /VTI is not imported: the file has more sales than buys/);
+  assert.match(history('Buy,2026-01-02,VTI,1,', 'Sell,2026-01-03,VTI,1,100')[2], /no amount/);
+  for (const line of ['Bought,2026-01-02,VTI,1,1', 'Sell,,VTI,1,1', 'Buy,2026-13-02,VTI,1,1', 'Buy,2026-01-02,VTI,,1', 'Buy,2026-01-02,,1,1', 'Cash,,,,']) assert.throws(() => history('Buy,2026-01-02,VTI,1,1', line), /line 3 is not clear/, line);
+});
+
+test('a wash sale in the history moves the loss to the new shares', () => {
+  // Publication 550, example 1: 100 shares for 1000, sold for 750, and 100 bought for 800 within 30 days.
+  const buy = ['Buy,2025-09-24,X,100,1000'];
+  assert.deepEqual(history(...buy, 'Sell,2025-12-19,X,100,750', 'Buy,2025-12-26,X,100,800'), [{ X: [['2025-10-01', 100, 1050]] }, [['2025-12-19', 'X', 0, true]], '']);
+  // Example 2: 75 bought and 100 sold, so the loss on 25 counts.
+  assert.deepEqual(history(...buy, 'Buy,2025-12-01,X,75,600', 'Sell,2025-12-19,X,100,750'), [{ X: [['2025-09-06', 75, 787.5]] }, [['2025-12-19', 'X', -62.5, true]], '']);
+  // More bought than sold: only as many shares as the sale had take the loss.
+  assert.deepEqual(history(...buy, 'Sell,2025-12-19,X,50,375', 'Buy,2025-12-26,X,80,800'), [{ X: [['2025-09-24', 50, 500], ['2025-10-01', 50, 625], ['2025-12-26', 30, 300]] }, [['2025-12-19', 'X', 0, true]], '']);
+  // The 30th day counts and the 31st does not, before and after the sale.
+  const gains = (...lines) => history(...lines)[1].map(s => s[2]);
+  assert.deepEqual(['2025-11-19', '2025-11-18', '2026-01-18', '2026-01-19'].map(day => gains(...buy, 'Sell,2025-12-19,X,100,750', `Buy,${day},X,100,800`)), [[0], [-250], [0], [-250]]);
+  // One purchase replaces the shares of one sale only, and not its own rest (Revenue Ruling 56-602).
+  // A gain is never moved.
+  assert.deepEqual(gains(...buy, 'Sell,2025-12-01,X,50,375', 'Sell,2025-12-02,X,50,375', 'Buy,2025-12-10,X,60,480'), [0, -100]);
+  assert.deepEqual(gains('Buy,2025-12-01,X,100,1000', 'Sell,2025-12-10,X,50,375'), [-125]);
+  assert.deepEqual(gains(...buy, 'Sell,2025-12-01,X,50,900', 'Buy,2025-12-10,X,60,480'), [400]);
 });
 
 test('TIAA Quicken file, with and without closing tags', () => {
@@ -281,6 +361,32 @@ test('IBKR Flex Query, as XML and as CSV', () => {
     '"U1","USD","1","STK","VTI","20261229","2","600","400","SUMMARY",""', '"U2","USD","1","STK","VTI","20261229","1","300","250","LOT","20260401;100900"', '"ClientAccountID","CurrencyPrimary","EndingCash"', '"U1","BASE_SUMMARY","7"'),
   [['IBKR U1', 7, { VTI: [[null, 2, 600, 400]] }], ['IBKR U2', null, { VTI: [['2026-04-01', 1, 300, 250]] }]].map(([name, ...rest]) => [name.replace(' ', ' …'), ...rest]));
   assert.throws(() => readFile(xml(lines.slice(-1))), /Add the section "Open Positions"/);
+});
+
+test('the sales in the files of IBKR', () => {
+  const head = ['Statement,Header,Field Name,Field Value', 'Statement,Data,Period,"January 1, 2026 - May 15, 2026"', 'Account Information,Header,Field Name,Field Value', 'Account Information,Data,Account,U0001234',
+    'Realized & Unrealized Performance Summary,Header,Asset Category,Symbol,Cost Adj.,Realized S/T Profit,Realized S/T Loss,Realized L/T Profit,Realized L/T Loss,Realized Total',
+    ...['VTI,0,0,0,90,0,90', 'VT,0,20,-50,70,0,40', 'BND,0,0,-9,0,0,-9'].map(r => `Realized & Unrealized Performance Summary,Data,Stocks,${r}`), 'Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,Realized P/L,Code'];
+  const line = (level, symbol, date, quantity, result, code, kind = 'Stocks,USD') => `Trades,Data,${level},${kind},${symbol},"${date}, 10:00:00",${quantity},1,${result},${code}`;
+  const sales = (...lines) => { const [a] = readFile([...head, ...lines].join('\n')); return [a.sold?.map(s => [s.date, s.fund, s.gain, s.short]), a.notes.join()]; };
+  assert.deepEqual(sales(), [undefined, '']);
+  // Closed lots win over the summary. The other fund and the option have no part in it.
+  assert.deepEqual(sales(line('Order', 'VTI', '2026-02-03', 5, 0, 'O'), line('Order', 'VTI', '2026-03-04', -5, 60, 'C'), line('Trade', 'VTI', '2026-03-04', -5, 60, 'C'), line('ClosedLot', 'VTI', '2020-01-02', 3, 70, 'LT'), line('ClosedLot', 'VTI', '2026-02-03', 2, -10, 'ST'),
+    line('Order', 'VTI C', '2026-03-05', -1, 99, 'C', 'Equity and Index Options,USD'), line('Order', 'SAP', '2026-03-05', -1, 99, 'C', 'Stocks,EUR')), [[['2026-03-04', 'VTI', 70, false], ['2026-03-04', 'VTI', -10, true]], '']);
+  assert.deepEqual(sales(line('Order', 'VTI', '2026-03-04', -5, 60, 'C'), line('Order', 'VTI', '2026-03-05', -5, 30, 'C'), line('Order', 'VT', '2026-03-04', -5, 60, 'C'), line('Order', 'VT', '2026-03-09', -5, -20, 'C'), line('Order', 'BND', '2026-04-04', -5, -9, 'C')),
+    [[['2026-03-04', 'VTI', 60, false], ['2026-03-05', 'VTI', 30, false], ['2026-03-09', 'VT', -30, true], ['2026-03-09', 'VT', 70, false], ['2026-04-04', 'BND', -9, true]], '']);
+  const [[, unknown], note] = sales(line('ClosedLot', 'VTI', '2020-01-02', 3, 70, 'LT'), line('Order', 'BND', '2026-04-04', -5, -9, 'C'), line('Order', 'NEW', '2026-04-04', -5, 7, 'C'));
+  assert.deepEqual([unknown, /closed lots of VTI/.test(note), /the sales of NEW were short-term/.test(note)], [['2026-04-04', 'NEW', 7, true], true, true]);
+  head[1] = 'Statement,Data,Period,"March 19, 2026 - April 15, 2026"';
+  assert.match(sales()[1], /starts on 2026-03-19/);
+
+  const flex = (...lines) => readFile(`<FlexQueryResponse><OpenPosition accountId="U1" currency="USD" assetCategory="STK" symbol="VTI" position="1" positionValue="9" costBasisMoney="5" levelOfDetail="SUMMARY" />${lines.join('')}</FlexQueryResponse>`)[0];
+  const row = (tag, level, symbol, gain, more) => `<${tag} accountId="U1" currency="USD" assetCategory="STK" symbol="${symbol}" levelOfDetail="${level}" fifoPnlRealized="${gain}" ${more} />`;
+  const a = flex(row('Trade', 'EXECUTION', 'VTI', -25, 'buySell="SELL" tradeDate="20260304"'), row('Lot', 'CLOSED_LOT', 'VTI', -30, 'tradeDate="20260304" buySell="SELL" notes="ST"'), row('WashSale', 'WASH_SALE', 'VTI', 12.5, 'notes="ST;W"'), row('Lot', 'CLOSED_LOT', 'VTI', 5, 'tradeDate="2026-03-04;10:00:00" notes="LT"'),
+    row('Trade', 'EXECUTION', 'BRK B', 8, 'buySell="SELL" tradeDate="20260305"'));
+  assert.deepEqual(a.sold.map(s => [s.date, s.fund, s.gain, s.short]), [['2026-03-04', 'VTI', -30, true], ['2026-03-04', 'VTI', 12.5, true], ['2026-03-04', 'VTI', 5, false], ['2026-03-05', 'BRK.B', 8, true]]);
+  assert.match(a.notes.join(), /the sales of BRK\.B were short-term/);
+  assert.equal(flex().sold, undefined);
 });
 
 test('lists of positions from US brokers', () => {
@@ -337,7 +443,7 @@ test('a holding keeps its lots only if every cost is known', () => {
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
   const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', homeOnly: true, known: { G: 1, H: null }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100 }],
-    accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, notes: ['n'], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] },
+    accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, notes: ['n'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] },
       holdings: [{ fund: 'F', cls: 1, value: 3, cost: 2, lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
   assert.deepEqual(readSaved(JSON.stringify(state)), state);
   for (const cls of [[60, 40], [null, 100], []]) {
@@ -347,7 +453,7 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
   }
   const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.band = '1', s => s.home = 'Atlantis', s => s.home = null, s => s.homeOnly = 'yes', s => s.classes[1].target = 'a', s => s.accounts = {},
     s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].rate = '5', s => s.accounts[0].short = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.accounts[0].holdings[0].cls = ['60', 40], s => s.accounts[0].holdings[0].cls = [50, 25, 25], s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
-    s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], s => s.accounts[0].wait.X = [{}], s => s.accounts[0].holdings[1] = null];
+    s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], ...[null, { date: '1/2/26' }, { gain: '3' }, { short: null }, { fund: 1 }].map(wrong => s => s.accounts[0].sold = [wrong && { ...s.accounts[0].sold[0], ...wrong }]), s => s.accounts[0].wait.X = [{}], s => s.accounts[0].holdings[1] = null];
   for (const change of damage) {
     const bad = structuredClone(state);
     change(bad);
@@ -507,6 +613,8 @@ test('the last empty percentage gets what the others leave', () => {
 test('a net loss lowers up to $3,000 of other income, after the past losses', () => {
   const accounts = [{ type: 'ira' }, { type: 'taxable' }, { type: 'taxable', short: 32 }], one = accounts.slice(0, 2);
   assert.deepEqual([[1000, 0], [5000, 0], [1000, 2500], [1000, 4000], [0, 0]].map(([loss, past]) => taxSaved(loss, past, one)), [240, 720, 120, 0, 0]);
+  // A net gain of this year takes its part of the loss first.
+  assert.deepEqual([[1000, -400], [1000, -1000], [5000, -1000]].map(([loss, past]) => taxSaved(loss, past, one)), [144, 0, 720]);
   assert.deepEqual([taxSaved(1000, 0, accounts), taxSaved(1000, 0, [{ type: 'ira' }]), taxSaved(1000, 0, [])], [320, 0, 0]);
 });
 

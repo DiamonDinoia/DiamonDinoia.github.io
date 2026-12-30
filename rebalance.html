@@ -230,7 +230,7 @@
                 <input type="number" id="band" min="0" step="any" placeholder="0"></label>
               <label>Losses you can still use ($)
                 <input type="number" id="losses" min="0" step="any" placeholder="0">
-                <small>Net losses from past years, or from sales this year, that no gain has used yet. The plan can take gains up to this amount without tax.</small></label>
+                <small>Net losses from past years that no gain has used yet. Add the net loss of this year only if your files do not show those sales. The plan can take gains up to this amount without tax.</small></label>
               <label class="check"><input type="checkbox" id="home-only"> Buy international stocks only in taxable accounts</label>
               <small>There you can often get the foreign tax on dividends back. In an IRA, a 401(k) or an HSA you cannot.</small>
               <label>Home country (the taxes stay US taxes)
@@ -269,11 +269,11 @@
           <details><summary>Taxes to watch for</summary><div>
             <ul>
               <li>Purchases: if you do not choose, the sale counts for <a href="https://www.irs.gov/publications/p550">the first shares you bought</a>, and these often have the largest gain. Choose the purchases when you place the order. Brokers call them tax lots, and <a href="https://robinhood.com/us/en/support/articles/tax-lots/">Robinhood shows them on the sell screen</a>.</li>
-              <li>Wash sale: you cannot deduct a loss if you buy the same fund, or a substantially identical one, <a href="https://www.irs.gov/publications/p550">within 30 days before or after the sale</a>. A buy by your spouse counts too. After a buy in an IRA <a href="https://www.irs.gov/pub/irs-drop/rr-08-05.pdf">the loss is gone for good</a>.</li>
-              <li>Losses first lower your gains, and then <a href="https://www.irs.gov/taxtopics/tc409">up to $3,000 a year of other income</a> ($1,500 if you are married and file separately). The rest moves to the next years. The plan shows what this saves at your short-term rate, as if you had no other gains this year. The funds you buy instead have a lower cost, so a later sale can bring some of that tax back.</li>
+              <li>Wash sale: you cannot deduct a loss if you buy the same fund, or a substantially identical one, <a href="https://www.irs.gov/publications/p550">within 30 days before or after the sale</a>. A buy by your spouse counts too. After a buy in an IRA <a href="https://www.irs.gov/pub/irs-drop/rr-08-05.pdf">the loss is gone for good</a>. In a list of buys and sales, the page finds the wash sales inside one account, and moves the loss to the new shares. It does not find the ones between two accounts.</li>
+              <li>Losses first lower your gains, and then <a href="https://www.irs.gov/taxtopics/tc409">up to $3,000 a year of other income</a> ($1,500 if you are married and file separately). The rest moves to the next years. The plan counts the sales of this year that your files show, and takes your short-term rate for the part that lowers other income. The funds you buy instead have a lower cost, so a later sale can bring some of that tax back.</li>
               <li>Losses you can still use: if you type them in "More options", the plan can take gains up to that amount without tax. Losses that it uses cannot lower your other income.</li>
               <li>Tax rates: <a href="https://www.irs.gov/taxtopics/tc409">the federal rate on long-term gains</a> is 0%, 15% or 20%, and it depends on your income. Short-term gains are taxed like your other income. Add <a href="https://www.irs.gov/taxtopics/tc559">3.8% if your income is high</a>, and the rate of your state.</li>
-              <li>The 0% rate ends at an income limit, and the gains count as income. The plan does not know that limit, or the gains you already took this year. If you type 0% for a taxable account, check that the gains stay below it.</li>
+              <li>The 0% rate ends at an income limit, and the gains count as income. The plan does not know that limit. If you type 0% for a taxable account, check that the gains stay below it.</li>
               <li>California <a href="https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html">taxes the gains inside an HSA</a>. If you live there, type your state rate for the HSA.</li>
               <li>Other countries take a tax from the dividends of their companies. In a taxable account you can often <a href="https://www.irs.gov/publications/p514">get it back as a tax credit</a>. In an IRA, a 401(k) or an HSA <a href="https://www.schwab.com/learn/story/claiming-foreign-taxes-credit-or-deduction">you cannot</a>. If you check the box in "More options", those accounts buy only US stocks and the classes that are not stocks.</li>
               <li>International stocks that are already there go only if the plan stays as close to your target and sells no more in taxable accounts. "Global" funds stay allowed everywhere, because they also hold US stocks. A fund passes the credit on to you only if <a href="https://www.law.cornell.edu/uscode/text/26/853">more than half of it is abroad</a>, and most funds of the whole world are below that.</li>
@@ -289,8 +289,8 @@
               <li>A fund can mix classes. Each dollar of it counts in its classes by the percentages you type, so one trade of that fund moves all of them.</li>
               <li>A fund without a list of purchases counts as one long-term purchase. A fund without a cost stays where it is.</li>
               <li>Each account has its tax rates. If you leave them empty, a taxable account has 15% for long-term and 24% for short-term gains, and an IRA, a 401(k) or an HSA has 0%. An account at 0% is tax free: the plan sells there without a look at the cost, and it harvests no losses there.</li>
-              <li>The gains and losses of a year count together. Short-term losses first lower short-term gains, long-term losses first lower long-term gains, and what is left of one lowers the other. A loss does not lower a gain in another account that has higher rates.</li>
-              <li>In your taxed accounts together, the gains never exceed the losses, unless you allow sales where tax is due. Then the plan first comes as close to your target as it can, and then makes the tax as small as possible. A small step closer can cost a lot of tax, so compare it with the plan without tax.</li>
+              <li>The gains and losses of a year count together, also the ones of the sales you already made. Short-term losses first lower short-term gains, long-term losses first lower long-term gains, and what is left of one lowers the other. A loss does not lower a gain in another account that has higher rates.</li>
+              <li>In your taxed accounts together, the plan never adds to the tax of the year, unless you allow sales where tax is due. Then the plan first comes as close to your target as it can, and then makes the tax as small as possible. A small step closer can cost a lot of tax, so compare it with the plan without tax.</li>
               <li>A 401(k) or an HSA buys only the funds you list in it, so add the other funds of its menu with a value of 0.</li>
               <li>The plan is in dollars. <a href="https://www.interactivebrokers.com/en/trading/fractional-trading.php">IBKR</a> and <a href="https://robinhood.com/us/en/support/articles/fractional-shares/">Robinhood</a> can trade parts of a share for many stocks and ETFs. The plan does not count trading fees. For whole shares, round the sales at a gain down, the sales at a loss up, and the buys down to the cash you have. Then there is still no tax.</li>
               <li>A dollar in a traditional IRA or 401(k) counts as a full dollar, although you pay income tax when you take it out.</li>
@@ -318,7 +318,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, taxSaved, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, COUNTRIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=8';
+    import { rebalance, readFile, readSaved, holding, priced, longFrom, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, COUNTRIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=9';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -498,7 +498,7 @@
       const options = [['', 'pick a class'], ...state.classes.map((c, i) => [i, c.name]), ['mix', 'a mix, in %']];
       const held = a.holdings.map((h, i) => drawHolding(h, options, () => { a.holdings.splice(i, 1); edited(); draw(); }));
       const two = TYPES[a.type].short, short = amount(a, 'short', 'Tax on short-term gains in %');
-      const name = el('b'), about = el('small'), value = el('span'), rates = el('summary');
+      const name = el('b'), about = el('small'), value = el('span'), rates = el('summary'), sales = el('p', { className: 'said' });
       const refresh = () => {
         const funds = a.holdings.filter(h => h.fund || h.value).length;
         name.textContent = a.name || 'Account';
@@ -506,6 +506,8 @@
         value.textContent = dollars(worth(a));
         rates.textContent = `Tax on gains: ${two ? `${rateOf(a)}% long-term, ${shortRateOf(a)}% short-term` : `${rateOf(a)}%`}`;
         short.placeholder = shortRateOf({ ...a, short: null });
+        const [long, brief] = [false, true].map(kind => soldThisYear(a, today()).filter(s => s.short === kind));
+        sales.textContent = long.length + brief.length ? `Sales in ${today().slice(0, 4)}: long-term ${result(total(long, s => s.gain))}, short-term ${result(total(brief, s => s.gain))}. They count for the tax.` : '';
         box.classList.toggle('untaxed', !isTaxed(a));
         held.forEach(h => h.refresh());
       };
@@ -515,7 +517,7 @@
           label('Cash ($)', amount(a, 'cash', 'Cash in dollars'))),
         el('details', { className: 'rates' }, rates, el('div', { className: 'top' },
           label(two ? 'Long-term tax (%)' : 'Tax on gains (%)', amount(a, 'rate', two ? 'Tax on long-term gains in %' : 'Tax on gains in %', String(TYPES[a.type].rate))),
-          two && label('Short-term tax (%)', short))),
+          two && label('Short-term tax (%)', short))), sales,
         ...held.map(h => h.row),
         ...Object.entries(a.wait ?? {}).map(([name, bought]) => {
           const price = el('input', { type: 'number', min: 0, step: 'any' });
@@ -690,7 +692,7 @@
         const menu = TYPES[a.type].menu ? a.holdings.filter(h => h.fund && !f.funds[h.fund]).map(h => ({ ...h, value: 0 })) : [];
         // The classes stay known after the old holdings go.
         state.known = { ...state.known, ...Object.fromEntries(a.holdings.filter(h => h.cls !== null).map(h => [h.fund, h.cls])) };
-        Object.assign(a, { id: f.id, cash: f.cash ?? a.cash, bought: f.bought, notes: f.notes, holdings: [...fresh, ...menu],
+        Object.assign(a, { id: f.id, cash: f.cash ?? a.cash, bought: f.bought, sold: f.sold ?? a.sold, notes: f.notes, holdings: [...fresh, ...menu],
           wait: Object.fromEntries(entries.filter(e => !known.includes(e))) });
         if (f.cash === null) a.notes.push('The file does not show the cash, so type it in.');
       }
@@ -750,7 +752,9 @@
       return trade('Buy', b.amount, b.fund ?? (!mine ? `any ${name} fund${not}` : mine.length ? `${list(mine, 'disjunction')} (${name})` : `anything you want in ${name}${not}`));
     }
 
-    const savedBy = plan => taxSaved(Math.max(0, -plan.gain), state.losses ?? 0, state.accounts);
+    // The losses that no gain has used yet, below 0 if the sales of this year have a net gain.
+    const past = () => (state.losses ?? 0) - total(state.accounts.flatMap(a => soldThisYear(a, today())), s => s.gain);
+    const savedBy = plan => Math.max(0, -plan.tax) + taxSaved(Math.max(0, -plan.gain), past(), state.accounts);
     function taxLines(plan) {
       const lots = plan.sells.filter(s => s.taxed && !s.cash).flatMap(s => s.lots);
       const [long, short] = [false, true].map(kind => total(lots.filter(l => !!l.short === kind), l => l.gain));
@@ -759,12 +763,13 @@
         lots.length && `Long-term, the sales have ${result(long)}. Short-term, they have ${result(short)}.`].filter(Boolean);
     }
 
-    function warnings(plan, accounts) {
+    function warnings(plan, accounts, barred, more) {
       const out = [], sold = [...new Set(plan.sells.filter(s => s.loss > 0.005).map(s => s.fund))];
       const net = -plan.gain;
       if (net >= 0.5) out.push(`The net loss is ${dollars(net)}. It first lowers your other gains, then up to $3,000 of other income a year. The rest moves to the next years.`);
-      if (net <= -0.5) out.push(`The net gain is ${dollars(-net)}${plan.tax < 0.5 && state.losses >= -net - 0.5 ? ', and it uses that much of the losses you typed in' : ''}.`);
+      if (net <= -0.5) out.push(`The net gain is ${dollars(-net)}${plan.tax < 0.5 && past() >= -net - 0.5 ? ', and it uses that much of the losses you already have' : ''}.`);
       if (sold.length) out.push(`Wash sale: for 30 days before and after the sale, do not buy ${list(sold)} or a substantially identical fund in any account. Turn off its dividend reinvestment too.`);
+      for (const [name, date] of Object.entries(barred)) out.push(`Do not buy ${name} in any account before ${day(date)}. You sold it at a loss, and a purchase before that day is a wash sale.`);
       for (const name of sold) {
         const date = accounts.flatMap(a => [a.bought?.[name], ...a.holdings.filter(h => h.fund === name).flatMap(h => (h.lots ?? []).map(l => l.date))]).map(d => d ?? '').sort().at(-1);
         const clear = date && new Date(Date.parse(date) + 31 * 864e5).toISOString().slice(0, 10);
@@ -773,8 +778,9 @@
       if (plan.kept.size) out.push(`${list([...plan.kept])} stays at a loss, because another account can only buy that fund and the sale would be a wash sale.`);
       const losses = total(accounts.filter(isTaxed).flatMap(a => a.holdings).flatMap(h => h.lots ?? (h.cost === null ? [] : [h])), l => Math.max(0, l.cost - l.value));
       const used = total(plan.sells, s => s.loss);
-      const [now, all] = [0, losses - used].map(l => taxSaved(Math.max(0, l - plan.gain), state.losses ?? 0, accounts)), more = all - now;
-      if (state.mode !== 'harvest' && losses - used >= 1) out.push(`Your taxable accounts still have ${dollars(losses - used)} of losses that this plan does not use.${more >= 0.5 ? ` They can save you up to ${dollars(more)} of tax this year.` : ''} Choose "Also sell losses" to see how to use them.`);
+      if (state.mode !== 'harvest' && losses - used >= 1) out.push(`Your taxable accounts still have ${dollars(losses - used)} of losses that this plan does not use.${more >= 0.5 ? ` With "Also sell losses", your tax of this year is up to ${dollars(more)} lower.` : ' Choose "Also sell losses" to see how to use them.'}`);
+      const unknown = accounts.filter(a => isTaxed(a) && !a.known);
+      if (unknown.length && ['harvest', 'taxed'].includes(state.mode)) out.push(`If you sold something this year in ${list(unknown.map(a => a.name || 'your account'))}, the tax here is not complete. Import a file with all the buys and sales.`);
       return out;
     }
 
@@ -783,7 +789,7 @@
       const saved = plan ? savedBy(plan) : 0, part = v => plan ? percent(v) : '–';
       const figure = (name, value) => el('div', null, el('dt', null, name), el('dd', null, value));
       $('figures').replaceChildren(figure('Total', dollars(total(state.accounts, worth))), figure('In the wrong class now', part(plan?.driftBefore)), figure('In the wrong class after the trades', part(plan?.driftAfter)),
-        figure(saved >= 0.5 ? 'Tax saved this year' : 'Tax on the trades', plan ? dollars(saved >= 0.5 ? saved : plan.tax) : '–'));
+        figure(saved >= 0.5 ? 'Tax saved this year' : 'Tax on the trades', plan ? dollars(saved >= 0.5 ? saved : Math.max(0, plan.tax)) : '–'));
       // After a change the rows can still be those of the old classes.
       [...$('classes').children].slice(0, state.classes.length).forEach((row, i) => {
         const cell = v => plan ? [percent(v[i] / plan.total), el('small', null, dollars(v[i]))] : ['–'];
@@ -799,19 +805,24 @@
       const stop = problems();
       if (stop.length) return $('plan').replaceChildren(...stop.map(t => el('p', { className: 'note' }, t)));
       // "vti" and "VTI" are one fund, or the plan would miss a wash sale.
-      const names = state.accounts.flatMap(a => a.holdings.map(h => h.fund));
-      const accounts = state.accounts.map(a => ({ ...a, cash: a.cash ?? 0, holdings: a.holdings.map(h => {
-        const held = { ...h, value: h.value ?? 0, cls: Array.isArray(h.cls) ? h.cls.map(v => (v ?? 0) / 100) : h.cls, fund: names.find(n => n.toLowerCase() === h.fund.toLowerCase()) };
+      const names = state.accounts.flatMap(a => a.holdings.map(h => h.fund)), one = fund => names.find(n => n.toLowerCase() === fund.toLowerCase()) ?? fund;
+      const barred = Object.fromEntries(Object.entries(barredFunds(state.accounts, today())).map(([fund, date]) => [one(fund), date]));
+      const accounts = state.accounts.map(a => ({ ...a, known: !!a.sold, sold: soldThisYear(a, today()), cash: a.cash ?? 0, holdings: a.holdings.map(h => {
+        const held = { ...h, value: h.value ?? 0, cls: Array.isArray(h.cls) ? h.cls.map(v => (v ?? 0) / 100) : h.cls, fund: one(h.fund) };
         return { ...held, lots: h.lots && isTaxed(a) ? priced(held, today()) : undefined };
       }) }));
       let plan;
       const start = performance.now();
       const those = test => state.classes.flatMap((c, i) => test(c.name) ? [i] : []);
-      const solve = foreign => rebalance(targetsOf(state.classes).map(v => v / 100), accounts, state.mode, state.losses ?? 0, (state.band ?? 0) / 100, those(paysIncome), foreign);
-      let free;   // how close the plan comes without the rule for international stocks
+      const solve = (foreign, mode, held = accounts) => rebalance(targetsOf(state.classes).map(v => v / 100), held, mode, state.losses ?? 0, (state.band ?? 0) / 100, those(paysIncome), foreign, Object.keys(barred));
+      const foreign = state.homeOnly ? those(name => isForeign(name, state.home)) : [], due = plan => plan.tax - taxSaved(Math.max(0, -plan.gain), past(), accounts);
+      // Without a common fund, no wash sale links the accounts. The harvest is fast and saves no less.
+      const apart = accounts.map((a, k) => ({ ...a, holdings: a.holdings.map(h => ({ ...h, fund: `${h.fund} ${k}` })) }));
+      let free, more;   // how close the plan comes without the rule for international stocks, and the tax that a harvest saves
       try {
-        plan = solve(state.homeOnly ? those(name => isForeign(name, state.home)) : []);
-        free = state.homeOnly && plan.driftAfter >= 0.0005 ? solve([]).driftAfter : plan.driftAfter;
+        plan = solve(foreign, state.mode);
+        free = state.homeOnly && plan.driftAfter >= 0.0005 ? solve([], state.mode).driftAfter : plan.driftAfter;
+        more = state.mode === 'harvest' ? 0 : due(plan) - due(solve(foreign, 'harvest', apart));
       } catch (e) {
         console.error(e);
         return $('plan').replaceChildren(el('p', null, 'The solver found no plan for these numbers. Change one of them a little, for example the cash, and it tries again.'));
@@ -829,7 +840,7 @@
         ...(plan.driftAfter < 0.0005 || plan.within ? [] : [el('p', null, state.mode === 'cash' ? 'The cash alone cannot bring you closer.'
           : `No other trade brings you closer, because money stays in its account and the next sale would ${state.mode === 'taxed' ? 'be of a holding without a cost' : 'bring a taxable gain'} or need a fund that is not on the menu.`)]),
         ...(plan.driftAfter - free >= 0.0005 ? [el('p', null, `If every account could buy international stocks, ${percent(free)} of your money would be in the wrong class.`)] : []),
-        ...warnings(plan, accounts).map(t => el('p', { className: 'note' }, t)));
+        ...warnings(plan, accounts, barred, more).map(t => el('p', { className: 'note' }, t)));
     }
 
     $('classes').addEventListener('input', () => { $('split').textContent = ''; });
