@@ -14,12 +14,14 @@
     html { scroll-padding: 7rem 0; }   /* the tabs and the banner cover no field that has the focus */
     .editor-content, .article { max-width: none; }
     .editor { padding-top: 1rem; }
-    .article h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
+    .article h1 { font-size: 1.5rem; margin: 0; }
     .article h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
     .article h3 { font: 600 0.95rem var(--font-ui); color: var(--text-primary); margin: 1.25rem 0 0.25rem; }
     .article p, .help li { max-width: 44rem; }
     .article p { margin: 0.5rem 0; }
-    .article h1 + p { max-width: none; }
+    .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+    .head > div { display: flex; gap: 0.5rem; }
+    .head + p, .head + p + p { max-width: none; }
     .article small { display: block; font-size: 0.8rem; line-height: 1.4; color: var(--text-secondary); }
     .article :is(input, select) { width: 100%; height: 2.25rem; padding: 0.3rem 0.5rem; font: 0.9rem var(--font-ui); color: var(--text-primary); background: var(--editor); border: 1px solid var(--text-muted); border-radius: 4px; color-scheme: dark; }
     .article input:is([type=number], [type=date]) { font-family: var(--font-mono); }
@@ -31,14 +33,12 @@
     .article input:invalid { border-color: var(--orange); }
     .article :is(input, select, button, summary, a):focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
     .article button { font: 0.85rem var(--font-ui); min-height: 2.25rem; padding: 0.3rem 0.8rem; color: var(--text-primary); border-color: var(--text-muted); }
-    .article button.main { background: var(--blue); border-color: var(--blue); color: var(--border); font-weight: 600; }
     .article button.x { padding: 0; width: 2.25rem; border-color: transparent; color: var(--text-secondary); }
     .article button.x:hover { border-color: var(--red); color: var(--red); }
     .article label { font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); }
     .article summary { cursor: pointer; padding: 0.35rem 0; font-size: 0.9rem; color: var(--text-secondary); }
     .check { display: flex; gap: 0.6rem; align-items: center; min-height: 2rem; }
     .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.75rem 0; }
-    .buttons > a { margin-right: 0.5rem; }
     .buttons > p { margin: 0; }
     .note { font-size: 0.85rem; color: var(--orange); }
     .note:empty, .said:empty, .mix:empty, #split:empty, #abroad:empty, [hidden] { display: none !important; }
@@ -77,7 +77,6 @@
     .aim { display: flex; justify-content: flex-end; align-items: center; gap: 0.25rem; }
     .aim > input { width: 7.5rem; }
     .aim > :last-child { width: 5rem; text-align: left; }
-    .aim > span { padding-left: calc(0.5rem + 1px); }
     .want .buy > td { text-align: left; white-space: normal; border: 0; padding: 0 0 0.75rem 0.75rem; }
     .buy .pick { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 9rem) 2.75rem; gap: 0.5rem; align-items: end; margin: 0.35rem 0; }
     /* The arrow of a browser moves the name by some pixels, and each browser by its own number. */
@@ -86,10 +85,6 @@
     .kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
     .kind > select { flex: 1 1 auto; width: auto; max-width: 100%; field-sizing: content; }
     .kind > :is(select + select, select:disabled) { flex-grow: 0; }
-    .kind > span:first-child { padding-left: calc(0.5rem + 1px); }
-    .home { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-bottom: 0.75rem; }
-    .home > small { flex-basis: 100%; }
-    .home > select { width: auto; max-width: 100%; }
     .article #split { font-size: 0.85rem; }
 
     .row { display: grid; gap: 0.5rem; align-items: end; }
@@ -177,9 +172,8 @@
     .service { padding: 0.5rem 0; border-top: 1px solid var(--border); }
     .service > small { padding-left: 1.75rem; max-width: 44rem; }
     .service > .check { font-size: 0.95rem; color: var(--text-primary); }
-    #key-field { display: block; max-width: 30rem; margin: 0.5rem 0 0 1.75rem; }
+    #panel-settings .card > select { display: block; width: auto; max-width: 100%; margin: 0.25rem 0 0.75rem; }
     #rates > div { display: grid; grid-template-columns: 9rem 8rem minmax(0, 1fr); gap: 0.5rem; align-items: center; margin: 0.35rem 0; }
-    #currency { width: auto; }
 
     .help > details { border-top: 1px solid var(--border); }
     .help > details > summary { padding: 0.6rem 0; font-size: 1rem; color: var(--text-primary); }
@@ -189,7 +183,7 @@
 
     @media (min-width: 64rem) {
       .do { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); }
-      #panel-settings { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+      #panel-settings { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
     }
     @media (max-width: 40rem), (pointer: coarse) {
       #accounts { --name: 18rem; }
@@ -222,7 +216,6 @@
       .aim { justify-content: center; }
       .aim > input { width: auto; min-width: 0; flex: 1; }
       .aim > :last-child { width: auto; }
-      #key-field { margin-left: 0; }
       #rates > div { grid-template-columns: 1fr 1fr; }
       #rates small { grid-column: 1 / -1; }
     }
@@ -258,16 +251,17 @@
 
     <div class="editor-content">
       <article class="article">
-        <h1>Portfolio rebalancer (work in progress)</h1>
-        <p>The trades that bring you closest to your target without capital gains tax. For US accounts. Your numbers stay on your computer. Check them before you trade.</p>
-        <div class="buttons">
-          <button type="button" class="year-pill main" id="import">Import files</button>
-          <button type="button" class="year-pill" id="save">Save to a file</button>
-          <button type="button" class="year-pill" id="clear">Clear all</button>
-          <a href="#files">How to get the files, or fill in a sample</a>
-          <span id="example">These numbers are an example.</span>
-          <input type="file" id="file" accept=".csv,.qfx,.ofx,.xml,.json" multiple hidden>
+        <div class="head">
+          <h1>Portfolio rebalancer (work in progress)</h1>
+          <div>
+            <button type="button" class="year-pill" id="import" title="Add the files of your brokers, or a file that you saved here">Import</button>
+            <button type="button" class="year-pill" id="save" title="Save all the numbers to a file">Save</button>
+            <button type="button" class="year-pill" id="clear">Clear</button>
+          </div>
         </div>
+        <p>The trades that bring you closest to your target without capital gains tax. For US accounts. Your numbers stay on your computer. Check them before you trade.</p>
+        <p><span id="example">The accounts below are an example. Import your files, or press "Clear" and type your own.</span> <a href="#files">How to get the files, or fill in a sample</a></p>
+        <input type="file" id="file" accept=".csv,.qfx,.ofx,.xml,.json" multiple hidden>
         <p class="note" id="problem" role="alert"></p>
         <dl id="figures"></dl>
         <div class="note" id="todo" role="status"></div>
@@ -276,10 +270,7 @@
         <div id="tabs" role="tablist" aria-label="Parts of the page"></div>
         <div id="panels">
           <section id="panel-accounts">
-            <div class="buttons">
-              <button type="button" class="year-pill" id="get-prices">Get current prices</button>
-              <p class="said" id="prices" role="status"></p>
-            </div>
+            <p class="said" id="prices" role="status"></p>
             <div class="sheets">
               <div id="sheets" role="tablist" aria-label="Accounts"></div>
               <button type="button" class="year-pill" id="add-account">+ Add an account</button>
@@ -288,13 +279,8 @@
           </section>
 
           <section class="want" id="panel-allocation">
-            <div class="home">
-              <label for="home">Home country</label> <select id="home" aria-describedby="abroad"></select>
-              <small id="abroad"></small>
-            </div>
             <table>
               <thead><tr><th scope="col">Class</th><th scope="col">Now</th><th scope="col">Target</th><th scope="col">After</th><th scope="col">What to buy</th><th></th></tr></thead>
-              <tbody id="aside"></tbody>
               <tbody id="classes"></tbody>
             </table>
             <small id="total"></small>
@@ -328,6 +314,17 @@
           </div></section>
 
           <section id="panel-settings">
+            <div class="card">
+              <h2>Home country and currency</h2>
+              <label for="home">Home country</label>
+              <select id="home" aria-describedby="abroad"></select>
+              <p class="said" id="abroad" role="status"></p>
+              <label for="currency">Show totals, targets and trades in</label>
+              <select id="currency"></select>
+              <div id="rates"></div>
+              <p class="said" id="rates-said" role="status"></p>
+              <small>Each fund can have its own currency in the table of its account. Costs, gains, losses and taxes stay in US dollars, because the US tax counts in them.</small>
+            </div>
             <div class="card" id="services">
               <h2>Online services</h2>
               <p>This page works without them. Check the ones it may use. Each one sees your IP address and that the request comes from this site. None of them gets amounts, dates or account names.</p>
@@ -335,22 +332,10 @@
                 <small>Sends the tickers without a class, and what you type as a name.</small></div>
               <div class="service"><label class="check"><input type="checkbox" id="use-homes"> Home country of a company, from Wikidata</label>
                 <small>Sends the tickers of companies. It needs the box above, because Twelve Data tells what is a company.</small></div>
-              <div class="service"><label class="check"><input type="checkbox" id="use-prices"> Current prices, from Twelve Data</label>
-                <small>Sends the tickers and your key. The page then gets new prices each time you open it.</small>
-                <label id="key-field">Your Twelve Data key <input type="text" id="key" autocomplete="off" spellcheck="false" aria-describedby="about-key">
-                  <small id="about-key">The key is free. <a href="https://twelvedata.com/pricing">Make an account at Twelve Data</a> and copy the key here. It stays in this browser, and the file you save does not have it.</small></label></div>
+              <div class="service"><label class="check"><input type="checkbox" id="use-prices"> Current prices, from Strasmore</label>
+                <small>Sends your tickers once when you open the page, and each new ticker once. It has US stocks and ETFs, about 15 minutes late. It has no mutual funds and no money market funds, so type the prices of those.</small></div>
               <div class="service"><label class="check"><input type="checkbox" id="use-rates"> Exchange rates, from Frankfurter</label>
-                <small>Sends the names of your currencies. Frankfurter has the <a href="https://frankfurter.dev/methodology/">daily rates of central banks</a>.</small></div>
-            </div>
-            <div class="card">
-              <h2>Currency</h2>
-              <label for="currency">Show totals, targets and trades in</label> <select id="currency"></select>
-              <div id="rates"></div>
-              <div class="buttons">
-                <button type="button" class="year-pill" id="get-rates">Get the exchange rates</button>
-                <p class="said" id="rates-said" role="status"></p>
-              </div>
-              <small>Each fund can have its own currency in the table of its account. Costs, gains, losses and taxes stay in US dollars, because the US tax counts in them.</small>
+                <small>Sends the names of your currencies once when you open the page. Frankfurter has the <a href="https://frankfurter.dev/methodology/">daily rates of central banks</a>.</small></div>
             </div>
           </section>
 
@@ -375,25 +360,25 @@
               <li>Accounts: each account has its own sheet. Type in a cell, or copy cells from a spreadsheet and paste them. Enter goes to the next row, and adds one after the last row. If you type the shares and the price, the page fills in the value.</li>
               <li>Purchases: the button of a fund opens its list of purchases. The shares and the cost of the fund are then the sum of that list.</li>
               <li>Targets: each class has a percent or an amount of money. The page sets the amounts aside first, and the percentages share out the rest. Leave one percent empty, and it gets what the others leave.</li>
-              <li>Cash: type the least cash that you want to keep. With 0, the plan invests all of it.</li>
-              <li>Emergency fund: it is separate from your targets. The plan holds it in your taxable accounts, because money from an IRA or a 401(k) before the age of 59½ <a href="https://www.irs.gov/publications/p590b">generally costs an additional tax of 10%</a>. Choose bonds, or cash or a money market fund. Bonds can lose value when interest rates rise.</li>
+              <li>Cash: an amount of money here is your emergency fund. The plan sets it aside in your taxable accounts, because money from an IRA or a 401(k) before the age of 59½ <a href="https://www.irs.gov/publications/p590b">generally costs an additional tax of 10%</a>. Without a taxable account, it can be in any account. Choose cash or a money market fund, or bonds. Bonds can lose value when interest rates rise. With 0, the plan invests all your cash.</li>
+              <li>Cash in %: it is then a class like the others, and it can be in any account.</li>
               <li>Money market fund: give it the class "Cash". The plan counts it as cash, and may sell it if you hold more cash than you want.</li>
               <li>What to buy: press "Choose" next to a class and type one or more tickers. The plan then names the ticker and the number of shares. Without a ticker, it names the class.</li>
             </ul>
           </div></details>
           <details><summary>What the classes mean</summary><div>
             <p>"My picks" is for anything you want at a percent of its own, for example one company or a Bitcoin fund. Choose "My picks" as the class of these holdings in your accounts. The plan sells them if they grow above that percent, and buys more if they fall below it. The page never puts a fund there by itself.</p>
-            <p>A short name such as "US" or "AU" is one country. "International" is everything outside of the home country you choose above the table. "Global" is the whole world, your home country too.</p>
+            <p>A short name such as "US" or "AU" is one country. "International" is everything outside of the home country you choose in Settings. "Global" is the whole world, your home country too.</p>
             <p>The second list of a stock class is the size of the companies. Large, mid and small cap are about 73%, 18% and 9% of the market. If you have no mid cap class, a fund of the whole market counts its mid-size companies as large cap.</p>
             <p>"Split my stocks like the world market" keeps the total of your stock classes and shares it out the way the world market does: 63% US, 27% other developed markets, 10% emerging markets. It leaves the other classes alone. These are rounded shares of the FTSE Global All Cap index of November 2026.</p>
             <p>Developed and emerging follow <a href="https://www.lseg.com/content/dam/ftse-russell/en_us/documents/country-classification/ftse-country-classification-update-2026.pdf">the FTSE list of 2026</a>. MSCI differs: it counts South Korea and Poland as emerging, so an MSCI emerging markets fund holds them.</p>
           </div></details>
           <details><summary>How the page gets classes, prices and exchange rates</summary><div>
             <p>If a file has the name of an index fund, the page picks the class from that name, and nothing leaves your computer. If the name does not say the market or the size, you pick the class. The rest needs an online service that you check in Settings.</p>
-            <p>Twelve Data gets each ticker that has no class yet, and what you type as the name of a fund, to search for it. Wikidata gets the tickers of companies. They do not get amounts, dates or account names. Each service sees your IP address, and that the request comes from this site (privacy policies of <a href="https://twelvedata.com/privacy">Twelve Data</a> and <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikidata</a>).</p>
+            <p>Twelve Data gets each ticker that has no class yet, and what you type as the name of a fund, to search for it. Wikidata gets the tickers of companies, and Strasmore the tickers of the funds and stocks in dollars. They do not get amounts, dates or account names. Each service sees your IP address, and that the request comes from this site (privacy policies of <a href="https://twelvedata.com/privacy">Twelve Data</a>, <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikidata</a> and <a href="https://www.strasmore.com/privacy/">Strasmore</a>).</p>
             <p>Twelve Data answers with the name of the fund, and this page picks the class from the name. If an index fund is in several of your classes, the page fills in a mix by market size. Wikidata answers with the home country of a company, and the company goes to the class that has that country. The plan waits until you say that the classes are right. Look at each one: a company with its home abroad can still be in US index funds, for example Accenture.</p>
             <p>They do not tell the exact percentages of a fund that mixes classes. The web page of the fund shows them. For a fund that does not follow an index, choose "a mix, in %" as its class and type them. You also pick the class of a money market fund.</p>
-            <p>Prices need your own key from Twelve Data. The free plan has <a href="https://twelvedata.com/pricing">8 prices a minute and 800 a day</a>. The page asks for each ticker whose number of shares it knows, and waits a minute after each 8 prices. If Twelve Data has no price for a fund, type it.</p>
+            <p>Prices come from the public demo of <a href="https://www.strasmore.com/">Strasmore</a>, which needs no key. It answers 30 questions a day. The page asks one question for all your tickers when you open it, and one for each ticker you add. During the day you get the last price of the regular market hours, about 15 minutes late, and at other times the last closing price. A price that you typed is replaced only by one of a newer day, or when you open the page again. If Strasmore has no price for a fund, type it.</p>
             <p>A price without a day, or one that is older than 7 days, is marked in the table, and the plan warns about it. A file has the prices of the day it ends.</p>
             <p>Exchange rates come from <a href="https://frankfurter.dev/">Frankfurter</a>, which collects the daily rates of central banks. It gets only the names of the currencies. Your broker uses its own rate for a trade.</p>
           </div></details>
@@ -412,7 +397,7 @@
           </div></details>
           <details><summary>How the plan works</summary><div>
             <ul>
-              <li>The page solves a linear program. First it fills the cash you want to keep and the emergency fund. Then it sells foreign funds in the accounts that may not hold them, if you checked that box. Then it makes the share of your money in the wrong class as small as possible. If many plans do that, it takes the one that leaves the smallest relative miss in each class, and then the one with the smallest sales. If there is still a choice, it buys bonds and real estate funds outside of your taxable accounts, because their income is taxed there each year. The solver is a small simplex method in JavaScript.</li>
+              <li>The page solves a linear program. First it fills the money you want to keep for emergencies. Then it sells foreign funds in the accounts that may not hold them, if you checked that box. Then it makes the share of your money in the wrong class as small as possible. If many plans do that, it takes the one that leaves the smallest relative miss in each class, and then the one with the smallest sales. If there is still a choice, it buys bonds and real estate funds outside of your taxable accounts, because their income is taxed there each year. The solver is a small simplex method in JavaScript.</li>
               <li>With tax-loss harvesting, the plan comes as close to your target as the plan without it. Then it makes the net loss as large as it can.</li>
               <li>If you type a limit in points, the page first tries the cash alone. If that leaves each class within the limit, it stops there and sells nothing. With a limit of 5, a target of 30% is fine between 25% and 35%.</li>
               <li>Money never moves from one account to another.</li>
@@ -428,8 +413,8 @@
             </ul>
           </div></details>
           <details><summary>Privacy, saving and cookies</summary><div>
-            <p>This page runs only on your computer. It sends your amounts nowhere, and there is no account and no backup. It sends tickers, names of funds and names of currencies to an online service only if you check its box in Settings. The key for the prices goes only to Twelve Data. If you allow it, this browser saves the numbers and the key for your next visit. "Clear all" deletes them.</p>
-            <p>You can also save by hand: "Save to a file" puts all your numbers in one file, also the account numbers from the files of your brokers, and "Import files" brings them back later or on another computer. The file is not encrypted.</p>
+            <p>This page runs only on your computer. It sends your amounts nowhere, and there is no account and no backup. It sends tickers, names of funds and names of currencies to an online service only if you check its box in Settings. If you allow it, this browser saves the numbers for your next visit. "Clear" deletes them.</p>
+            <p>You can also save by hand: "Save" puts all your numbers in one file, also the account numbers from the files of your brokers, and "Import" brings them back later or on another computer. The file is not encrypted.</p>
             <p>Cloudflare delivers this site and gives its owner visit statistics: page views, load times, country, device, browser and the page you came from. It also sets a cookie to detect bots. It does not get your numbers.</p>
           </div></details>
           </section>
@@ -450,12 +435,12 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, readQuotes, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=14';
+    import { rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, priceQuery, readPrices, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=15';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
     const $ = id => document.getElementById(id);
-    const STORE = 'rebalance', KEY = 'rebalance-key';
+    const STORE = 'rebalance';
     const localDay = date => date.toLocaleDateString('en-CA');   // 2026-01-31
     const today = () => localDay(new Date());
     const ago = months => { const date = new Date(); date.setMonth(date.getMonth() - months); return localDay(date); };
@@ -463,7 +448,7 @@
     const classes = () => [{ name: 'Cash', target: 0, dollars: true }, { name: 'US stocks', target: 50 }, { name: 'International stocks', target: 30 }, { name: 'Bonds', target: null }];
     const row = () => ({ fund: '', cls: null, value: null, cost: null });
     const empty = () => ({ name: 'My account', type: '', cash: 0, holdings: [row()] });
-    const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost, at: today() });
+    const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost, at: addDays(today(), -6) });   // so that a price from a service is newer
     const bought = [{ date: ago(62), shares: 120, cost: 18000 }, { date: ago(26), shares: 50, cost: 11500 }, { date: ago(4), shares: 30, cost: 9500 }];
     const example = {
       example: true, mode: 'rebalance', classes: classes(),
@@ -486,8 +471,6 @@ Roth IRA,Cash,,,,150,
     // An older version had one box for the first two services.
     const readState = text => { const { lookup, ...saved } = readSaved(text); return lookup ? { use: { names: true, homes: true }, ...saved } : saved; };
     try { state = readState(localStorage.getItem(STORE)); saving = true; } catch { /* nothing saved, so the example stays */ }
-    let key = '';   // of the visitor, for the prices. It is never in the file that the page saves
-    try { key = localStorage.getItem(KEY) ?? ''; } catch { /* this browser does not save */ }
 
     // The page counts in US dollars, like the tax. It shows totals and trades in the currency `coin()`.
     const coin = () => state.currency ?? 'USD';
@@ -495,6 +478,7 @@ Roth IRA,Cash,,,,150,
     const format = (v, currency, more) => v.toLocaleString('en-US', { style: 'currency', currency, signDisplay: 'negative', ...more });   // no minus before a zero
     const exact = (v, currency = 'USD') => format(v, currency);
     const dollars = v => format(v, 'USD', { maximumFractionDigits: 0 });
+    const shown = v => exact(v / inUSD(coin()), coin());
     const money = v => format(v / inUSD(coin()), coin(), { maximumFractionDigits: 0 });
     const percent = v => v.toLocaleString('en-US', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'negative' });
     const list = (items, type = 'conjunction') => new Intl.ListFormat('en', { type }).format(items);
@@ -514,7 +498,6 @@ Roth IRA,Cash,,,,150,
     const worth = a => total([{ value: a.cash, currency: a.cashIn }, ...a.holdings], h => h.value ? h.value * inUSD(h.currency) : 0);
     const unsaid = h => h.fund && h.value == null;
     const unsure = a => a.cash == null || a.holdings.some(unsaid) || !Number.isFinite(worth(a));   // its total is not known yet
-    const lastWeekday = () => { const date = new Date(); date.setDate(date.getDate() - Math.max(0, (date.getDay() + 6) % 7 - 4)); return localDay(date); };
     const isOld = h => !(h.at >= addDays(today(), -7));
     // The price of a share changes the value, but not a value that the visitor typed without shares.
     function setPrice(h, { price, at, currency }) {
@@ -624,9 +607,13 @@ Roth IRA,Cash,,,,150,
     function drawClass(c, i) {
       const { groups, sizes } = i === CASH ? { groups: [] } : offer(c.name);
       const known = groups.some(([, names]) => names.some(([name]) => name === c.name));   // an older file can have other names
-      const name = el('div', { className: 'kind' }, choice(c, 'name', 'Class', known ? groups : [[c.name, c.name], ...groups]), known && sizes.length > 0 && choice(c, 'name', 'Company size', sizes), i === CASH && c.dollars && el('span', null, 'at least'));
+      const name = el('div', { className: 'kind' }, choice(c, 'name', 'Class', i === CASH ? [[c.name, 'Cash (emergency fund)']] : known ? groups : [[c.name, c.name], ...groups]), known && sizes.length > 0 && choice(c, 'name', 'Company size', sizes),
+        i === CASH && c.dollars && choice({ where: c.bonds ? 'bonds' : '' }, 'where', 'Where to hold the emergency fund', [['', 'in cash'], ['bonds', 'in bonds']], value => {
+          if (value) c.bonds = true; else delete c.bonds;
+          if (value && bondClass() < 0) state.classes.push({ name: 'Bonds', target: 0 });
+        }));
       name.firstChild.disabled = i === CASH;
-      name.addEventListener('change', () => {
+      if (i !== CASH) name.addEventListener('change', () => {
         const own = holdings().filter(h => isIn(h, i) && h.fund && !ours(h)), held = [...new Set(own.map(h => h.fund))];
         for (const h of own) h.check = true;
         edited(); refill();
@@ -634,11 +621,12 @@ Roth IRA,Cash,,,,150,
       });
       const unit = choice({ unit: c.dollars ? 'money' : '' }, 'unit', `Unit of the target of ${c.name}`, [['', '%'], ['money', coin()]], value => {
         if (value) c.dollars = true; else delete c.dollars;
+        delete c.bonds;
         c.target = null;
       });
       const line = el('tr', { className: 'target' }, el('td', null, name), el('td', { className: 'now' }),
         el('td', null, el('div', { className: 'aim' }, amount(c, 'target', `Target of ${c.name} in ${c.dollars ? coin() : '%'}`), unit)), el('td', { className: 'after' }),
-        el('td', null, i !== CASH && button(toBuy(c), () => { opened[opened.has(c) ? 'delete' : 'add'](c); draw(); }, { 'aria-expanded': opened.has(c), 'aria-label': `What to buy for ${c.name}` })),
+        el('td', null, i === CASH ? c.dollars && taxables().length > 0 && el('small', null, 'in taxable accounts') : button(toBuy(c), () => { opened[opened.has(c) ? 'delete' : 'add'](c); draw(); }, { 'aria-expanded': opened.has(c), 'aria-label': `What to buy for ${c.name}` })),
         el('td', null, i !== CASH && remove(() => {
           dropClass(i);
           edited(); draw();
@@ -646,6 +634,7 @@ Roth IRA,Cash,,,,150,
       return opened.has(c) ? [line, drawBuy(c, i)] : [line];
     }
 
+    const bondClass = () => state.classes.findIndex(c => isBond(c.name)), taxables = () => state.accounts.flatMap((a, k) => a.type === 'taxable' ? [k] : []);
     const toBuy = c => (c.buy ?? []).map(b => b.fund).filter(Boolean).join(', ') || 'Choose';
     // The tickers that the plan buys for a class.
     function drawBuy(c, i) {
@@ -659,10 +648,10 @@ Roth IRA,Cash,,,,150,
             delete b.price; delete b.at;
             const quote = b.fund && quoteOf(b.fund);
             if (quote) setPrice(b, quote);
-            price.value = b.price ?? '';
             $('classes').querySelectorAll('.target')[i].querySelector('[aria-expanded]').textContent = toBuy(c);
             edited(); findPrices();
           });
+          refreshers.push(() => { if (price !== document.activeElement) price.value = b.price ?? ''; });
           return el('div', { className: 'pick' }, label('Ticker or name', name), label(`Price (${b.currency ?? 'USD'})`, price),
             remove(() => { c.buy.splice(j, 1); if (!c.buy.length) delete c.buy; edited(); draw(); }, b.fund || `ticker ${j + 1}`));
         }),
@@ -671,23 +660,6 @@ Roth IRA,Cash,,,,150,
           edited(); draw();
           [...document.querySelectorAll('.pick')].filter(p => p.closest('tr').previousSibling === $('classes').querySelectorAll('.target')[i]).at(-1).querySelector('input').focus();
         })));
-    }
-
-    // The emergency fund comes before the classes, in accounts that the visitor can reach at any age.
-    const bondClass = () => state.classes.findIndex(c => isBond(c.name));
-    function drawEmergency() {
-      const fund = state.emergency ??= { amount: null };
-      const size = amount(fund, 'amount', `Emergency fund in ${coin()}`);
-      size.addEventListener('change', () => {
-        if (!(fund.amount > 0) || fund.cash || bondClass() >= 0) return;
-        state.classes.push({ name: 'Bonds', target: 0 });
-        edited(); setTimeout(draw);   // after the focus moved to the next field
-      });
-      const where = choice({ where: fund.cash ? 'cash' : '' }, 'where', 'Where to hold the emergency fund', [['', 'in bonds'], ['cash', 'in cash or a money market fund']], value => {
-        if (value) fund.cash = true; else delete fund.cash;
-      });
-      $('aside').replaceChildren(el('tr', null, el('td', null, el('div', { className: 'kind' }, el('span', null, 'Emergency fund'), where)), el('td', { className: 'now' }),
-        el('td', null, el('div', { className: 'aim' }, size, el('span', null, coin()))), el('td', { className: 'after' }), el('td', null, el('small', null, 'in taxable accounts')), el('td')));
     }
 
     const opened = new WeakSet();   // the holdings that show their purchases, and the classes that show their tickers
@@ -782,6 +754,7 @@ Roth IRA,Cash,,,,150,
 
       const line = el('div', { className: 'row hold' }, label('Ticker or name', name, 'name'), label('Class', cls, 'cls'), label('Shares', held, 'shares'), label('Price', price, 'price'),
         label('Currency', currencies(h, 'currency', `Currency of ${h.fund}`), 'money'), el('div', { className: 'at' }, el('span', null, 'Price of'), at), label('Value', value, 'value'), label('Cost (USD)', cost, 'cost'), more, remove(drop, h.fund || 'this row'), note, mix, lines);
+      line.addEventListener('focusout', refresh);   // a price can come while the focus is in its field
       build();
       drawMix();
       show.set(h, () => { cls.value = Array.isArray(h.cls) ? 'mix' : h.cls ?? ''; drawMix(); refresh(); });
@@ -832,7 +805,7 @@ Roth IRA,Cash,,,,150,
       [...$('accounts').children[sheet].querySelectorAll('.name input')].at(-1).focus();
     }
 
-    let refreshers = [];   // of the accounts: they show the numbers again after a change
+    let refreshers = [];   // they show the numbers in the fields again after a change
     function drawAccount(a, k) {
       const options = [['', 'pick a class'], ...state.classes.map((c, i) => [i, c.name]), ['mix', 'a mix, in %']];
       const held = a.holdings.map((h, i) => drawHolding(h, a, options, () => { a.holdings.splice(i, 1); edited(); draw(); }));
@@ -877,7 +850,7 @@ Roth IRA,Cash,,,,150,
       });
       refreshers.push(() => {
         const open = needs(a);
-        tab.replaceChildren(a.name || 'Account', el('small', null, unsure(a) ? '–' : exact(worth(a) / inUSD(coin()), coin())), ...(open.length || a.notes?.length ? [el('small', { className: 'open' }, open.length ? `${open.length} to do` : 'has a note')] : []));
+        tab.replaceChildren(a.name || 'Account', el('small', null, unsure(a) ? '–' : shown(worth(a))), ...(open.length || a.notes?.length ? [el('small', { className: 'open' }, open.length ? `${open.length} to do` : 'has a note')] : []));
         asks.textContent = open.join(' ');
         rates.textContent = `Tax on gains: ${two ? `${rateOf(a)}% long-term, ${shortRateOf(a)}% short-term` : `${rateOf(a)}%`}`;
         short.placeholder = shortRateOf({ ...a, short: null });
@@ -891,7 +864,6 @@ Roth IRA,Cash,,,,150,
     }
 
     function drawAccounts() {
-      refreshers = [];
       const all = state.accounts.map(drawAccount);
       $('sheets').replaceChildren(...all.map(a => a.tab));
       $('accounts').replaceChildren(...all.map(a => a.box));
@@ -905,7 +877,7 @@ Roth IRA,Cash,,,,150,
       frame();
       $('split').textContent = '';
       $('mode').querySelector(`[value=${state.mode}]`).checked = true;
-      drawEmergency();
+      refreshers = [];
       $('classes').replaceChildren(...state.classes.flatMap(drawClass));
       $('add-class').disabled = !offer().groups.length;
       drawAccounts();
@@ -920,12 +892,10 @@ Roth IRA,Cash,,,,150,
     }
 
     // The question about saving comes with the first number that the visitor types.
-    let refused = false;
+    let refused = false, typed = saving;
     function frame() {
       $('example').hidden = !state.example;
-      $('save').hidden = !!state.example;
-      $('clear').textContent = state.example ? 'Start empty' : 'Clear all';
-      $('banner').hidden = saving || refused || !!state.example || !state.accounts.length;
+      $('banner').hidden = saving || refused || (!!state.example && !typed) || !state.accounts.length;
     }
     function drawOptions() {
       $('limit').hidden = !['rebalance', 'taxed'].includes(state.mode);
@@ -934,10 +904,14 @@ Roth IRA,Cash,,,,150,
     }
 
     let slow = false, wait;   // many purchases make the solver slow, then it waits for a pause in the typing
-    const keep = () => { localStorage.setItem(STORE, JSON.stringify(state)); if (key) localStorage.setItem(KEY, key); else localStorage.removeItem(KEY); };
+    const keep = () => localStorage.setItem(STORE, JSON.stringify(state));
     const store = () => { if (saving) keep(); };
     function edited() {
-      delete state.example;
+      typed = true;
+      if (!$('panel-accounts').hidden) delete state.example;   // a target or a setting does not make the example accounts real
+      changed();
+    }
+    function changed() {
       frame();
       store();
       refreshers.forEach(refresh => refresh());
@@ -1027,43 +1001,38 @@ Roth IRA,Cash,,,,150,
 
     /* --- Prices --- */
 
-    // The tickers whose price the page can use, `all` of them or only the ones without a price of the last weekday.
-    const tickers = all => [...new Set([...holdings().filter(h => heldShares(h) > 0 || !h.value), ...state.classes.flatMap(c => c.buy ?? [])]
-      .filter(h => (h.currency ?? 'USD') === 'USD' && (all || !(h.at >= lastWeekday()))).map(h => h.fund.toUpperCase()).filter(t => TICKER.test(t)))];
-    const PER_MINUTE = 8, asked = new Set();   // the limit of the free plan, and the tickers that got an answer
+    // What can use a price from the service: a ticker in US dollars, with shares or without a value.
+    const priceable = () => [...holdings(), ...state.classes.flatMap(c => c.buy ?? [])].filter(h => (h.currency ?? 'USD') === 'USD' && TICKER.test(h.fund.toUpperCase()) && (heldShares(h) > 0 || !h.value));
+    // The newest day wins. On the same day a new answer wins, but not one from earlier in this visit.
+    const wins = (quote, old, isNew) => !!quote && !(old?.at > quote.at || (old?.at === quote.at && !isNew));
+    const quotes = {};   // for each ticker that the page asked for in this visit, null without a price
     let busy = false;
-    async function findPrices(all) {
-      if (busy || !may('prices') || !key) return;
-      if (all) asked.clear();
-      const left = () => tickers(all).filter(t => !asked.has(t)), tell = text => { $('prices').textContent = text; };
-      const got = {}, none = [];
-      busy = $('get-prices').disabled = true;
+    const turnOn = () => el('a', { href: '#settings' }, 'Turn on current prices in Settings');
+    // Asks once for each ticker: for all of them when the page opens, and then for the new ones.
+    async function findPrices() {
+      const tell = (...parts) => $('prices').replaceChildren(...parts), fresh = new Set(), ticker = h => h.fund.toUpperCase();
+      if (busy) return;   // the loop below also takes the tickers that come now
+      let failed = false;
+      busy = true;
       try {
-        while (left().length && may('prices') && key) {
-          const now = left().slice(0, PER_MINUTE);
-          tell('Asking Twelve Data…');
-          const reply = await send(`https://api.twelvedata.com/quote?country=United%20States&symbol=${now.join()}`, { Authorization: `apikey ${key}` });
-          const answer = await reply.json(), code = answer.code ?? reply.status;
-          if (code === 401 || code === 403) return tell('Twelve Data does not accept this key. Check it in Settings.');
-          if (code === 429) return tell('Twelve Data gives no more prices now. The free plan has 8 a minute and 800 a day, so try again later.');
-          let quotes = {};
-          try { quotes = readQuotes(answer, now); } catch (e) { if (![400, 404].includes(code)) throw e; }   // it knows none of them
-          now.forEach(t => asked.add(t));
-          none.push(...now.filter(t => !quotes[t]));
-          Object.assign(got, quotes);
-          for (const h of [...holdings(), ...state.classes.flatMap(c => c.buy ?? [])]) if (quotes[h.fund.toUpperCase()] && (h.currency ?? 'USD') === 'USD') setPrice(h, quotes[h.fund.toUpperCase()]);
-          if (Object.keys(quotes).length) { edited(); draw(); findRates(); }
-          if (!left().length) break;
-          tell(`The free plan has ${PER_MINUTE} prices a minute. The page has ${Object.keys(got).length}, and gets ${list(left())} in a minute.`);
-          await new Promise(done => setTimeout(done, 61000));
+        for (let open; may('prices') && (open = [...new Set(priceable().map(ticker))].filter(t => !(t in quotes))).length;) {
+          tell('Asking Strasmore for the prices…');
+          const reply = await send(`https://ai.strasmore.com/api/demo/sql?sql=${encodeURIComponent(priceQuery(open))}`);
+          if (!reply.ok) throw new Error(`Strasmore: ${reply.status}`);
+          const found = readPrices(await reply.json(), open);
+          for (const t of open) { quotes[t] = found[t] ?? null; fresh.add(t); }
         }
-        const days = Object.values(got).map(q => q.at).sort(), many = days.length, blank = holdings().filter(h => h.value > 0 && !heldShares(h) && TICKER.test(h.fund.toUpperCase())).map(h => h.fund);
-        tell([many ? `${many} price${many > 1 ? 's' : ''} from Twelve Data, ${days[0] === days.at(-1) ? `of ${day(days[0])}` : `of ${day(days[0])} to ${day(days.at(-1))}`}.` : all && !none.length && 'No fund here has a ticker and a number of shares.',
-          none.length && `It has no price for ${list(none)}, so type it.`, blank.length && `Type the number of shares of ${list([...new Set(blank)])}, or the page cannot use its price.`].filter(Boolean).join(' '));
-      } catch (e) {
-        console.warn(e);
-        tell('Twelve Data did not answer. Try again later, or type the prices.');
-      } finally { busy = $('get-prices').disabled = false; }
+      } catch (e) { console.warn(e); failed = true; }
+      busy = false;
+      if (!may('prices')) return tell(turnOn());
+      const better = priceable().filter(h => quotes[ticker(h)] && (priceOf(h) === null || wins(quotes[ticker(h)], h, fresh.has(ticker(h)))));
+      for (const h of better) setPrice(h, quotes[ticker(h)]);
+      if (better.length) changed();
+      const names = test => [...new Set(priceable().filter(test).map(ticker))], got = names(h => quotes[ticker(h)] && quotes[ticker(h)].price === h.price), none = names(h => quotes[ticker(h)] === null && h.at !== today());
+      const days = got.map(t => quotes[t].at).sort(), blank = [...new Set(holdings().filter(h => h.value > 0 && !heldShares(h) && TICKER.test(ticker(h))).map(h => h.fund))];
+      tell([got.length && `${got.length} price${got.length > 1 ? 's' : ''} from Strasmore, of ${day(days[0])}${days[0] === days.at(-1) ? '' : ` to ${day(days.at(-1))}`}.`,
+        none.length && `It has no price for ${list(none)}, so type it.`, blank.length && `Type the number of shares of ${list(blank)}, or the page cannot use the price.`,
+        failed && 'Strasmore did not answer. Type the prices, or try again. '].filter(Boolean).join(' '), failed ? button('Try again', findPrices) : '');
     }
 
     /* --- Settings --- */
@@ -1076,33 +1045,40 @@ Roth IRA,Cash,,,,150,
       if (!wanted || !inUSD(wanted)) return;
       const now = v => v == null ? v : toCents(v * inUSD(coin()) / inUSD(wanted));
       for (const c of state.classes) if (c.dollars) c.target = now(c.target);
-      if (state.emergency) state.emergency.amount = now(state.emergency.amount);
       if (wanted === 'USD') delete state.currency; else state.currency = wanted;
       wanted = undefined;
-      edited();
+      store();
     }
-    async function findRates(all) {
-      const tell = text => { $('rates-said').textContent = text; };
-      const open = used().filter(c => all || !(state.rates?.[c]?.at >= lastWeekday()));
-      if (!may('rates') || !open.length) return all && tell(used().length ? 'Check the box "Exchange rates" first, or type the rates.' : 'All your money is in US dollars.');
-      tell('Asking Frankfurter…');
+    const rates = {};   // for each currency that the page asked for in this visit, null without a rate
+    async function findRates() {
+      if (!may('rates') || !used().length) return;
+      const tell = (...parts) => $('rates-said').replaceChildren(...parts), open = used().filter(c => !(c in rates));
       try {
-        const reply = await send(`https://api.frankfurter.dev/v2/rates?base=USD&quotes=${open.join()}`);
-        if (!reply.ok) throw new Error(`Frankfurter: ${reply.status}`);
-        const rates = readRates(await reply.json(), 'USD'), none = open.filter(c => !rates[c]);
-        state.rates = { ...state.rates, ...rates };
-        tell(none.length ? `Frankfurter has no rate for ${list(none)}, so type it.` : `The rates are from Frankfurter.`);
-        exchange(); edited(); draw();
+        if (open.length) {
+          tell('Asking Frankfurter for the rates…');
+          const reply = await send(`https://api.frankfurter.dev/v2/rates?base=USD&quotes=${open.join()}`);
+          if (!reply.ok) throw new Error(`Frankfurter: ${reply.status}`);
+          const found = readRates(await reply.json(), 'USD');
+          for (const c of open) rates[c] = found[c] ?? null;
+        }
       } catch (e) {
         console.warn(e);
-        tell('Frankfurter did not answer. Try again later, or type the rates.');
+        return tell('Frankfurter did not answer. Type the rates, or try again. ', button('Try again', findRates));
       }
+      for (const c of used()) if (wins(rates[c], state.rates?.[c], open.includes(c))) state.rates = { ...state.rates, [c]: rates[c] };
+      const got = used().filter(c => rates[c] && state.rates[c].rate === rates[c].rate), none = used().filter(c => rates[c] === null);
+      tell([got.length && `The rate of ${list(got)} is from Frankfurter.`, none.length && `Frankfurter has no rate for ${list(none)}, so type it.`].filter(Boolean).join(' '));
+      exchange(); changed(); redraw();
+    }
+    // Not while the visitor types, or the field would lose the end of a number like "12.".
+    function redraw() {
+      const field = document.activeElement;
+      if (field.matches('.article input:not([type=checkbox], [type=radio])')) field.addEventListener('blur', () => setTimeout(redraw), { once: true });
+      else draw();
     }
     function drawSettings() {
       for (const name of ['names', 'homes', 'prices', 'rates']) $(`use-${name}`).checked = may(name);
       $('use-homes').disabled = !may('names');
-      $('key-field').hidden = !may('prices');
-      $('key').value = key;
       $('currency').value = wanted ?? coin();
       $('rates').replaceChildren(...used().map(c => {
         const rate = (state.rates ??= {})[c] ?? {}, at = el('small', null, rate.at ? day(rate.at) : 'no rate yet');
@@ -1115,7 +1091,6 @@ Roth IRA,Cash,,,,150,
         input.addEventListener('change', () => { if (wanted) { exchange(); setTimeout(draw); } });
         return el('div', null, el('label', { for: input.id }, `1 ${c} in US dollars`), input, at);
       }));
-      $('get-rates').hidden = !used().length;
       if (wanted) $('rates-said').textContent = `The page shows ${coin()} until it has the rate of ${wanted}. ${may('rates') ? 'Type it.' : 'Type it, or check the box "Exchange rates".'}`;
     }
     for (const name of ['names', 'homes', 'prices', 'rates']) $(`use-${name}`).addEventListener('change', e => {
@@ -1123,16 +1098,12 @@ Roth IRA,Cash,,,,150,
       if (name === 'names' && !e.target.checked) for (const h of holdings()) if (!titleOf(h.fund)) said.delete(h);   // the notes from outside go
       store(); draw(); findClasses(); findPrices(); findRates();
     });
-    $('key').addEventListener('input', () => { key = $('key').value.trim(); store(); });
-    $('key').addEventListener('change', () => findPrices());
-    $('get-prices').addEventListener('click', () => may('prices') && key ? findPrices(true) : go({ tab: 'settings', id: may('prices') ? 'key' : 'use-prices' }));
     $('currency').append(...CURRENCIES.map(c => el('option', null, c)));
     $('currency').addEventListener('change', () => {
       wanted = $('currency').value === coin() ? undefined : $('currency').value;
       $('rates-said').textContent = '';
       exchange(); draw(); findRates();
     });
-    $('get-rates').addEventListener('click', () => findRates(true));
 
     /* --- Import --- */
 
@@ -1148,13 +1119,13 @@ Roth IRA,Cash,,,,150,
           if (!content.trimStart().startsWith('{')) { found.push(...readFile(content)); continue; }
           const saved = readState(content);
           // A file cannot turn on a service.
-          if (state.example || confirm('Replace all the numbers on this page with the numbers in the file?')) state = { ...saved, use: state.use };
+          if ((state.example && !typed) || confirm('Replace all the numbers on this page with the numbers in the file?')) state = { ...saved, use: state.use };
         } catch (e) { wrong.push(`${file.name}: ${e.message}`); }
       }
       if (!found.length) return wrong;
-      if (state.example) { state.accounts = []; into = undefined; }
+      if (state.example) { state.accounts = []; into = undefined; delete state.example; }
       const all = join(found);
-      if (into && all.length > 1) return [`This file has ${all.length} accounts, so use "Import files" at the top.`];
+      if (into && all.length > 1) return [`This file has ${all.length} accounts, so use "Import" at the top.`];
       if (into?.id && all[0].id && into.id !== all[0].id && !confirm(`The file is for the account "${all[0].name}". Replace the numbers of "${into.name}" with it?`)) return wrong;
       const done = all.map(put);
       // A share has one price in all accounts, the newest one.
@@ -1206,7 +1177,7 @@ Roth IRA,Cash,,,,150,
       const wrong = await load(files);
       $('problem').textContent = wrong.join(' ');
       if (wrong.length) $('problem').scrollIntoView({ block: 'nearest' });
-      if (wrong.length < files.length) { visit('accounts'); edited(); draw(); findClasses(); findPrices(); findRates(); }
+      if (wrong.length < files.length) { typed = true; store(); visit('accounts'); draw(); findClasses(); findPrices(); findRates(); }
     });
 
     /* --- Plan --- */
@@ -1215,22 +1186,22 @@ Roth IRA,Cash,,,,150,
     // What the plan still needs: the text, and the tab, the account and the field where it goes.
     function problems() {
       const want = targetsOf(state.classes), { sum, right, text } = sumUp(want), last = state.classes.findLastIndex(c => !c.dollars && (c.target ?? null) === null);
-      const amounts = state.classes.some(c => c.dollars && c.target > 0) || state.emergency?.amount > 0;
-      $('total').textContent = `${text}${last < 0 ? right ? '' : ' Empty one of the fields, and it gets the rest.' : right ? `. ${state.classes[last].name} gets the rest, ${want[last]}%.` : ''}${amounts ? ' The percentages share out what the amounts leave.' : ''}`;
+      const keep = state.classes[CASH];
+      $('total').textContent = `${text}${last < 0 ? right ? '' : ' Empty one of the fields, and it gets the rest.' : right ? `. ${state.classes[last].name} gets the rest, ${want[last]}%.` : ''}`;
       [...$('classes').querySelectorAll('.target')].forEach((row, i) => { row.querySelector('.aim input').placeholder = want[i]; });
       $('total').className = right ? '' : 'note';
       const out = state.accounts.flatMap((a, k) => needs(a).map(text => ({ text, tab: 'accounts', k })));
       const say = (text, tab, id) => out.push({ text, tab, id });
       if (!right) say(sum ? `The targets add up to ${sum}%. They have to add up to 100%.` : 'Type a target in % for at least one class. It gets the money that the amounts leave.', 'allocation');
-      if ([...state.classes.map(c => c.target), state.emergency?.amount].some(v => v < 0)) say('A target cannot be below 0.', 'allocation');
+      if (state.classes.some(c => c.target < 0)) say('A target cannot be below 0.', 'allocation');
       if ([state.losses, state.band].some(v => v < 0)) say('An amount cannot be below 0.', 'trades');
       const none = used().filter(c => c !== wanted && !inUSD(c));
       for (const c of none) say(`Type what 1 ${c} is worth in US dollars, or let the page ask for it.`, 'settings', `rate-${c}`);
-      if (state.emergency?.amount > 0 && !state.emergency.cash && bondClass() < 0) say('Add a class for bonds. The emergency fund goes there.', 'allocation', 'add-class');
+      if (keep.bonds && keep.target > 0 && bondClass() < 0) say('Add a class for bonds. The emergency fund goes there.', 'allocation', 'add-class');
       if (out.length) return out;
-      const all = total(state.accounts, worth), set = inDollars(total(state.classes, c => c.dollars ? c.target : 0) + (state.emergency?.amount ?? 0));
+      const all = total(state.accounts, worth), set = inDollars(total(state.classes, c => c.dollars ? c.target : 0));
       if (!all) say(state.accounts.length ? 'Type in some cash or a holding.' : 'Add an account or import a file.', 'accounts', state.accounts.length ? undefined : 'add-account');
-      else if (set > all + 0.005) say(`Your targets in money add up to ${money(set)}, and you have ${money(all)}.`, 'allocation');
+      else if (set > all + 0.005) say(`Your targets in money add up to ${shown(set)}, and you have ${shown(all)}.`, 'allocation');
       return out;
     }
 
@@ -1297,23 +1268,21 @@ Roth IRA,Cash,,,,150,
     function oldPrices() {
       const funds = [...new Set(holdings().filter(h => h.value > 0 && isOld(h)).map(h => h.fund || 'a fund without a name'))], rates = used().filter(c => c !== wanted && isOld(state.rates[c]));
       const out = [];
-      if (funds.length) out.push(`The price of ${list(funds)} is more than 7 days old or has no date. Get current prices before you trade. For a fund without a ticker, type its price or its value.`);
-      if (rates.length) out.push(`The exchange rate of ${list(rates)} is more than 7 days old. Get a new one in Settings.`);
-      return out.length ? [el('div', { className: 'ask note' }, out.join(' '), funds.length > 0 && button('Get current prices', () => { if (may('prices') && key) visit('accounts'); $('get-prices').click(); }))] : [];
+      if (funds.length) out.push(`The price of ${list(funds)} is more than 7 days old or has no date. Type the price or the value of today before you trade.`);
+      if (rates.length) out.push(`The exchange rate of ${list(rates)} is more than 7 days old. Update it in Settings.`);
+      return out.length ? [el('div', { className: 'ask note' }, out.join(' '), funds.some(f => TICKER.test(f.toUpperCase())) && !may('prices') && turnOn())] : [];
     }
 
     // What the plan could not do of the things that come before the target.
     function shortfalls(plan, aside) {
-      const holds = test => state.accounts.some(a => test(a) && a.holdings.some(h => h.value > 0));
+      const holds = test => state.accounts.some((a, k) => test(a, k) && a.holdings.some(h => h.value > 0));
       const sale = state.mode === 'cash' ? 'the plan may only use the cash' : holds(isTaxed) && (state.mode === 'taxed' ? 'the next sale would be of a holding without a cost' : 'the next sale would bring a taxable gain');
-      const menu = state.mode !== 'cash' && holds(a => TYPES[a.type].menu) && 'a 401(k) or an HSA can keep cash only in a fund of its table. Add the money market fund of its menu there with a value of 0';
-      const out = aside.flatMap((a, i) => {
-        const open = a.amount - plan.after[state.classes.length + i];
-        if (open < 0.5) return [];
-        if (!a.emergency) return [`You want to keep ${money(a.amount)} in cash. ${money(open)} of it is missing, because ${[sale, menu].filter(Boolean).join(', or ')}.`];
-        return [`${money(open)} of your emergency fund is missing. It has to be in a taxable account, and ${a.at.length ? ['money stays in its account', sale].filter(Boolean).join(', or ') : 'you have none'}.`];
+      const out = aside.flatMap(({ cls, amount, at }, i) => {
+        const open = amount - plan.after[state.classes.length + i], apart = at.length < state.accounts.length;
+        const menu = state.mode !== 'cash' && holds((a, k) => at.includes(k) && TYPES[a.type].menu) && `a 401(k) or an HSA buys only the funds in its table. Add the ${cls === CASH ? 'money market' : 'bond'} fund of its menu there with a value of 0`;
+        return open < 0.5 ? [] : [`You want to keep ${shown(amount)} for emergencies${apart ? ' in your taxable accounts' : ''}. ${shown(open)} of it is missing, because ${[apart && 'money stays in its account', sale, menu].filter(Boolean).join(', or ')}.`];
       });
-      if (plan.abroad >= 0.5) out.push(`${money(plan.abroad)} of foreign funds stays in accounts that are not taxable, ${state.mode === 'cash' ? 'because the plan may only use the cash. Choose "Buy, and sell where no tax is due" to sell them' : 'because the plan found nothing else to buy there. A 401(k) or an HSA buys only the funds in its table, so add the other funds of its menu with a value of 0'}.`);
+      if (plan.abroad >= 0.5) out.push(`${shown(plan.abroad)} of foreign funds stays in accounts that are not taxable, ${state.mode === 'cash' ? 'because the plan may only use the cash. Choose "Buy, and sell where no tax is due" to sell them' : 'because the plan found nothing else to buy there. A 401(k) or an HSA buys only the funds in its table, so add the other funds of its menu with a value of 0'}.`);
       return out;
     }
 
@@ -1344,15 +1313,12 @@ Roth IRA,Cash,,,,150,
     function showFigures(plan, aside = []) {
       const saved = plan ? savedBy(plan) : 0, part = v => plan ? percent(v) : '–', own = state.classes.length;
       const figure = (name, value) => el('div', null, el('dt', null, name), el('dd', null, value));
-      $('figures').replaceChildren(figure('Total', state.accounts.some(unsure) || !inUSD(coin()) ? '–' : exact(total(state.accounts, worth) / inUSD(coin()), coin())), figure('In the wrong class now', part(plan?.driftBefore)), figure('In the wrong class after the trades', part(plan?.driftAfter)),
+      $('figures').replaceChildren(figure('Total', state.accounts.some(unsure) || !inUSD(coin()) ? '–' : shown(total(state.accounts, worth))), figure('In the wrong class now', part(plan?.driftBefore)), figure('In the wrong class after the trades', part(plan?.driftAfter)),
         figure(saved >= 0.5 ? 'Tax saved this year' : 'Tax on the trades', plan ? dollars(saved >= 0.5 ? saved : Math.max(0, plan.tax)) : '–'));
       const cell = v => plan ? [percent(v / plan.total), el('small', null, money(v))] : ['–'];
       const fill = (row, of) => { row.querySelector('.now').replaceChildren(...cell(plan && of(plan.before))); row.querySelector('.after').replaceChildren(...cell(plan && of(plan.after))); };
-      // The cash that the visitor wants to keep is a part of the cash.
-      const at = test => aside.findIndex(test), extra = (sums, i) => i < 0 ? 0 : sums[own + i];
-      // After a change the rows can still be those of the old classes.
-      [...$('classes').querySelectorAll('.target')].slice(0, own).forEach((row, i) => fill(row, sums => sums[i] + (i === CASH ? extra(sums, at(a => !a.emergency)) : 0)));
-      fill($('aside').firstChild, sums => extra(sums, at(a => a.emergency)));
+      // After a change the rows can still be those of the old classes. The money for emergencies shows in the row of the cash.
+      [...$('classes').querySelectorAll('.target')].slice(0, own).forEach((row, i) => fill(row, sums => sums[i] + (i === CASH && aside.length ? sums[own] : 0)));
     }
 
     function showPlan() {
@@ -1372,12 +1338,9 @@ Roth IRA,Cash,,,,150,
       }) }));
       let plan;
       const start = performance.now();
-      const those = test => state.classes.flatMap((c, i) => test(c.name) ? [i] : []), where = test => accounts.flatMap((a, k) => test(a) ? [k] : []);
-      const { amount: fund, cash } = state.emergency ?? {}, keep = state.classes[CASH];
-      const aside = [
-        ...(fund > 0 ? [{ emergency: true, cls: cash ? CASH : bondClass(), amount: inDollars(fund), at: where(a => a.type === 'taxable') }] : []),
-        ...(keep.dollars && keep.target > 0 ? [{ cls: CASH, amount: inDollars(keep.target), at: where(() => true) }] : []),
-      ];
+      const those = test => state.classes.flatMap((c, i) => test(c.name) ? [i] : []);
+      const keep = state.classes[CASH], reach = taxables();
+      const aside = keep.dollars && keep.target > 0 ? [{ cls: keep.bonds ? bondClass() : CASH, amount: inDollars(keep.target), at: reach.length ? reach : [...accounts.keys()] }] : [];
       const targets = targetsOf(state.classes).map((v, i) => i !== CASH && state.classes[i].dollars ? { amount: inDollars(state.classes[i].target) } : v / 100);
       const solve = (foreign, mode, held = accounts) => rebalance(targets, held, mode, state.losses ?? 0, (state.band ?? 0) / 100, those(paysIncome), foreign, Object.keys(barred), aside);
       const foreign = state.homeOnly ? those(name => isForeign(name, state.home)) : [], due = plan => plan.tax - taxSaved(Math.max(0, -plan.gain), past(), accounts);
@@ -1446,7 +1409,7 @@ Roth IRA,Cash,,,,150,
       for (const name in state.known) if (holds(state.known[name]).length) delete state.known[name];
       Object.assign(state, { home, classes });
       edited(); refill();
-      if (moved.length) $('split').textContent = `The class of ${list([...new Set(moved)])} changed with the home country. Check it in the plan.`;
+      if (moved.length) $('abroad').textContent += ` The class of ${list([...new Set(moved)])} changed with the home country. Check it in the plan.`;
     });
     $('weights').addEventListener('click', () => {
       const before = structuredClone(state.classes);
@@ -1464,7 +1427,7 @@ Roth IRA,Cash,,,,150,
     $('import').addEventListener('click', () => pickFile());
     $('allow').addEventListener('click', () => {
       try { keep(); } catch {
-        $('banner').querySelector('p').textContent = 'This browser does not let the page save. Use "Save to a file" instead.';
+        $('banner').querySelector('p').textContent = 'This browser does not let the page save. Press "Save" at the top instead.';
         return;
       }
       saving = true;
@@ -1479,13 +1442,16 @@ Roth IRA,Cash,,,,150,
     $('save').addEventListener('click', () => download(`rebalance-${today()}.json`, 'application/json', JSON.stringify(state, null, 1)));
     $('sample').addEventListener('click', () => download('rebalance-sample.csv', 'text/csv', SAMPLE));
     $('clear').addEventListener('click', () => {
-      if (!state.example && !confirm('Delete all the numbers on this page?')) return;
-      state = { mode: 'rebalance', classes: classes(), accounts: [] };
-      if (saving) { localStorage.removeItem(STORE); localStorage.removeItem(KEY); }
-      key = '';
-      wanted = undefined;
-      saving = refused = false;
-      draw();
+      if (state.example) { state.accounts = []; delete state.example; store(); }   // the targets and the settings stay
+      else {
+        if (!confirm('Delete all the numbers on this page?')) return;
+        state = { mode: 'rebalance', classes: classes(), accounts: [] };
+        if (saving) localStorage.removeItem(STORE);
+        wanted = undefined;
+        $('rates-said').textContent = '';
+        saving = refused = false;
+      }
+      draw(); findPrices();
     });
     // Another tab saved its numbers. The next edit here would overwrite them, so this tab takes them.
     addEventListener('storage', e => {

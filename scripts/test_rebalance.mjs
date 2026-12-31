@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, join, merge, readSaved, readMatches, readQuotes, readRates, readCells, toTheCent, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, isBond, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, join, merge, readSaved, readMatches, priceQuery, readPrices, readRates, readCells, toTheCent, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, isBond, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const NAMES = Object.values(CLASSES).flat().flatMap(name => sizesOf(name).length ? sizesOf(name).map(([name]) => name) : name);   // each class in each size
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
@@ -547,7 +547,7 @@ test('a holding is in whole cents', () => {
 });
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
-  const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', homeOnly: true, emergency: { amount: 900, cash: true }, currency: 'EUR', rates: { EUR: { rate: 1.1, at: '2026-02-01' } }, use: { funds: true, rates: false }, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100, dollars: true, buy: [{ fund: 'F', price: 3, at: '2026-02-01', currency: 'EUR' }] }],
+  const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', homeOnly: true, currency: 'EUR', rates: { EUR: { rate: 1.1, at: '2026-02-01' } }, use: { funds: true, rates: false }, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0, dollars: true, bonds: true }, { name: 'Stocks', target: 100, dollars: true, buy: [{ fund: 'F', price: 3, at: '2026-02-01', currency: 'EUR' }] }],
     accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, cashIn: 'GBP', notes: ['n'], oldest: ['F'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, prices: { X: { price: 3, date: '2026-01-02' } },
       from: '2026-01-01', to: '2026-02-01', trades: [{ date: '2026-01-02', fund: 'F', buy: true, shares: 1, amount: 2, price: null }],
       holdings: [{ fund: 'F', cls: 1, auto: true, check: true, value: 3, cost: 2, shares: 1, price: 3, at: '2026-02-01', currency: 'EUR', lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
@@ -563,8 +563,8 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
   damage.push(...['auto', 'check'].map(key => s => s.accounts[0].holdings[0][key] = 'yes'), ...[null, 3, { price: '3', date: '2026-01-02' }, { price: 0, date: '2026-01-02' }, { price: 3, date: '1/2/26' }].map(v => s => s.accounts[0].prices.X = v),
     s => s.names.F = 1, ...['1/2/26', null, 5].flatMap(v => [s => s.accounts[0].from = v, s => s.accounts[0].to = v]), ...[null, [], {}, [null]].map(v => s => s.accounts[0].trades = v),
     ...[{ date: '1/2/26' }, { fund: null }, { buy: 'yes' }, { shares: 0 }, { shares: null }, { amount: '2' }, { price: '2' }].map(v => s => Object.assign(s.accounts[0].trades[0], v)));
-  damage.push(...['emergency', 'dollars', 'currency', 'cashIn'].flatMap(key => [s => s, s => s.classes[1], s => s.accounts[0], s => s.accounts[0].holdings[0]].filter(at => key in at(state)).map(at => s => at(s)[key] = { amount: 'x' })),
-    ...['shares', 'price', 'at'].map(key => s => s.accounts[0].holdings[0][key] = 'x'), s => s.classes[1].buy = {}, s => s.classes[1].buy[0].fund = 1, s => s.classes[1].buy[0].price = 'x', s => s.emergency.cash = 'yes',
+  damage.push(...['bonds', 'dollars', 'currency', 'cashIn'].flatMap(key => [s => s, s => s.classes[0], s => s.classes[1], s => s.accounts[0], s => s.accounts[0].holdings[0]].filter(at => key in at(state)).map(at => s => at(s)[key] = { amount: 'x' })),
+    ...['shares', 'price', 'at'].map(key => s => s.accounts[0].holdings[0][key] = 'x'), s => s.classes[1].buy = {}, s => s.classes[1].buy[0].fund = 1, s => s.classes[1].buy[0].price = 'x',
     s => s.rates.EUR.rate = 0, s => s.rates.EUR = 1.1, s => s.rates.EUR.at = 'x', s => s.rates.XXX = s.rates.EUR, s => s.use.funds = 1);
   for (const change of damage) {
     const bad = structuredClone(state);
@@ -576,6 +576,13 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
   old.accounts[0].holdings[0].lots = [{ value: 3, cost: 2 }];
   const read = readSaved(JSON.stringify(old)).accounts[0];
   assert.deepEqual([read.holdings[0].lots, read.notes.length], [undefined, 2]);
+  // An older version had the emergency fund apart from the cash.
+  for (const [emergency, cash, now] of [[{ amount: 900 }, { target: 100, dollars: true }, { target: 1000, dollars: true, bonds: true }], [{ amount: 900, cash: true }, { target: 5 }, { target: 900, dollars: true }], [{ amount: null }, { target: 5 }, { target: 5 }], [{ amount: '9' }, { target: 5 }, { target: 5 }]]) {
+    const apart = { ...structuredClone(state), emergency };
+    apart.classes[0] = { name: 'Cash', ...cash };
+    const back = readSaved(JSON.stringify(apart));
+    assert.deepEqual([back.emergency, back.classes[0]], [undefined, { name: 'Cash', ...now }]);
+  }
   // An older version had the funds without a price in a list of their own.
   const waiting = structuredClone(state);
   waiting.accounts[0].wait = { G: [{ shares: 1, value: null, cost: 2, date: '2026-01-02' }, { date: null, shares: 2, value: null, cost: 3 }], X: [{ shares: 4, value: null, cost: null }] };
@@ -648,12 +655,13 @@ test('the funds that a search finds, and the prices', () => {
   const row = (symbol, instrument_name, country = 'United States') => ({ symbol, instrument_name, country });
   assert.deepEqual(readMatches({ data: [row('VTI', 'Total Stock Market ETF'), row('VTI', 'Total Stock Market ETF', 'Mexico'), row('SMCPBX', 'A trust'), row('BRK.B', 'Berkshire'), row('VT', 7), null] }), { VTI: 'Total Stock Market ETF', 'BRK.B': 'Berkshire' });
   for (const reply of [null, {}, { data: 'x' }, { status: 'error' }]) assert.deepEqual(readMatches(reply), {});
-  const quote = (close, more) => ({ close, datetime: '2026-12-30', currency: 'USD', ...more }), got = (price, currency = 'USD') => ({ price, at: '2026-12-30', currency });
-  assert.deepEqual(readQuotes(quote('339.81000'), ['AAPL']), { AAPL: got(339.81) });
-  const wrong = { code: 404, message: 'no such symbol', status: 'error' };
-  const all = { AAPL: quote('339.81', { datetime: '2026-12-30 15:59:00' }), SAP: quote('9', { currency: 'EUR' }), ZZZZZ: wrong, VT: quote('0'), VTI: quote('9', { currency: 'GBp' }), BND: quote('9', { datetime: undefined }) };
-  assert.deepEqual(readQuotes(all, Object.keys(all)), { AAPL: got(339.81), SAP: got(9, 'EUR') });
-  assert.throws(() => readQuotes(wrong, ['ZZZZZ']), /no such symbol/);
+  const got = (ticker, last, at = '2026-12-30') => ({ ticker, last, at });
+  assert.deepEqual(readPrices({ rows: [got('VTI', 359.52), got('BRK.B', 591.36), got('SPY', 700), got('A', 0), got('B', '5'), got('C', null), got('D', 5, 'x'), null] }, ['VTI', 'BRK.B', 'A', 'B', 'C', 'D', 'VTSAX']),
+    { VTI: { price: 359.52, at: '2026-12-30', currency: 'USD' }, 'BRK.B': { price: 591.36, at: '2026-12-30', currency: 'USD' } });
+  assert.deepEqual(readPrices({ rows: [] }, ['VTSAX']), {});
+  for (const wrong of [null, {}, { error: 'x' }, { rows: 'x' }]) assert.throws(() => readPrices(wrong, ['VTI']), /no prices/);
+  assert.equal(priceQuery(['VTI', 'BRK.B']).match(/ticker IN \('VTI','BRK\.B'\)/g).length, 2);
+  for (const bad of ["X') OR 1", 'vti', '', 'TOOLONG']) assert.throws(() => priceQuery(['VTI', bad]), /not a ticker/);
 });
 
 test('the home country of a company picks its class', () => {

@@ -792,8 +792,8 @@ export function readSaved(text) {
   const holds = h => quote(h) && cls(h.cls) && [h.value, h.cost, h.shares].every(amount) && [h.auto, h.check].every(v => v === undefined || v === true)
     && (h.lots === undefined || (items(h.lots, lot) && h.lots.length > 0));
   const good = s && ['cash', 'rebalance', 'harvest', 'taxed'].includes(s.mode) && amount(s.losses)
-    && amount(s.band) && [undefined, true, false].includes(s.homeOnly) && amount(s.emergency?.amount) && [undefined, true].includes(s.emergency?.cash) && (s.home === undefined || COUNTRIES.includes(s.home)) && money(s.currency) && Object.entries(s.rates ?? {}).every(([c, r]) => CURRENCIES.includes(c) && r?.rate > 0 && amount(r.rate) && isDay(r.at)) && Object.values(s.use ?? {}).every(v => typeof v === 'boolean')
-    && items(s.classes, c => typeof c.name === 'string' && amount(c.target) && [undefined, true].includes(c.dollars) && items(c.buy ?? [], quote)) && s.classes.length > 0
+    && amount(s.band) && [undefined, true, false].includes(s.homeOnly) && (s.home === undefined || COUNTRIES.includes(s.home)) && money(s.currency) && Object.entries(s.rates ?? {}).every(([c, r]) => CURRENCIES.includes(c) && r?.rate > 0 && amount(r.rate) && isDay(r.at)) && Object.values(s.use ?? {}).every(v => typeof v === 'boolean')
+    && items(s.classes, c => typeof c.name === 'string' && amount(c.target) && [c.dollars, c.bonds].every(v => v === undefined || v === true) && items(c.buy ?? [], quote)) && s.classes.length > 0
     && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.short) && amount(a.cash) && money(a.cashIn) && items(a.holdings, holds)
       && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0 && lot(l))) && items([...a.notes ?? [], ...a.oldest ?? []], n => typeof n === 'string')
       && items(a.sold ?? [], s => isDay(s.date) && typeof s.fund === 'string' && Number.isFinite(s.gain) && typeof s.short === 'boolean')
@@ -806,6 +806,10 @@ export function readSaved(text) {
     const name = c.name.replace(/^Home country(?= )/, shortOf(s.home ?? US.name));
     if (!s.classes.some(other => other.name === name)) c.name = name;
   }
+  // An older version of this page had the emergency fund apart from the cash.
+  const { amount: apart, cash } = s.emergency ?? {}, keep = s.classes[CASH];
+  if (Number.isFinite(apart) && apart > 0) Object.assign(keep, { target: apart + (keep.dollars ? keep.target ?? 0 : 0), dollars: true }, !cash && { bonds: true });
+  delete s.emergency;
   // An older version of this page kept the funds without a price in a list of their own.
   for (const a of s.accounts) {
     for (const [name, lots] of Object.entries(a.wait ?? {})) a.holdings.push({ ...holding(name, lots.map(l => ({ ...l, value: null }))), cls: s.known?.[name] ?? null });
@@ -1018,13 +1022,23 @@ export function readListing(reply, ticker) {
 export const readMatches = reply => Object.fromEntries((Array.isArray(reply?.data) ? reply.data : [])
   .filter(r => r?.country === 'United States' && TICKER.test(r.symbol) && typeof r.instrument_name === 'string').map(r => [r.symbol, r.instrument_name]));
 
-// The last price of each ticker, its day and its currency, from a reply of Twelve Data. One ticker
-// alone has no name in the reply.
-export function readQuotes(reply, tickers) {
-  if (reply?.status === 'error' && !tickers.some(t => reply[t])) throw new Error(String(reply.message));
-  return Object.fromEntries(tickers.map(t => [t, tickers.length > 1 ? reply?.[t] : reply])
-    .filter(([, q]) => Number(q?.close) > 0 && CURRENCIES.includes(q.currency) && isDay(q.datetime?.slice(0, 10)))
-    .map(([t, q]) => [t, { price: Number(q.close), at: q.datetime.slice(0, 10), currency: q.currency }]));
+// The question to Strasmore for the last price of each ticker, in the SQL of ClickHouse. It takes the
+// closing prices of the days before today, and for today the last minute of the regular hours. The
+// minutes after 16:00 would differ from the closing price.
+export function priceQuery(tickers) {
+  const names = tickers.map(t => { if (!TICKER.test(t)) throw new Error(`${t} is not a ticker`); return `'${t}'`; }).join();
+  const now = "now('America/New_York')";
+  return `SELECT ticker, argMax(price, day) AS last, max(day) AS at FROM (
+    SELECT ticker, date AS day, close AS price FROM stocks_daily_aggs WHERE ticker IN (${names}) AND date >= today() - 10 AND date < toDate(${now})
+    UNION ALL SELECT ticker, toDate(${now}) AS day, argMax(close, window_start) AS price FROM delayed_stocks_minute_aggs WHERE ticker IN (${names})
+      AND window_start >= toStartOfDay(${now}) AND formatDateTime(toTimeZone(window_start, 'America/New_York'), '%H:%i') BETWEEN '09:30' AND '15:59' GROUP BY ticker) GROUP BY ticker`;
+}
+
+// The price in US dollars and the day of each ticker, from a reply to that question.
+export function readPrices(reply, tickers) {
+  if (!Array.isArray(reply?.rows)) throw new Error('no prices in the reply');
+  return Object.fromEntries(reply.rows.filter(r => tickers.includes(r?.ticker) && Number.isFinite(r.last) && r.last > 0 && isDay(r.at))
+    .map(r => [r.ticker, { price: r.last, at: r.at, currency: 'USD' }]));
 }
 
 // What one unit of each currency is worth in `base`, and the day, from a reply of Frankfurter.
