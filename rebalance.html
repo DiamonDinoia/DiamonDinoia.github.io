@@ -11,12 +11,12 @@
   <link rel="canonical" href="https://diamondinoia.com/rebalance">
   <link rel="stylesheet" href="assets/style.css?v=tabs2">
   <style>
-    html { scroll-padding: 4rem 0 7rem; }   /* the tabs and the banner cover no field that has the focus */
+    html { scroll-padding: 7rem 0; }   /* the tabs and the banner cover no field that has the focus */
     .editor-content, .article { max-width: none; }
     .editor { padding-top: 1rem; }
     .article h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
     .article h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
-    .article h3 { font: 600 0.9rem var(--font-ui); color: var(--text-secondary); margin: 1rem 0 0.25rem; }
+    .article h3 { font: 600 0.95rem var(--font-ui); color: var(--text-primary); margin: 1.25rem 0 0.25rem; }
     .article p, .help li { max-width: 44rem; }
     .article p { margin: 0.5rem 0; }
     .article h1 + p { max-width: none; }
@@ -39,132 +39,192 @@
     .check { display: flex; gap: 0.6rem; align-items: center; min-height: 2rem; }
     .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.75rem 0; }
     .buttons > a { margin-right: 0.5rem; }
+    .buttons > p { margin: 0; }
     .note { font-size: 0.85rem; color: var(--orange); }
     .note:empty, .said:empty, .mix:empty, #split:empty, #abroad:empty, [hidden] { display: none !important; }
 
     #figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem 2rem; margin: 1rem 0; padding: 0.75rem 1rem; border-left: 4px solid var(--blue); background: var(--chrome); border-radius: 6px; }
     #figures dt { font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); }
     #figures dd { font: 700 1.5rem/1.4 var(--font-mono); }
+    #todo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: 2.25rem; }
 
-    .tool { display: grid; gap: 1rem; align-items: start; }
+    /* The tabs of the page, and below them the sheets, one for each account. */
+    #tabs { position: sticky; top: 2.3rem; z-index: 20; display: flex; flex-wrap: wrap; background: var(--editor); border-bottom: 1px solid var(--text-muted); }
+    .article [role=tab] { border: 0; border-radius: 0; background: none; cursor: pointer; color: var(--text-secondary); }
+    .article #tabs > [role=tab] { min-height: 2.75rem; padding: 0.3rem 1rem; font-size: 0.95rem; }
+    .article [role=tab]:hover { color: var(--text-primary); }
+    .article #tabs > [aria-selected=true] { color: var(--text-primary); font-weight: 600; box-shadow: inset 0 -3px var(--blue); }
+    #tabs small { display: inline; margin-left: 0.35rem; color: var(--orange); }
+    #tabs small:empty { display: none; }
+    [role=tabpanel] { padding-top: 0.75rem; }
+    .sheets { display: flex; flex-wrap: wrap; align-items: end; gap: 0.25rem; }
+    #sheets { display: flex; flex-wrap: wrap; gap: 0.25rem; min-width: 0; }
+    .article #sheets > [role=tab] { padding: 0.35rem 0.9rem; text-align: left; border: 1px solid var(--text-muted); border-bottom: 0; border-radius: 6px 6px 0 0; overflow-wrap: anywhere; }
+    .article #sheets > [aria-selected=true] { color: var(--text-primary); font-weight: 600; background: var(--chrome); box-shadow: inset 0 3px var(--blue); }
+    #sheets small { font-weight: 400; font-family: var(--font-mono); }
+    #sheets .open { color: var(--orange); font-family: var(--font-ui); }
+    .article #add-account { border-color: transparent; color: var(--blue); }
     .card { min-width: 0; background: var(--chrome); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; }
+    #accounts { container-type: inline-size; }
+    .article .account { background: var(--chrome); border: 1px solid var(--text-muted); border-radius: 0 6px 6px 6px; padding: 1rem; }
 
-    .want table { border-collapse: collapse; width: 100%; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+    .want table { border-collapse: collapse; width: 100%; max-width: 66rem; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
     .want th { font: 0.85rem var(--font-ui); color: var(--text-secondary); text-align: right; padding: 0 0.5rem 0.35rem; }
     .want td { text-align: right; padding: 0.35rem 0.5rem; border-top: 1px solid var(--border); white-space: nowrap; }
-    .want :is(th, td):first-child { padding-left: 0; text-align: left; width: 46%; }
+    .want :is(th, td):first-child { padding-left: 0; text-align: left; width: 40%; }
     .want th:first-child { padding-left: calc(0.5rem + 1px); }
-    .want td:last-child { padding-right: 0; width: 2.25rem; }
-    .want td input { width: 4.5rem; }
+    .want .target > td:last-child { padding-right: 0; width: 2.25rem; }
+    .aim { display: flex; justify-content: flex-end; align-items: center; gap: 0.25rem; }
+    .aim > input { width: 7.5rem; }
+    .aim > :last-child { width: 5rem; text-align: left; }
+    .aim > span { padding-left: calc(0.5rem + 1px); }
+    .want .buy > td { text-align: left; white-space: normal; border: 0; padding: 0 0 0.75rem 0.75rem; }
+    .buy .pick { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 9rem) 2.75rem; gap: 0.5rem; align-items: end; margin: 0.35rem 0; }
     /* The arrow of a browser moves the name by some pixels, and each browser by its own number. */
     .want select { appearance: none; padding-right: 1.5rem; background: var(--editor) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23aab2bf' stroke-width='1.5'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 0.5rem center; }
     .want select:disabled { opacity: 1; border-color: transparent; background: none; }
-    .kind { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
     .kind > select { flex: 1 1 auto; width: auto; max-width: 100%; field-sizing: content; }
-    .kind > select + select { flex-grow: 0; }
-    .home, .home > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
-    .home { justify-content: space-between; margin-bottom: 0.25rem; }
-    .home > h2 { margin: 0; }
-    .article #split { font-size: 0.85rem; }
+    .kind > :is(select + select, select:disabled) { flex-grow: 0; }
+    .kind > span:first-child { padding-left: calc(0.5rem + 1px); }
+    .home { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-bottom: 0.75rem; }
     .home > small { flex-basis: 100%; }
-    .home select { width: auto; max-width: 100%; }
+    .home > select { width: auto; max-width: 100%; }
+    .article #split { font-size: 0.85rem; }
 
-    .account { border-top: 1px solid var(--border); container-type: inline-size; }
-    .account > summary { display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto; gap: 0 0.5rem; align-items: baseline; padding: 0.6rem 0; color: var(--text-primary); font-size: 0.95rem; }
-    .account > summary::-webkit-details-marker { display: none; }
-    .account > summary::before { content: '▸' / ''; color: var(--text-secondary); }
-    .account[open] > summary::before { content: '▾' / ''; }
-    .account > summary > b { overflow-wrap: anywhere; }
-    .account > summary > small { grid-column: 2 / -1; }
-    .account > summary > span { font-family: var(--font-mono); }
-    .account > div { padding: 0 0 0.75rem 1.5rem; }
     .row { display: grid; gap: 0.5rem; align-items: end; }
     .top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0.5rem; }
-    fieldset.top { border: 0; padding: 0.5rem 0; }
-    fieldset > legend { font-size: 0.85rem; color: var(--orange); padding: 0.25rem 0; }
-    .hold { grid-template-columns: 1fr 1fr 2.25rem; padding: 0.5rem 0; border-top: 1px solid var(--border); }
-    .hold > label:nth-child(2) { grid-column: 2 / -1; }
-    .hold > :is(.lots, .said, .mix) { grid-column: 1 / -1; }
-    .hold > .more { grid-column: 1 / -2; justify-self: start; }
-    .hold > .x { grid-column: -2; }
+    .coins { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem; gap: 0.5rem; align-items: end; }
     .account select:has(> option[value='']:checked) { border-color: var(--orange); }
     .article .said { margin: 0; font-size: 0.85rem; color: var(--text-secondary); }
-    #online { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: end; margin: 0.5rem 0 0.75rem; }
-    #online[hidden] { display: none; }
-    #online > :is(small, p) { grid-column: 1 / -1; margin: 0; }
-    .article #prices { font-size: 0.85rem; }
     .mix { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.5rem; align-items: end; }
     .mix > p { grid-column: 1 / -1; }
-    .untaxed :is(.cost, .more, .lots) { display: none; }
     .lots, .mix { border-left: 2px solid var(--text-muted); padding-left: 0.75rem; }
     .article .mix p, .lots p { margin: 0.25rem 0; font-size: 0.85rem; color: var(--text-secondary); }
-    .lot { grid-template-columns: 1fr 1fr 2.25rem; padding: 0.4rem 0; }
+    .lot { grid-template-columns: 1fr 1fr 2.75rem; padding: 0.4rem 0; }
     .lot > label:first-child, .lot > p { grid-column: 1 / -1; }
-    @container (max-width: 26rem) { .hold > label:nth-child(-n+2) { grid-column: 1 / -1; } }
-    @container (min-width: 46rem) {   /* the longest class name has to fit */
-      .hold { grid-template-columns: 4fr minmax(var(--name, 16rem), 5fr) 3fr 3fr 7rem 2.25rem; padding: 0.25rem 0; border: 0; }
-      .untaxed .hold { grid-template-columns: 4fr minmax(var(--name, 16rem), 5fr) 3fr 2.25rem; }
-      .hold > label:nth-child(2) { grid-column: auto; }
-      .hold > .more { grid-area: 1 / 5; justify-self: stretch; padding-inline: 0.25rem; }
-      .hold > .x { grid-row: 1; grid-column: -2; }
-      .hold ~ .hold > label > span, .lot ~ .lot > label > span { display: none; }
-      .lot { grid-template-columns: 9.25rem 5.5rem 6rem minmax(0, 1fr) 2.25rem; padding: 0.2rem 0; }
+    .at > span { display: block; font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); }
+    .at > span + span { display: flex; align-items: center; min-height: 2.25rem; padding: 0 0.5rem; }
+    .at.old > span + span { color: var(--orange); }
+    .untaxed :is(.cost, .lots) { display: none; }
+
+    /* A narrow screen shows the name, the class and the value, and the rest on request. */
+    .rows { margin: 0.75rem 0; }
+    .hold { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.75rem; padding: 0.6rem 0; border-top: 1px solid var(--text-muted); }
+    .hold > * { min-width: 0; }
+    .hold > .cls { grid-area: 2 / 1 / auto / -1; }
+    .hold > .x { grid-area: 1 / 3; }
+    .hold > .value { grid-area: 1 / 2; }
+    .hold > .more { grid-column: 1 / -1; justify-self: start; }
+    .hold > .more > span:last-child { display: none; }
+    .hold > :is(.lots, .said, .mix) { grid-column: 1 / -1; }
+    .hold:not(.all) > :is(.shares, .price, .money, .at, .cost) { display: none; }
+    @container (min-width: 42rem) {
+      .hold { grid-template-columns: 4fr 4fr 4rem 4.75rem 4fr 4fr 4fr 2.25rem; }
+      .hold:not(.all) > :is(.shares, .price, .money, .at) { display: block; }
+      .account:not(.untaxed) .hold:not(.all) > .cost { display: block; }
+      .hold > .name { grid-area: 1 / 1 / auto / 4; }
+      .hold > .cls { grid-area: 1 / 4 / auto / 8; }
+      .hold > .x { grid-area: 1 / 8; }
+      .hold > .shares { grid-area: 2 / 1; }
+      .hold > .price { grid-area: 2 / 2; }
+      .hold > .money { grid-area: 2 / 3 / auto / 5; }
+      .hold > .at { grid-area: 2 / 5; }
+      .hold > .value { grid-area: 2 / 6; }
+      .hold > .cost { grid-area: 2 / 7 / auto / 9; }
+      .hold > .more > span:first-child, .untaxed .hold > .more { display: none; }
+      .hold > .more > span:last-child { display: inline; }
+      .lot { grid-template-columns: 9.25rem 6rem 7rem minmax(0, 1fr) 2.25rem; padding: 0.2rem 0; }
       .lot > label:first-child, .lot > p { grid-column: auto; }
       .lot > p { align-self: center; }
       .lot:first-child > p { align-self: end; }
       .lot > button { order: 1; }
+      .lot ~ .lot > label > span { display: none; }
+    }
+    /* A wide screen shows a spreadsheet: cells without a gap, and the names of the columns once. */
+    @container (min-width: 68rem) {
+      .hold { grid-template-columns: minmax(8rem, 4fr) minmax(var(--name, 15rem), 6fr) minmax(5.5rem, 2fr) minmax(5.5rem, 2fr) 4.75rem 7.25rem minmax(7rem, 3fr) minmax(7rem, 3fr) 7rem 2.25rem; gap: 0; padding: 0; border: 0; }
+      .untaxed .hold { grid-template-columns: minmax(8rem, 4fr) minmax(var(--name, 15rem), 6fr) minmax(5.5rem, 2fr) minmax(5.5rem, 2fr) 4.75rem 7.25rem minmax(7rem, 3fr) 2.25rem; }
+      .hold > :is(.name, .cls, .x, .shares, .price, .money, .at, .value, .cost, .more) { grid-area: 1 / auto; }
+      .hold > .at { grid-column: 6; }
+      .hold > .value { grid-column: 7; }
+      .hold > .cost { grid-column: 8; }
+      .hold > .more { grid-column: 9; justify-self: stretch; padding-inline: 0.25rem; border-color: transparent; color: var(--blue); }
+      .hold > .x { grid-column: -2; }
+      .hold ~ .hold > :is(label, .at) > span:first-child { display: none; }
+      .hold ~ .hold { margin-top: -1px; }
+      .hold > label > :is(input, select) { border-radius: 0; width: calc(100% + 1px); position: relative; }
+      .hold > label > :is(input, select):is(:focus, :invalid) { z-index: 1; }
+      .hold > .at > span + span { border-block: 1px solid var(--text-muted); height: 2.25rem; }
+      .hold > :is(.lots, .said, .mix) { margin: 0.35rem 0 0.75rem; }
     }
 
+    .do { display: grid; gap: 1rem; align-items: start; }
     #mode { border: 0; margin-bottom: 0.25rem; }
     #options { border-block: 1px solid var(--border); padding: 0.15rem 0; }
     #options > label { display: grid; gap: 0.15rem; margin: 0.5rem 0 0.75rem; }
-    #options > .check { display: flex; gap: 0.6rem; margin-bottom: 0; }
     #plan[aria-busy=true] { opacity: 0.5; }
-    .article #plan ul { list-style: none; padding: 0; margin: 0; }
-    #plan .trade { display: grid; grid-template-columns: 2.5rem 5.5rem minmax(0, 1fr); gap: 0 0.75rem; margin: 0; padding: 0.35rem 0; border-top: 1px solid var(--border); font-size: 0.95rem; }
+    .article #plan ul { list-style: none; padding: 0; margin: 0 0 1rem; }
+    #plan .trade { display: grid; grid-template-columns: 2.5rem 8rem minmax(0, 1fr); gap: 0 0.75rem; margin: 0; padding: 0.35rem 0; border-top: 1px solid var(--border); font-size: 0.95rem; }
     #plan .trade > span { font-family: var(--font-mono); text-align: right; }
     #plan .trade > div { overflow-wrap: anywhere; }
+    #plan .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
     .Sell > b { color: var(--orange); }
     .Buy > b { color: var(--green); }
     #plan details li { font-size: 0.85rem; color: var(--text-secondary); margin: 0.15rem 0; }
 
-    .help { margin: 1.5rem 0; }
+    #panel-settings { display: grid; gap: 1rem; align-items: start; }
+    .service { padding: 0.5rem 0; border-top: 1px solid var(--border); }
+    .service > small { padding-left: 1.75rem; max-width: 44rem; }
+    .service > .check { font-size: 0.95rem; color: var(--text-primary); }
+    #key-field { display: block; max-width: 30rem; margin: 0.5rem 0 0 1.75rem; }
+    #rates > div { display: grid; grid-template-columns: 9rem 8rem minmax(0, 1fr); gap: 0.5rem; align-items: center; margin: 0.35rem 0; }
+    #currency { width: auto; }
+
     .help > details { border-top: 1px solid var(--border); }
     .help > details > summary { padding: 0.6rem 0; font-size: 1rem; color: var(--text-primary); }
     .help > details > div { padding-bottom: 0.75rem; }
-    .banner { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; background: var(--chrome); border: 1px solid var(--blue); border-radius: 6px; padding: 0.25rem 1rem; }
+    .banner { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; background: var(--chrome); border: 1px solid var(--blue); border-radius: 6px; padding: 0.25rem 1rem; }
     .banner .buttons { margin: 0.4rem 0; }
 
     @media (min-width: 64rem) {
-      .narrow { display: none; }
-      .tool { grid-template: 'want trades' auto 'have trades' 1fr / minmax(0, 1fr) clamp(22rem, 35vw, 30rem); }
-      .want { grid-area: want; }
-      .have { grid-area: have; }
-      .trades { grid-area: trades; position: sticky; top: 3rem; max-height: calc(100vh - 3.5rem); overflow-y: auto; }
+      .do { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); }
+      #panel-settings { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
     }
-    @media (min-width: 120rem) { .tool { grid-template: 'want have trades' auto / minmax(0, 7fr) minmax(0, 9fr) minmax(0, 5fr); } }
     @media (max-width: 40rem), (pointer: coarse) {
-      .account { --name: 18rem; }
+      #accounts { --name: 18rem; }
       .article :is(input, select, button) { height: auto; min-height: 2.75rem; font-size: 1rem; }
       .article button.x { width: 2.75rem; }
-      .hold, .lot { grid-template-columns: 1fr 1fr 2.75rem; }
       .article summary { padding: 0.6rem 0; }
       .check { min-height: 2.75rem; }
+      .at > span + span { min-height: 2.75rem; }
     }
     @media (max-width: 40rem) {   /* the name of a class needs the whole line, and its numbers come below */
       html { scroll-padding-bottom: 9rem; }
-      .card { padding: 0.75rem 0.5rem; }
-      .account > div { padding-left: 0; }
+      .card, .article .account { padding: 0.75rem 0.5rem; }
+      .article #tabs > [role=tab] { padding: 0.3rem 0.5rem; font-size: 0.9rem; }
       #figures { grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; padding: 0.75rem; }
       #figures dd { font-size: 1.25rem; }
-      .want tr { display: grid; grid-template-columns: 1fr 1fr 1fr 2.75rem; }
-      .want tr > * { border: 0; padding: 0.15rem 0; }
-      .want tbody tr { border-top: 1px solid var(--border); padding: 0.35rem 0; }
-      .want th:first-child { display: none; }
+      #plan .trade { grid-template-columns: 2.5rem minmax(0, 1fr); }
+      #plan .trade > span { text-align: left; }
+      #plan .trade > div { grid-column: 2; }
+      .want tr:not(.buy) { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 5rem 2.75rem; }
+      .want tr:not(.buy) > * { border: 0; padding: 0.15rem 0; }
+      .want tbody tr:not(.buy) { border-top: 1px solid var(--border); padding: 0.35rem 0; }
+      .want tr.buy, .want tr.buy > td { display: block; }
+      .want th:is(:first-child, :nth-child(5)) { display: none; }
       .want tr > :first-child { grid-column: 1 / 4; width: auto; }
-      .want tr > :last-child { grid-area: 1 / 4; width: auto; }
+      .want tr:not(.buy) > :last-child { grid-area: 1 / 4; width: auto; }
       .want tr > :nth-child(2) { text-align: left; padding-left: calc(0.5rem + 1px); }
       .want tr > :nth-child(3) { text-align: center; }
+      .want tr > :nth-child(5) { grid-column: 1 / -1; text-align: left; }
+      .want .target > :nth-child(5):has(button)::before { content: 'What to buy: '; font-size: 0.85rem; color: var(--text-secondary); }
+      .aim { justify-content: center; }
+      .aim > input { width: auto; min-width: 0; flex: 1; }
+      .aim > :last-child { width: auto; }
+      #key-field { margin-left: 0; }
+      #rates > div { grid-template-columns: 1fr 1fr; }
+      #rates small { grid-column: 1 / -1; }
     }
   </style>
 </head>
@@ -202,101 +262,140 @@
         <p>The trades that bring you closest to your target without capital gains tax. For US accounts. Your numbers stay on your computer. Check them before you trade.</p>
         <div class="buttons">
           <button type="button" class="year-pill main" id="import">Import files</button>
-          <button type="button" class="year-pill" id="clear">Clear all</button>
           <button type="button" class="year-pill" id="save">Save to a file</button>
+          <button type="button" class="year-pill" id="clear">Clear all</button>
           <a href="#files">How to get the files, or fill in a sample</a>
           <span id="example">These numbers are an example.</span>
           <input type="file" id="file" accept=".csv,.qfx,.ofx,.xml,.json" multiple hidden>
         </div>
         <p class="note" id="problem" role="alert"></p>
         <dl id="figures"></dl>
-        <p class="narrow"><a href="#trades">See the trades</a></p>
+        <div class="note" id="todo" role="status"></div>
+        <datalist id="found"></datalist>
 
-        <div class="tool">
-          <section class="card want">
+        <div id="tabs" role="tablist" aria-label="Parts of the page"></div>
+        <div id="panels">
+          <section id="panel-accounts">
+            <div class="buttons">
+              <button type="button" class="year-pill" id="get-prices">Get current prices</button>
+              <p class="said" id="prices" role="status"></p>
+            </div>
+            <div class="sheets">
+              <div id="sheets" role="tablist" aria-label="Accounts"></div>
+              <button type="button" class="year-pill" id="add-account">+ Add an account</button>
+            </div>
+            <div id="accounts"></div>
+          </section>
+
+          <section class="want" id="panel-allocation">
             <div class="home">
-              <h2>Allocation</h2>
-              <span><label for="home">Home country</label> <select id="home" aria-describedby="abroad"></select></span>
+              <label for="home">Home country</label> <select id="home" aria-describedby="abroad"></select>
               <small id="abroad"></small>
             </div>
             <table>
-              <thead><tr><th scope="col">Class</th><th scope="col">Now</th><th scope="col">Target (%)</th><th scope="col">After</th><th></th></tr></thead>
+              <thead><tr><th scope="col">Class</th><th scope="col">Now</th><th scope="col">Target</th><th scope="col">After</th><th scope="col">What to buy</th><th></th></tr></thead>
+              <tbody id="aside"></tbody>
               <tbody id="classes"></tbody>
             </table>
             <small id="total"></small>
+            <small>The amounts of money come first, and the percentages share out the rest. A money market fund counts as cash.</small>
             <div class="buttons">
               <button type="button" class="year-pill" id="add-class">Add a class</button>
               <button type="button" class="year-pill" id="weights">Split my stocks like the world market</button>
             </div>
             <p id="split" role="status"></p>
+            <label class="check"><input type="checkbox" id="home-only"> Hold foreign assets only in taxable accounts</label>
+            <small>There you can often get the foreign tax on dividends back. In an IRA, a 401(k) or an HSA you cannot. The plan then sells the foreign funds in those accounts first.</small>
           </section>
 
-          <section class="card have">
-            <h2>Accounts</h2>
-            <label class="check"><input type="checkbox" id="lookup"> Find funds online and fill in their classes. This sends the names and tickers to Twelve Data and Wikidata.</label>
-            <div id="online" hidden>
-              <label>Your Twelve Data key, to fill in prices (optional) <input type="text" id="key" autocomplete="off" spellcheck="false" aria-describedby="about-key"></label>
-              <button type="button" class="year-pill" id="get-prices">Get the prices</button>
-              <small id="about-key">The key is free. <a href="https://twelvedata.com/pricing">Make an account at Twelve Data</a> and copy the key here. It stays in this browser, and the file you save does not have it.</small>
-              <p id="prices" role="status"></p>
+          <section id="panel-trades"><div class="do">
+            <div class="card">
+              <fieldset id="mode" aria-label="What the plan may do">
+                <label class="check"><input type="radio" name="mode" value="cash"> Only buy, with the cash</label>
+                <label class="check"><input type="radio" name="mode" value="rebalance"> Buy, and sell where no tax is due</label>
+                <label class="check"><input type="radio" name="mode" value="harvest"> Also sell losses to lower your tax</label>
+                <label class="check"><input type="radio" name="mode" value="taxed"> Also sell where tax is due</label>
+              </fieldset>
+              <details id="options"><summary>More options</summary>
+                <label id="limit">Sell only if a class is off its target by more than (points)
+                  <input type="number" id="band" min="0" step="any" placeholder="0"></label>
+                <label>Losses you can still use (US dollars)
+                  <input type="number" id="losses" min="0" step="any" placeholder="0">
+                  <small>Net losses from past years that no gain has used yet. Add the net loss of this year only if your files do not show those sales. The plan can take gains up to this amount without tax.</small></label>
+              </details>
             </div>
-            <datalist id="found"></datalist>
-            <div id="accounts"></div>
-            <div class="buttons"><button type="button" class="year-pill" id="add-account">Add an account</button></div>
-          </section>
-
-          <section class="card trades" id="trades">
-            <h2>Trades</h2>
-            <fieldset id="mode" aria-label="What the plan may do">
-              <label class="check"><input type="radio" name="mode" value="cash"> Only buy, with the cash</label>
-              <label class="check"><input type="radio" name="mode" value="rebalance"> Buy, and sell where no tax is due</label>
-              <label class="check"><input type="radio" name="mode" value="harvest"> Also sell losses to lower your tax</label>
-              <label class="check"><input type="radio" name="mode" value="taxed"> Also sell where tax is due</label>
-            </fieldset>
-            <details id="options"><summary>More options</summary>
-              <label id="limit">Sell only if a class is off its target by more than (points)
-                <input type="number" id="band" min="0" step="any" placeholder="0"></label>
-              <label>Losses you can still use ($)
-                <input type="number" id="losses" min="0" step="any" placeholder="0">
-                <small>Net losses from past years that no gain has used yet. Add the net loss of this year only if your files do not show those sales. The plan can take gains up to this amount without tax.</small></label>
-              <label class="check"><input type="checkbox" id="home-only"> Buy international stocks only in taxable accounts</label>
-              <small>There you can often get the foreign tax on dividends back. In an IRA, a 401(k) or an HSA you cannot.</small>
-            </details>
             <div id="plan" aria-live="polite"></div>
-          </section>
-        </div>
+          </div></section>
 
-        <section class="help">
-          <h2>Help</h2>
+          <section id="panel-settings">
+            <div class="card" id="services">
+              <h2>Online services</h2>
+              <p>This page works without them. Check the ones it may use. Each one sees your IP address and that the request comes from this site. None of them gets amounts, dates or account names.</p>
+              <div class="service"><label class="check"><input type="checkbox" id="use-names"> Names and classes of funds, from Twelve Data</label>
+                <small>Sends the tickers without a class, and what you type as a name.</small></div>
+              <div class="service"><label class="check"><input type="checkbox" id="use-homes"> Home country of a company, from Wikidata</label>
+                <small>Sends the tickers of companies. It needs the box above, because Twelve Data tells what is a company.</small></div>
+              <div class="service"><label class="check"><input type="checkbox" id="use-prices"> Current prices, from Twelve Data</label>
+                <small>Sends the tickers and your key. The page then gets new prices each time you open it.</small>
+                <label id="key-field">Your Twelve Data key <input type="text" id="key" autocomplete="off" spellcheck="false" aria-describedby="about-key">
+                  <small id="about-key">The key is free. <a href="https://twelvedata.com/pricing">Make an account at Twelve Data</a> and copy the key here. It stays in this browser, and the file you save does not have it.</small></label></div>
+              <div class="service"><label class="check"><input type="checkbox" id="use-rates"> Exchange rates, from Frankfurter</label>
+                <small>Sends the names of your currencies. Frankfurter has the <a href="https://frankfurter.dev/methodology/">daily rates of central banks</a>.</small></div>
+            </div>
+            <div class="card">
+              <h2>Currency</h2>
+              <label for="currency">Show totals, targets and trades in</label> <select id="currency"></select>
+              <div id="rates"></div>
+              <div class="buttons">
+                <button type="button" class="year-pill" id="get-rates">Get the exchange rates</button>
+                <p class="said" id="rates-said" role="status"></p>
+              </div>
+              <small>Each fund can have its own currency in the table of its account. Costs, gains, losses and taxes stay in US dollars, because the US tax counts in them.</small>
+            </div>
+          </section>
+
+          <section class="help" id="panel-help">
           <details><summary>How to get the files from your brokers</summary><div id="files">
             <p>In a taxable account, the page needs each purchase that you still hold and each sale of this year, because these sales change the tax on the next ones. An IRA, a 401(k) or an HSA needs only the positions.</p>
             <p>Choose all your files at once, also those of several years. The page puts the files of one account together, and a trade that is in two files counts once.</p>
             <ul>
               <li>IBKR: one file from January 1 to today is enough. In the Client Portal, open Performance &amp; Reports, then Statements. <a href="https://www.interactivebrokers.com/support/faq/content/create-custom-statement-lot-details-1169368491">Create a custom statement</a> that has the open positions and the trades, and choose "No" for "Hide Details for Positions, Trades and Client Fees Sections?". Choose the period "Custom Date Range", which can have <a href="https://www.interactivebrokers.com/support/faq/content/create-activity-statement-custom-date-40342310">365 days at most</a>. Then <a href="https://www.interactivebrokers.com/support/faq/content/export-activity-statements-71863275">download it as CSV</a>. You do not need the older years, because the file lists each purchase that you still hold, with its date and cost. In January, start the file in December, so that the page sees the sales of the last 30 days.</li>
               <li>IBKR with a <a href="https://guides.interactivebrokers.com/reportingreference/reportguide/activity%20flex%20query%20reference.htm">Flex Query</a>, as XML or CSV: take the sections "Account Information", "Cash Report", "Open Positions" and "Trades" with all their fields. Choose "Summary" and "Lot" for the positions, and <a href="https://ibkrguides.com/reportingreference/reportguide/tradesfq.htm">"Executions", "Closed Lots" and "Wash Sales"</a> for the trades.</li>
-              <li>Robinhood: you can download all your transactions. Open Account, then Reports and statements, then Reports, and <a href="https://robinhood.com/us/en/support/articles/finding-your-reports-and-statements/">generate a new report</a>. Make one report for each account. Start it on the day you opened the account, and end it today, or the shares and the cash are wrong. Robinhood needs 2 to 24 hours for it. The report has the prices of your trades but none of today, so the page asks you for them. It often does not tell the account type, so the page asks you for that too. The page takes each sale from the oldest purchases, because the report does not say which shares you sold. Crypto and futures are not in the report.</li>
+              <li>Robinhood: you can download all your transactions. Open Account, then Reports and statements, then Reports, and <a href="https://robinhood.com/us/en/support/articles/finding-your-reports-and-statements/">generate a new report</a>. Make one report for each account. Start it on the day you opened the account, and end it today, or the shares and the cash are wrong. Robinhood needs 2 to 24 hours for it. The report has the prices of your trades but none of today, so type them, or let the page get them (see Settings). It often does not tell the account type, so the page asks you for that. The page takes each sale from the oldest purchases, because the report does not say which shares you sold. Crypto and futures are not in the report.</li>
               <li>TIAA: open Actions, look under TIAA documents, and choose <a href="https://tiaa.org/public/support/faqs/using-quicken">Download to Quicken</a>. You get a .qfx file. A CSV file with your investments works too. Both have no purchases, and a retirement account does not need them. A CSV file with your transactions also works. Import the ones of all years, because the page adds up the shares from the first purchase. It has no cash, so type that in.</li>
               <li>Fidelity, Schwab, Vanguard, E*TRADE, Merrill, T. Rowe Price, J.P. Morgan, Ameriprise and Webull: open the page with your positions and look for a download or an export as CSV. Most of these files have the total cost, but no purchases and no sales. The page cannot read the lists of transactions of these brokers. For a taxable account, copy the buys and sales from there to the sample below.</li>
               <li>Your own spreadsheet: <button type="button" class="year-pill" id="sample">Download the sample</button> Fill it in, save it as CSV, and import it. Each buy, each sale and the cash has its own line. For a taxable account, write all the buys and sales since you opened it. For the other accounts, one buy for each fund is enough, without a date. "Amount" is the dollars for all the shares of the line. "Current price" is the price of one share today, once for each fund. An account name with "IRA", "401(k)", "HSA" or "Individual" also gives the type.</li>
               <li>A list of positions works too. Its first line has the names Symbol, Shares and Value, and also Account, Cost and Purchase date if you have them.</li>
             </ul>
             <p>The readers for the TIAA list of investments, the Flex Query and the brokers in the line of Fidelity were tested only with public sample files, so compare the numbers with your broker.</p>
-            <p>After an import, the page asks for each account type that the file does not tell. Pick a class for each fund, or check the box in the accounts. The page remembers the classes, so the next import is faster.</p>
+            <p>After an import, the page asks for each account type that the file does not tell. Pick a class for each fund, or check the first box in Settings. The page remembers the classes, so the next import is faster.</p>
+          </div></details>
+          <details><summary>How to use the tables</summary><div>
+            <ul>
+              <li>Accounts: each account has its own sheet. Type in a cell, or copy cells from a spreadsheet and paste them. Enter goes to the next row, and adds one after the last row. If you type the shares and the price, the page fills in the value.</li>
+              <li>Purchases: the button of a fund opens its list of purchases. The shares and the cost of the fund are then the sum of that list.</li>
+              <li>Targets: each class has a percent or an amount of money. The page sets the amounts aside first, and the percentages share out the rest. Leave one percent empty, and it gets what the others leave.</li>
+              <li>Cash: type the least cash that you want to keep. With 0, the plan invests all of it.</li>
+              <li>Emergency fund: it is separate from your targets. The plan holds it in your taxable accounts, because money from an IRA or a 401(k) before the age of 59½ <a href="https://www.irs.gov/publications/p590b">generally costs an additional tax of 10%</a>. Choose bonds, or cash or a money market fund. Bonds can lose value when interest rates rise.</li>
+              <li>Money market fund: give it the class "Cash". The plan counts it as cash, and may sell it if you hold more cash than you want.</li>
+              <li>What to buy: press "Choose" next to a class and type one or more tickers. The plan then names the ticker and the number of shares. Without a ticker, it names the class.</li>
+            </ul>
           </div></details>
           <details><summary>What the classes mean</summary><div>
-            <p>Leave one percent empty, and it gets what the others leave.</p>
             <p>"My picks" is for anything you want at a percent of its own, for example one company or a Bitcoin fund. Choose "My picks" as the class of these holdings in your accounts. The plan sells them if they grow above that percent, and buys more if they fall below it. The page never puts a fund there by itself.</p>
             <p>A short name such as "US" or "AU" is one country. "International" is everything outside of the home country you choose above the table. "Global" is the whole world, your home country too.</p>
             <p>The second list of a stock class is the size of the companies. Large, mid and small cap are about 73%, 18% and 9% of the market. If you have no mid cap class, a fund of the whole market counts its mid-size companies as large cap.</p>
             <p>"Split my stocks like the world market" keeps the total of your stock classes and shares it out the way the world market does: 63% US, 27% other developed markets, 10% emerging markets. It leaves the other classes alone. These are rounded shares of the FTSE Global All Cap index of November 2026.</p>
             <p>Developed and emerging follow <a href="https://www.lseg.com/content/dam/ftse-russell/en_us/documents/country-classification/ftse-country-classification-update-2026.pdf">the FTSE list of 2026</a>. MSCI differs: it counts South Korea and Poland as emerging, so an MSCI emerging markets fund holds them.</p>
           </div></details>
-          <details><summary>How the page fills in classes and prices, and what it cannot tell</summary><div>
-            <p>If a file has the name of an index fund, the page picks the class from that name, and nothing leaves your computer. If the name does not say the market or the size, you pick the class. The rest needs the box in the accounts.</p>
-            <p>Twelve Data gets each ticker that has no class yet, and what you type as the name of a fund, to search for it. Wikidata gets the tickers of companies. They do not get amounts, dates or account names. They see your IP address, and that the request comes from this site (privacy policies of <a href="https://twelvedata.com/privacy">Twelve Data</a> and <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikidata</a>).</p>
+          <details><summary>How the page gets classes, prices and exchange rates</summary><div>
+            <p>If a file has the name of an index fund, the page picks the class from that name, and nothing leaves your computer. If the name does not say the market or the size, you pick the class. The rest needs an online service that you check in Settings.</p>
+            <p>Twelve Data gets each ticker that has no class yet, and what you type as the name of a fund, to search for it. Wikidata gets the tickers of companies. They do not get amounts, dates or account names. Each service sees your IP address, and that the request comes from this site (privacy policies of <a href="https://twelvedata.com/privacy">Twelve Data</a> and <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikidata</a>).</p>
             <p>Twelve Data answers with the name of the fund, and this page picks the class from the name. If an index fund is in several of your classes, the page fills in a mix by market size. Wikidata answers with the home country of a company, and the company goes to the class that has that country. The plan waits until you say that the classes are right. Look at each one: a company with its home abroad can still be in US index funds, for example Accenture.</p>
             <p>They do not tell the exact percentages of a fund that mixes classes. The web page of the fund shows them. For a fund that does not follow an index, choose "a mix, in %" as its class and type them. You also pick the class of a money market fund.</p>
-            <p>Prices need your own key from Twelve Data. The free plan has <a href="https://twelvedata.com/pricing">8 prices a minute and 800 a day</a>. "Get the prices" asks for each ticker whose number of shares the page knows. If Twelve Data has no price for a fund, type it.</p>
+            <p>Prices need your own key from Twelve Data. The free plan has <a href="https://twelvedata.com/pricing">8 prices a minute and 800 a day</a>. The page asks for each ticker whose number of shares it knows, and waits a minute after each 8 prices. If Twelve Data has no price for a fund, type it.</p>
+            <p>A price without a day, or one that is older than 7 days, is marked in the table, and the plan warns about it. A file has the prices of the day it ends.</p>
+            <p>Exchange rates come from <a href="https://frankfurter.dev/">Frankfurter</a>, which collects the daily rates of central banks. It gets only the names of the currencies. Your broker uses its own rate for a trade.</p>
           </div></details>
           <details><summary>Taxes to watch for</summary><div>
             <ul>
@@ -307,13 +406,13 @@
               <li>Tax rates: <a href="https://www.irs.gov/taxtopics/tc409">the federal rate on long-term gains</a> is 0%, 15% or 20%, and it depends on your income. Short-term gains are taxed like your other income. Add <a href="https://www.irs.gov/taxtopics/tc559">3.8% if your income is high</a>, and the rate of your state.</li>
               <li>The 0% rate ends at an income limit, and the gains count as income. The plan does not know that limit. If you type 0% for a taxable account, check that the gains stay below it.</li>
               <li>California <a href="https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html">taxes the gains inside an HSA</a>. If you live there, type your state rate for the HSA.</li>
-              <li>Other countries take a tax from the dividends of their companies. In a taxable account you can often <a href="https://www.irs.gov/publications/p514">get it back as a tax credit</a>. In an IRA, a 401(k) or an HSA <a href="https://www.schwab.com/learn/story/claiming-foreign-taxes-credit-or-deduction">you cannot</a>. If you check the box in "More options", those accounts buy only US stocks and the classes that are not stocks.</li>
-              <li>International stocks that are already there go only if the plan stays as close to your target and sells no more in taxable accounts. "Global" funds stay allowed everywhere, because they also hold US stocks. A fund passes the credit on to you only if <a href="https://www.law.cornell.edu/uscode/text/26/853">more than half of it is abroad</a>, and most funds of the whole world are below that.</li>
+              <li>Other countries take a tax from the dividends of their companies. In a taxable account you can often <a href="https://www.irs.gov/publications/p514">get it back as a tax credit</a>. In an IRA, a 401(k) or an HSA <a href="https://www.schwab.com/learn/story/claiming-foreign-taxes-credit-or-deduction">you cannot</a>. If you check "Hold foreign assets only in taxable accounts", those accounts buy no foreign stocks and no foreign bonds, and the plan sells the ones they have.</li>
+              <li>With that box, "Global" funds count as foreign too. A fund passes the credit on to you only if <a href="https://www.law.cornell.edu/uscode/text/26/853">more than half of it is abroad</a>, and most funds of the whole world are below that.</li>
             </ul>
           </div></details>
           <details><summary>How the plan works</summary><div>
             <ul>
-              <li>The page solves a linear program. First it makes the share of your money in the wrong class as small as possible. If many plans do that, it takes the one that leaves the smallest relative miss in each class, and then the one with the smallest sales. If there is still a choice, it buys bonds and real estate funds outside of your taxable accounts, because their income is taxed there each year. The solver is a small simplex method in JavaScript.</li>
+              <li>The page solves a linear program. First it fills the cash you want to keep and the emergency fund. Then it sells foreign funds in the accounts that may not hold them, if you checked that box. Then it makes the share of your money in the wrong class as small as possible. If many plans do that, it takes the one that leaves the smallest relative miss in each class, and then the one with the smallest sales. If there is still a choice, it buys bonds and real estate funds outside of your taxable accounts, because their income is taxed there each year. The solver is a small simplex method in JavaScript.</li>
               <li>With tax-loss harvesting, the plan comes as close to your target as the plan without it. Then it makes the net loss as large as it can.</li>
               <li>If you type a limit in points, the page first tries the cash alone. If that leaves each class within the limit, it stops there and sells nothing. With a limit of 5, a target of 30% is fine between 25% and 35%.</li>
               <li>Money never moves from one account to another.</li>
@@ -324,16 +423,17 @@
               <li>The gains and losses of a year count together, also the ones of the sales you already made. Short-term losses first lower short-term gains, long-term losses first lower long-term gains, and what is left of one lowers the other. A loss does not lower a gain in another account that has higher rates.</li>
               <li>In your taxed accounts together, the plan never adds to the tax of the year, unless you allow sales where tax is due. Then the plan first comes as close to your target as it can, and then makes the tax as small as possible. A small step closer can cost a lot of tax, so compare it with the plan without tax.</li>
               <li>A 401(k) or an HSA buys only the funds you list in it, so add the other funds of its menu with a value of 0.</li>
-              <li>The plan is in dollars. <a href="https://www.interactivebrokers.com/en/trading/fractional-trading.php">IBKR</a> and <a href="https://robinhood.com/us/en/support/articles/fractional-shares/">Robinhood</a> can trade parts of a share for many stocks and ETFs. The plan does not count trading fees. For whole shares, round the sales at a gain down, the sales at a loss up, and the buys down to the cash you have. Then there is still no tax.</li>
+              <li>The plan counts in dollars and names parts of a share. <a href="https://www.interactivebrokers.com/en/trading/fractional-trading.php">IBKR</a> and <a href="https://robinhood.com/us/en/support/articles/fractional-shares/">Robinhood</a> can trade parts of a share for many stocks and ETFs. The plan does not count trading fees. For whole shares, round the sales at a gain down, the sales at a loss up, and the buys down to the cash you have. Then there is still no tax.</li>
               <li>A dollar in a traditional IRA or 401(k) counts as a full dollar, although you pay income tax when you take it out.</li>
             </ul>
           </div></details>
           <details><summary>Privacy, saving and cookies</summary><div>
-            <p>This page runs only on your computer. It sends your numbers nowhere, and there is no account and no backup. It sends tickers and the names of funds to Twelve Data and Wikidata only if you check the box in the accounts. A key for the prices goes only to Twelve Data. If you allow it, this browser saves the numbers and the key for your next visit. "Clear all" deletes them.</p>
+            <p>This page runs only on your computer. It sends your amounts nowhere, and there is no account and no backup. It sends tickers, names of funds and names of currencies to an online service only if you check its box in Settings. The key for the prices goes only to Twelve Data. If you allow it, this browser saves the numbers and the key for your next visit. "Clear all" deletes them.</p>
             <p>You can also save by hand: "Save to a file" puts all your numbers in one file, also the account numbers from the files of your brokers, and "Import files" brings them back later or on another computer. The file is not encrypted.</p>
             <p>Cloudflare delivers this site and gives its owner visit statistics: page views, load times, country, device, browser and the page you came from. It also sets a cookie to detect bots. It does not get your numbers.</p>
           </div></details>
-        </section>
+          </section>
+        </div>
         <p><em>Education only, not financial advice. These are my views, not my employer's.</em></p>
         <div class="banner" id="banner" role="region" aria-label="Saving in this browser" hidden>
           <p>Save your numbers in this browser? They stay on this computer.</p>
@@ -350,24 +450,26 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, readFile, join, merge, readSaved, readMatches, readPrices, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isForeign, COUNTRIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=12';
+    import { rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, readQuotes, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=14';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
     const $ = id => document.getElementById(id);
     const STORE = 'rebalance', KEY = 'rebalance-key';
-    const classes = () => ['Cash', 'US stocks', 'International stocks', 'Bonds'].map((name, i) => ({ name, target: [0, 50, 30, null][i] }));
-    const empty = () => ({ name: 'My account', type: '', cash: 0, holdings: [{ fund: '', cls: null, value: null, cost: null }] });
-    const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
     const localDay = date => date.toLocaleDateString('en-CA');   // 2026-01-31
     const today = () => localDay(new Date());
     const ago = months => { const date = new Date(); date.setMonth(date.getMonth() - months); return localDay(date); };
+    // The cash has an amount to keep, and the other classes share out the rest.
+    const classes = () => [{ name: 'Cash', target: 0, dollars: true }, { name: 'US stocks', target: 50 }, { name: 'International stocks', target: 30 }, { name: 'Bonds', target: null }];
+    const row = () => ({ fund: '', cls: null, value: null, cost: null });
+    const empty = () => ({ name: 'My account', type: '', cash: 0, holdings: [row()] });
+    const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost, at: today() });
     const bought = [{ date: ago(62), shares: 120, cost: 18000 }, { date: ago(26), shares: 50, cost: 11500 }, { date: ago(4), shares: 30, cost: 9500 }];
     const example = {
       example: true, mode: 'rebalance', classes: classes(),
       accounts: [
-        { name: 'Brokerage', type: 'taxable', cash: 5000, holdings: [{ ...fund('VTI', 1, 60000, 39000), lots: bought }, fund('VXUS', 2, 9000, 11000)] },
-        { name: 'Roth IRA', type: 'ira', cash: 0, holdings: [fund('VTI', 1, 20000)] },
+        { name: 'Brokerage', type: 'taxable', cash: 5000, holdings: [{ ...fund('VTI', 1, 60000, 39000), lots: bought, price: 300 }, { ...fund('VXUS', 2, 9000, 11000), shares: 150, price: 60 }] },
+        { name: 'Roth IRA', type: 'ira', cash: 0, holdings: [{ ...fund('VTI', 1, 20000), shares: 66.6667, price: 300 }] },
         { name: '401(k) at work', type: 'plan', cash: 0, holdings: [fund('S&P 500 fund', 1, 10000), fund('Foreign stock fund', 2, 0), fund('Bond fund', 3, 30000)] },
       ],
     };
@@ -381,37 +483,108 @@ Roth IRA,Buy,,BND,50,3600,74
 Roth IRA,Cash,,,,150,
 `;
     let state = example, saving = false;   // saved numbers are there only if the visitor allowed it
-    try { state = readSaved(localStorage.getItem(STORE)); saving = true; } catch { /* nothing saved, so the example stays */ }
+    // An older version had one box for the first two services.
+    const readState = text => { const { lookup, ...saved } = readSaved(text); return lookup ? { use: { names: true, homes: true }, ...saved } : saved; };
+    try { state = readState(localStorage.getItem(STORE)); saving = true; } catch { /* nothing saved, so the example stays */ }
     let key = '';   // of the visitor, for the prices. It is never in the file that the page saves
     try { key = localStorage.getItem(KEY) ?? ''; } catch { /* this browser does not save */ }
 
-    const dollars = v => v.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0, signDisplay: 'negative' });   // no minus before a zero
-    const cents = v => v.toLocaleString('en-US', { style: 'currency', currency: 'USD', signDisplay: 'negative' });
+    // The page counts in US dollars, like the tax. It shows totals and trades in the currency `coin()`.
+    const coin = () => state.currency ?? 'USD';
+    const inUSD = currency => (currency ?? 'USD') === 'USD' ? 1 : state.rates?.[currency]?.rate;   // undefined: not known yet
+    const format = (v, currency, more) => v.toLocaleString('en-US', { style: 'currency', currency, signDisplay: 'negative', ...more });   // no minus before a zero
+    const exact = (v, currency = 'USD') => format(v, currency);
+    const dollars = v => format(v, 'USD', { maximumFractionDigits: 0 });
+    const money = v => format(v / inUSD(coin()), coin(), { maximumFractionDigits: 0 });
     const percent = v => v.toLocaleString('en-US', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'negative' });
     const list = (items, type = 'conjunction') => new Intl.ListFormat('en', { type }).format(items);
     const count = v => v.toLocaleString('en-US', { maximumFractionDigits: 4 });
     const shares = n => `${count(n)} ${n === 1 ? 'share' : 'shares'}`;
     const day = date => new Date(date).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
-    const result = gain => Math.abs(gain) < 0.5 ? 'no gain' : `a ${gain > 0 ? 'gain' : 'loss'} of ${dollars(Math.abs(gain))}`;
+    const result = gain => Math.abs(gain) < 0.005 ? 'no gain' : `a ${gain > 0 ? 'gain' : 'loss'} of ${exact(Math.abs(gain))}`;
     const term = l => l.short ? `short-term (long-term from ${day(longFrom(l.date))})` : l.date ? 'long-term' : 'no date, so it counts as long-term';
     const total = (items, value) => items.reduce((s, item) => s + (value(item) ?? 0), 0);
-    const worth = a => (a.cash ?? 0) + total(a.holdings, h => h.value);
-    const waits = a => Object.keys(a.wait ?? {}), unsaid = h => h.fund && h.value == null;
-    const unsure = a => a.cash == null || waits(a).length > 0 || a.holdings.some(unsaid);   // its total is not known yet
+    const toCents = v => +v.toFixed(2);
+
+    const holdings = () => state.accounts.flatMap(a => a.holdings);
+    const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+    const heldShares = h => h.lots ? total(h.lots, l => l.shares) : h.shares ?? 0;
+    // h.price: from the visitor, a file or a service. Without it, the value and the shares give one.
+    const priceOf = h => h.price ?? (heldShares(h) > 0 && h.value > 0 ? h.value / heldShares(h) : null);
+    const worth = a => total([{ value: a.cash, currency: a.cashIn }, ...a.holdings], h => h.value ? h.value * inUSD(h.currency) : 0);
+    const unsaid = h => h.fund && h.value == null;
+    const unsure = a => a.cash == null || a.holdings.some(unsaid) || !Number.isFinite(worth(a));   // its total is not known yet
+    const lastWeekday = () => { const date = new Date(); date.setDate(date.getDate() - Math.max(0, (date.getDay() + 6) % 7 - 4)); return localDay(date); };
+    const isOld = h => !(h.at >= addDays(today(), -7));
+    // The price of a share changes the value, but not a value that the visitor typed without shares.
+    function setPrice(h, { price, at, currency }) {
+      const held = heldShares(h);
+      if (!held && h.value) return false;
+      Object.assign(h, { price, at, currency });
+      if (held) h.value = toCents(price * held);
+      return true;
+    }
+    // One ticker can be a different share in another currency, for example VOD in London and in New York.
+    const sameShare = (a, b) => same(a.fund, b.fund) && (a.currency ?? 'USD') === (b.currency ?? 'USD');
+    // The newest price of a ticker on this page, or of the same share as `own`.
+    const quoteOf = (name, own) => [...holdings(), ...state.classes.flatMap(c => c.buy ?? [])].filter(h => h.fund && (own ? sameShare(h, own) : same(h.fund, name)) && priceOf(h) > 0)
+      .map(h => ({ price: priceOf(h), at: h.at, currency: h.currency })).sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '')).at(-1);
 
     const sumUp = percents => {
       const sum = total(percents, v => v), right = Math.abs(sum - 100) < 0.01;
       return { sum: +sum.toFixed(2), right, text: `Total: ${+sum.toFixed(2)}%${right ? '' : '. It has to be 100%.'}` };
     };
 
+    /* --- Tabs --- */
+
+    // The arrow keys move between the tabs of a list, and Home and End go to the first and the last one.
+    function keys(tabs) {
+      tabs.addEventListener('keydown', e => {
+        const all = [...tabs.children], at = all.indexOf(e.target), to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1 }[e.key];
+        if (to === undefined || at < 0) return;
+        e.preventDefault();
+        const next = all.at(to % all.length);
+        next.click(); next.focus();
+      });
+    }
+    const mark = (tab, on) => { tab.setAttribute('aria-selected', on); tab.tabIndex = on ? 0 : -1; };
+    const TABS = { accounts: 'Accounts', allocation: 'Allocation', trades: 'Trades', settings: 'Settings', help: 'Help' };
+    for (const [name, title] of Object.entries(TABS)) {
+      $('tabs').append(button([title, el('small')], () => visit(name), { id: `tab-${name}`, className: '', role: 'tab', 'aria-controls': `panel-${name}` }));
+      for (const [key, value] of [['role', 'tabpanel'], ['aria-labelledby', `tab-${name}`]]) $(`panel-${name}`).setAttribute(key, value);
+    }
+    function openTab(name) {
+      for (const other in TABS) { mark($(`tab-${other}`), other === name); $(`panel-${other}`).hidden = other !== name; }
+      if ($('panels').getBoundingClientRect().top < $('tabs').getBoundingClientRect().bottom) $('panels').scrollIntoView();   // a tab starts at its top
+    }
+    function visit(name) { history.pushState(null, '', `#${name}`); openTab(name); }
+    // The address can name a tab, so a link and the "back" button of the browser open it.
+    function route() {
+      const name = location.hash.slice(1);
+      openTab(name === 'files' ? 'help' : Object.hasOwn(TABS, name) ? name : 'accounts');
+      if (name === 'files') { $('files').parentElement.open = true; $('files').parentElement.scrollIntoView(); }
+    }
+    let sheet = 0;   // the account that shows
+    function openSheet(k) {
+      sheet = Math.max(0, Math.min(k, state.accounts.length - 1));
+      [...$('sheets').children].forEach((tab, i) => mark(tab, i === sheet));
+      [...$('accounts').children].forEach((box, i) => { box.hidden = i !== sheet; });
+    }
+    // Opens the place that needs the visitor, and goes to the first field that waits there.
+    function go({ tab, k, id }) {
+      visit(tab);
+      if (k !== undefined) openSheet(k);
+      ($(id) ?? [...$(`panel-${tab}`).querySelectorAll(':invalid:not(fieldset)')].find(e => e.checkVisibility()))?.focus();
+    }
+
     /* --- Form --- */
 
-    const label = (text, input) => el('label', null, el('span', null, text), input);
-    const button = (text, action, attrs) => {
-      const b = el('button', { type: 'button', className: 'year-pill', ...attrs }, text);
+    const label = (text, input, className) => el('label', className ? { className } : null, el('span', null, text), input);
+    function button(text, action, attrs) {
+      const b = el('button', { type: 'button', className: 'year-pill', ...attrs }, ...[text].flat());
       b.addEventListener('click', action);
       return b;
-    };
+    }
     const remove = (action, name) => button('×', action, { className: 'year-pill x', 'aria-label': `Remove ${name}` });
     function text(object, key, name) {
       const input = el('input', { type: 'text', 'aria-label': name });
@@ -419,83 +592,147 @@ Roth IRA,Cash,,,,150,
       input.addEventListener('input', () => { object[key] = input.value.trim(); edited(); });
       return input;
     }
-    function amount(object, key, name, placeholder = '0') {
+    function amount(object, key, name, placeholder = '0', then) {
       const input = el('input', { type: 'number', min: 0, step: 'any', 'aria-label': name, placeholder });
       input.value = object[key] ?? '';
       input.addEventListener('input', () => {
         object[key] = input.value === '' ? null : +input.value;
+        then?.();
         edited();
       });
       return input;
     }
-    function choice(object, key, name, options) {
+    function choice(object, key, name, options, then) {
       const option = ([value, text]) => Array.isArray(text) ? el('optgroup', { label: value }, ...text.map(option)) : el('option', { value }, text);
       const select = el('select', { 'aria-label': name }, ...options.map(option));
       select.value = object[key] ?? '';
-      select.addEventListener('change', () => {
-        object[key] = key !== 'cls' ? select.value : select.value === 'mix' ? mixFor(object) : select.value === '' ? null : +select.value;
-        if (key === 'cls') picked(object);
-        if (key === 'type') { delete object.rate; delete object.short; }   // they belong to the old type
-        edited(); draw();
-      });
+      select.addEventListener('change', () => { object[key] = select.value; then?.(select.value); edited(); draw(); });
       return select;
     }
+    const currencies = (object, key, name) => Object.assign(choice(object, key, name, CURRENCIES.map(c => [c, c]), value => { if (value === 'USD') delete object[key]; findRates(); }), { value: object[key] ?? 'USD' });
 
     let was = new Map();   // the classes that a new home country changed, to put them back
     function dropClass(i) {
       was.clear();
       state.classes.splice(i, 1);
       const moved = cls => Array.isArray(cls) ? cls.filter((_, c) => c !== i) : cls === i ? null : cls > i ? cls - 1 : cls;
-      for (const h of state.accounts.flatMap(a => a.holdings)) h.cls = moved(h.cls);
+      for (const h of holdings()) h.cls = moved(h.cls);
       for (const name in state.known) state.known[name] = moved(state.known[name]);
     }
     const offer = own => choices(state.classes, own, state.home);
+    const isIn = (h, i) => Array.isArray(h.cls) ? h.cls[i] > 0 : h.cls === i;
     function drawClass(c, i) {
       const { groups, sizes } = i === CASH ? { groups: [] } : offer(c.name);
       const known = groups.some(([, names]) => names.some(([name]) => name === c.name));   // an older file can have other names
-      const name = el('div', { className: 'kind' }, choice(c, 'name', 'Class', known ? groups : [[c.name, c.name], ...groups]), known && sizes.length > 0 && choice(c, 'name', 'Company size', sizes));
+      const name = el('div', { className: 'kind' }, choice(c, 'name', 'Class', known ? groups : [[c.name, c.name], ...groups]), known && sizes.length > 0 && choice(c, 'name', 'Company size', sizes), i === CASH && c.dollars && el('span', null, 'at least'));
       name.firstChild.disabled = i === CASH;
       name.addEventListener('change', () => {
-        const own = state.accounts.flatMap(a => a.holdings).filter(h => (Array.isArray(h.cls) ? h.cls[i] > 0 : h.cls === i) && h.fund && !ours(h)), held = [...new Set(own.map(h => h.fund))];
+        const own = holdings().filter(h => isIn(h, i) && h.fund && !ours(h)), held = [...new Set(own.map(h => h.fund))];
         for (const h of own) h.check = true;
         edited(); refill();
         $('split').textContent = held.length ? `${list(held)}: the class is now ${c.name}. Check it in the plan.` : '';
       });
-      return el('tr', { className: 'target' }, el('td', null, name), el('td', { className: 'now' }), el('td', null, amount(c, 'target', `Target of ${c.name} in %`)), el('td', { className: 'after' }),
+      const unit = choice({ unit: c.dollars ? 'money' : '' }, 'unit', `Unit of the target of ${c.name}`, [['', '%'], ['money', coin()]], value => {
+        if (value) c.dollars = true; else delete c.dollars;
+        c.target = null;
+      });
+      const line = el('tr', { className: 'target' }, el('td', null, name), el('td', { className: 'now' }),
+        el('td', null, el('div', { className: 'aim' }, amount(c, 'target', `Target of ${c.name} in ${c.dollars ? coin() : '%'}`), unit)), el('td', { className: 'after' }),
+        el('td', null, i !== CASH && button(toBuy(c), () => { opened[opened.has(c) ? 'delete' : 'add'](c); draw(); }, { 'aria-expanded': opened.has(c), 'aria-label': `What to buy for ${c.name}` })),
         el('td', null, i !== CASH && remove(() => {
           dropClass(i);
           edited(); draw();
         }, c.name)));
+      return opened.has(c) ? [line, drawBuy(c, i)] : [line];
     }
 
-    const opened = new WeakSet();   // the holdings that show their purchases, and the accounts that show their holdings
-    // Of a holding: the note on its class, and how to show both.
+    const toBuy = c => (c.buy ?? []).map(b => b.fund).filter(Boolean).join(', ') || 'Choose';
+    // The tickers that the plan buys for a class.
+    function drawBuy(c, i) {
+      const held = [...new Set(holdings().filter(h => h.fund && h.value > 0 && isIn(h, i)).map(h => h.fund))];
+      return el('tr', { className: 'buy' }, el('td', { colspan: 6 },
+        el('p', { className: 'said' }, `${held.length ? `You hold ${list(held)} here. ` : ''}The plan buys the first ticker below. If you sell that one at a loss, it takes the next one, because of the wash sale rule.`),
+        ...(c.buy ?? []).map((b, j) => {
+          const name = text(b, 'fund', `Ticker ${j + 1} to buy for ${c.name}`), price = amount(b, 'price', `Price of ticker ${j + 1} for ${c.name}`, '', () => { b.at = today(); });
+          name.placeholder = 'for example VTI';
+          name.addEventListener('change', () => {
+            delete b.price; delete b.at;
+            const quote = b.fund && quoteOf(b.fund);
+            if (quote) setPrice(b, quote);
+            price.value = b.price ?? '';
+            $('classes').querySelectorAll('.target')[i].querySelector('[aria-expanded]').textContent = toBuy(c);
+            edited(); findPrices();
+          });
+          return el('div', { className: 'pick' }, label('Ticker or name', name), label(`Price (${b.currency ?? 'USD'})`, price),
+            remove(() => { c.buy.splice(j, 1); if (!c.buy.length) delete c.buy; edited(); draw(); }, b.fund || `ticker ${j + 1}`));
+        }),
+        button('Add a ticker', () => {
+          (c.buy ??= []).push({ fund: '' });
+          edited(); draw();
+          [...document.querySelectorAll('.pick')].filter(p => p.closest('tr').previousSibling === $('classes').querySelectorAll('.target')[i]).at(-1).querySelector('input').focus();
+        })));
+    }
+
+    // The emergency fund comes before the classes, in accounts that the visitor can reach at any age.
+    const bondClass = () => state.classes.findIndex(c => isBond(c.name));
+    function drawEmergency() {
+      const fund = state.emergency ??= { amount: null };
+      const size = amount(fund, 'amount', `Emergency fund in ${coin()}`);
+      size.addEventListener('change', () => {
+        if (!(fund.amount > 0) || fund.cash || bondClass() >= 0) return;
+        state.classes.push({ name: 'Bonds', target: 0 });
+        edited(); setTimeout(draw);   // after the focus moved to the next field
+      });
+      const where = choice({ where: fund.cash ? 'cash' : '' }, 'where', 'Where to hold the emergency fund', [['', 'in bonds'], ['cash', 'in cash or a money market fund']], value => {
+        if (value) fund.cash = true; else delete fund.cash;
+      });
+      $('aside').replaceChildren(el('tr', null, el('td', null, el('div', { className: 'kind' }, el('span', null, 'Emergency fund'), where)), el('td', { className: 'now' }),
+        el('td', null, el('div', { className: 'aim' }, size, el('span', null, coin()))), el('td', { className: 'after' }), el('td', null, el('small', null, 'in taxable accounts')), el('td')));
+    }
+
+    const opened = new WeakSet();   // the holdings that show their purchases, and the classes that show their tickers
+    // Of a holding: the note on its class, and how to show its numbers again.
     const said = new WeakMap(), show = new WeakMap();
     // h.auto: the page filled in the class. h.check: no plan before the visitor says that the class is right.
     const picked = h => { delete h.auto; delete h.check; said.delete(h); };
 
-    function drawHolding(h, options, drop) {
-      const value = amount(h, 'value', `Value of ${h.fund} in dollars`, ''), cost = amount(h, 'cost', `Cost of ${h.fund} in dollars`, 'unknown');
-      const lines = el('div', { className: 'lots' }), more = button('', () => {
+    function drawHolding(h, a, options, drop) {
+      const col = (name, input) => { input.dataset.col = name; return input; };
+      const revalue = () => { if (h.price != null && heldShares(h) > 0) h.value = toCents(h.price * heldShares(h)); };
+      const held = col('shares', amount(h, 'shares', `Shares of ${h.fund}`, '', revalue));
+      const price = col('price', amount(h, 'price', `Price of ${h.fund}`, '', () => {
+        if (h.price === null) delete h.price;
+        h.at = today();
+        revalue();
+        // A ticker has one price in all accounts.
+        if (h.price > 0 && TICKER.test(h.fund.toUpperCase())) for (const other of holdings()) if (other !== h && sameShare(other, h)) setPrice(other, h);
+      }));
+      const value = col('value', amount(h, 'value', `Value of ${h.fund}`, '', () => { delete h.price; h.at = today(); })), cost = col('cost', amount(h, 'cost', `Cost of ${h.fund} in dollars`, 'unknown'));
+      const lines = el('div', { className: 'lots' }), more = button([el('span'), el('span')], () => {
         opened[opened.has(h) ? 'delete' : 'add'](h);
         build(); refresh();
       }, { className: 'year-pill more' });
-      const about = el('p'), note = el('p', { className: 'said', role: 'status' }), mix = el('div', { className: 'mix' }), sum = el('p', { role: 'status' });
+      const about = el('p'), note = el('p', { className: 'said', role: 'status' }), mix = el('div', { className: 'mix' }), sum = el('p', { role: 'status' }), at = el('span');
       mix.addEventListener('input', () => picked(h));
-      const name = text(h, 'fund', 'Ticker or name'), cls = choice(h, 'cls', `Class of ${h.fund}`, options);
+      const name = col('fund', text(h, 'fund', 'Ticker or name'));
+      const cls = col('cls', choice({ cls: Array.isArray(h.cls) ? 'mix' : h.cls }, 'cls', `Class of ${h.fund}`, options, value => { h.cls = value === 'mix' ? mixFor(h) : value === '' ? null : +value; picked(h); }));
       name.addEventListener('change', () => {
         clearTimeout(pause);
         if (h.auto) { h.cls = null; picked(h); }
-        findClass(h);
+        if (h.price != null) { delete h.price; delete h.at; }   // of the fund before
+        const quote = h.fund && !h.value && quoteOf(h.fund);
+        if (quote) setPrice(h, quote);
+        edited(); findClass(h); findPrices();
       });
       name.setAttribute('list', 'found');
       name.addEventListener('input', () => suggest(name.value.trim()));
       name.placeholder = 'for example VTI';
       const drawMix = () => mix.replaceChildren(...(Array.isArray(h.cls) ? [...state.classes.map((c, i) => label(`${c.name} (%)`, amount(h.cls, i, `${c.name} in ${h.fund} in %`))), sum] : []));
       let notes = [];
-      const change = () => { edited(); build(); refresh(); };
+      const change = () => { revalue(); build(); edited(); };
 
       function build() {
+        line.classList.toggle('all', opened.has(h));
         lines.hidden = !opened.has(h);
         more.setAttribute('aria-expanded', opened.has(h));
         if (lines.hidden) return;
@@ -505,61 +742,143 @@ Roth IRA,Cash,,,,150,
           date.value = l.date ?? '';
           date.addEventListener('input', () => { l.date = isDay(date.value) ? date.value : null; edited(); });
           return el('div', { className: 'row lot' }, label('Bought on', date),
-            label('Shares', amount(l, 'shares', `Shares of purchase ${i + 1} of ${h.fund}`)), label('Cost ($)', amount(l, 'cost', `Cost of purchase ${i + 1} of ${h.fund} in dollars`, 'all shares')),
+            label('Shares', amount(l, 'shares', `Shares of purchase ${i + 1} of ${h.fund}`, '0', revalue)), label('Cost (USD)', amount(l, 'cost', `Cost of purchase ${i + 1} of ${h.fund} in dollars`, 'all shares')),
             remove(() => {
               h.lots.splice(i, 1);
-              if (!h.lots.length) { h.cost = l.cost; delete h.lots; }
+              if (!h.lots.length) { h.cost = l.cost; h.shares = l.shares; delete h.lots; }
               change();
             }, `purchase ${i + 1} of ${h.fund}`), note);
         }), about, el('div', { className: 'buttons' }, button('Add a purchase', () => {
-          h.lots = [...h.lots ?? [], { date: null, shares: null, cost: h.lots ? null : h.cost }];   // the first one takes the cost
+          h.lots = [...h.lots ?? [], { date: null, shares: h.lots ? null : h.shares ?? null, cost: h.lots ? null : h.cost }];   // the first one takes the shares and the cost
           change();
           [...lines.querySelectorAll('.lot')].at(-1).querySelector('input').focus();
         })));
       }
 
       function refresh() {
-        value.required = !!h.fund;
-        const all = h.lots ? priced({ ...h, value: h.value ?? 0 }, today()) : [], held = total(all, l => l.shares);
-        more.textContent = all.length ? `${all.length} purchase${all.length > 1 ? 's' : ''}` : 'Purchases';
-        more.setAttribute('aria-label', `${more.textContent} of ${h.fund}`);
-        note.textContent = said.get(h) || (h.check && h.cls !== null ? 'Check the class.' : '');
+        const write = (input, v) => { if (input !== document.activeElement) input.value = v == null ? '' : +v.toFixed(4); };
+        const all = h.lots ? priced({ ...h, value: (h.value ?? 0) * inUSD(h.currency) }, today()) : [], known = priceOf(h);
+        write(held, h.lots ? heldShares(h) : h.shares); write(price, known); write(value, h.value); write(cost, h.lots ? total(all, l => l.cost) : h.cost);
+        held.readOnly = cost.readOnly = !!h.lots;
+        price.required = unsaid(h) && heldShares(h) > 0;
+        value.required = !!h.fund && !price.required;
+        cls.required = h.value > 0;
+        const priceless = !(h.value > 0) && known === null, old = !priceless && isOld(h);
+        at.textContent = priceless ? '–' : `${h.at ? day(h.at) : 'no date'}${old && h.at ? ', old' : ''}`;
+        at.parentElement.classList.toggle('old', old);
+        const many = all.length ? `${all.length} purchase${all.length > 1 ? 's' : ''}` : 'Purchases';
+        more.firstChild.textContent = opened.has(h) ? 'Less' : `More: shares, price${isTaxed(a) ? ', cost' : ''}`;
+        more.lastChild.textContent = many;
+        more.setAttribute('aria-label', `${many} and more of ${h.fund}`);
+        const last = unsaid(h) && heldShares(h) > 0 && lastTrade(h.fund);
+        note.textContent = [said.get(h) || (h.check && h.cls !== null ? 'Check the class.' : ''), unsaid(h) && heldShares(h) > 0 && `The file has no current price. Type it${last ? `. Your last trade was at ${exact(last.price)} on ${day(last.date)}` : ''}.`].filter(Boolean).join(' ');
         if (Array.isArray(h.cls)) sum.textContent = `${sumUp(h.cls).text}${sumUp(h.cls).right ? '' : ' The web page of the fund shows the percentages.'}`;
-        if (h.lots) cost.value = +total(all, l => l.cost).toFixed(2);
-        else if (cost.readOnly) cost.value = h.cost ?? '';
-        cost.readOnly = !!h.lots;
         if (!opened.has(h)) return;
         all.forEach((l, i) => {
-          notes[i].textContent = !(l.shares > 0) || l.cost === null ? 'Type the shares and what you paid for all of them.' : `${h.value ? `${dollars(l.value)} today, ${result(l.value - l.cost)}, ` : ''}${term(l)}`;
+          notes[i].textContent = !(l.shares > 0) || l.cost === null ? 'Type the shares and what you paid for all of them.' : `${l.value > 0 ? `${exact(l.value)} today, ${result(l.value - l.cost)}, ` : ''}${term(l)}`;
         });
-        about.textContent = !h.lots ? 'If you bought this fund more than once, or less than a year ago, list each purchase. Without a list, it counts as one long-term purchase.'
-          : held > 0 && h.value > 0 ? `The value is for ${shares(held)}, so one share is ${cents(h.value / held)} today.` : 'Type the value of all the shares above.';
+        about.textContent = h.lots ? '' : 'If you bought this fund more than once, or less than a year ago, list each purchase. Without a list, it counts as one long-term purchase.';
       }
 
+      const line = el('div', { className: 'row hold' }, label('Ticker or name', name, 'name'), label('Class', cls, 'cls'), label('Shares', held, 'shares'), label('Price', price, 'price'),
+        label('Currency', currencies(h, 'currency', `Currency of ${h.fund}`), 'money'), el('div', { className: 'at' }, el('span', null, 'Price of'), at), label('Value', value, 'value'), label('Cost (USD)', cost, 'cost'), more, remove(drop, h.fund || 'this row'), note, mix, lines);
       build();
-      const costs = label('Cost ($)', cost);
-      costs.className = 'cost';
-      const showClass = () => { cls.value = Array.isArray(h.cls) ? 'mix' : h.cls ?? ''; drawMix(); };
-      showClass();
-      show.set(h, () => { showClass(); refresh(); });
-      return { refresh, row: el('div', { className: 'row hold' }, label('Ticker or name', name), label('Class', cls),
-        label('Value ($)', value), costs, more, remove(drop, h.fund), note, mix, lines) };
+      drawMix();
+      show.set(h, () => { cls.value = Array.isArray(h.cls) ? 'mix' : h.cls ?? ''; drawMix(); refresh(); });
+      return { refresh, line };
+    }
+    // The newest price in the trades of all accounts. It is old, so the page only shows it.
+    const lastTrade = name => state.accounts.flatMap(a => a.prices?.[name] ?? []).sort((x, y) => x.date.localeCompare(y.date)).at(-1);
+
+    // The values of the cells that the visitor copied from a spreadsheet, on a copy of the row. Another
+    // fund starts with an empty row, so nothing of the fund before stays.
+    function fillRow(old, cells) {
+      const h = old && (!cells.fund || !old.fund || same(cells.fund, old.fund)) ? structuredClone(old) : row();
+      if (h.lots && [cells.shares, cells.cost].some(v => v != null)) throw new Error(`${h.fund} has a list of purchases, so change its shares and its cost there.`);
+      if (cells.cls) {
+        const i = state.classes.findIndex(c => same(c.name, cells.cls));
+        if (i < 0) throw new Error(`You have no class "${cells.cls}". Your classes are ${list(state.classes.map(c => c.name))}.`);
+        h.cls = i; picked(h);
+      }
+      if (cells.fund) h.fund = cells.fund;
+      for (const key of ['shares', 'cost']) if (cells[key] != null) h[key] = cells[key];
+      if (cells.price != null) { h.price = cells.price; h.at = today(); }
+      if (cells.value != null) { h.value = cells.value; h.at = today(); if (cells.price == null) delete h.price; }
+      else if (h.price != null && heldShares(h) > 0) h.value = toCents(h.price * heldShares(h));
+      return h;
     }
 
     const lacks = h => h.value > 0 && h.cls === null, uneven = h => Array.isArray(h.cls) && !sumUp(h.cls).right;
     const unpaid = (h, a) => isTaxed(a) && h.lots?.some(l => !l.shares || l.cost == null);
-    const asks = a => !a.type || a.notes?.length || unsure(a) || a.holdings.some(h => lacks(h) || uneven(h) || unpaid(h, a));
+    // What the plan still needs to know about an account.
+    function needs(a) {
+      const out = [], name = a.name || 'your account';
+      const ask = (test, tell) => { const hit = a.holdings.filter(test); if (hit.length) out.push(tell(list([...new Set(hit.map(h => h.fund || 'a fund without a name'))]))); };
+      if (!a.type) out.push(`Pick the type of ${name}. The tax depends on it.`);
+      if (a.cash == null) out.push(`Type the cash of ${name}. If there is none, type 0.`);
+      ask(lacks, funds => `Pick a class for ${funds}.`);
+      ask(uneven, funds => `Type the percentages of ${funds}. They have to add up to 100%.`);
+      ask(h => unsaid(h) && heldShares(h) > 0, funds => `Type the price of ${funds}.`);
+      ask(h => unsaid(h) && !heldShares(h), funds => `Type the value of ${funds}. If you hold none of it, type 0.`);
+      ask(h => unpaid(h, a), funds => `Type the shares and the cost of each purchase of ${funds}.`);
+      if ([a.cash, a.rate, a.short, ...a.holdings.flatMap(h => [h.value, h.cost, h.shares, h.price, ...(Array.isArray(h.cls) ? h.cls : []), ...(h.lots ?? []).flatMap(l => [l.shares, l.cost])])].some(v => v < 0)) out.push('An amount cannot be below 0.');
+      if (a.rate > 100 || a.short > 100) out.push('A tax rate cannot be above 100%.');
+      return out;
+    }
+
+    function addRow(a) {
+      a.holdings.push(row());
+      edited(); draw();
+      [...$('accounts').children[sheet].querySelectorAll('.name input')].at(-1).focus();
+    }
+
+    let refreshers = [];   // of the accounts: they show the numbers again after a change
     function drawAccount(a, k) {
-      if (asks(a)) opened.add(a);
       const options = [['', 'pick a class'], ...state.classes.map((c, i) => [i, c.name]), ['mix', 'a mix, in %']];
-      const held = a.holdings.map((h, i) => drawHolding(h, options, () => { a.holdings.splice(i, 1); edited(); draw(); }));
+      const held = a.holdings.map((h, i) => drawHolding(h, a, options, () => { a.holdings.splice(i, 1); edited(); draw(); }));
       const two = TYPES[a.type].short, short = amount(a, 'short', 'Tax on short-term gains in %');
-      const name = el('b'), about = el('small'), value = el('span'), rates = el('summary'), sales = el('p', { className: 'said' }), oldest = el('p', { className: 'said' });
-      const refresh = () => {
-        const funds = a.holdings.filter(h => h.fund || h.value).length + waits(a).length;
-        name.textContent = a.name || 'Account';
-        about.textContent = [TYPES[a.type].name, `${funds} fund${funds === 1 ? '' : 's'}`, a.cash > 0 && `${dollars(a.cash)} in cash`].filter(Boolean).join(', ');
-        value.textContent = unsure(a) ? '–' : dollars(worth(a));
+      const rates = el('summary'), sales = el('p', { className: 'said' }), oldest = el('p', { className: 'said' }), asks = el('p', { className: 'note' }), wrong = el('p', { className: 'note', role: 'alert' });
+      const rows = el('div', { className: 'rows' }, ...held.map(h => h.line));
+      const type = choice(a, 'type', 'Account type', Object.entries(TYPES).map(([id, t]) => [id, t.name]), () => { delete a.rate; delete a.short; });   // they belong to the old type
+      type.required = true;
+      const tab = button('', () => openSheet(k), { id: `sheet-${k}`, className: '', role: 'tab', 'aria-controls': `account-${k}` });
+      const box = el('section', { className: 'account', id: `account-${k}`, role: 'tabpanel', 'aria-labelledby': `sheet-${k}` }, asks,
+        el('div', { className: 'top' }, label('Account', text(a, 'name', 'Account name')), label('Type', type),
+          el('div', { className: 'coins' }, label('Cash', Object.assign(amount(a, 'cash', 'Cash', ''), { required: true })), label('Currency', currencies(a, 'cashIn', 'Currency of the cash')))),
+        el('details', { className: 'rates' }, rates, el('div', { className: 'top' },
+          label(two ? 'Long-term tax (%)' : 'Tax on gains (%)', amount(a, 'rate', two ? 'Tax on long-term gains in %' : 'Tax on gains in %', String(TYPES[a.type].rate))),
+          two && label('Short-term tax (%)', short))), sales, oldest, rows, wrong,
+        ...(a.notes ?? []).map((n, i) => el('p', { className: 'note' }, `${n.replace(/\b\d{4}-\d\d-\d\d\b/g, day)} `, button('OK', () => { a.notes.splice(i, 1); edited(); draw(); }, { 'aria-label': `OK, remove this note: ${n}` }))),
+        el('div', { className: 'buttons' }, button('Add a fund or stock', () => addRow(a)), button('Update from a file', () => pickFile(a)),
+          button('Remove the account', () => {
+            if (!confirm(`Remove ${a.name}?`)) return;
+            state.accounts.splice(k, 1);
+            edited(); draw();
+          })),
+        el('small', null, 'You can paste cells from a spreadsheet. The columns are the ticker, the class, the shares, the price, the value and the cost. Enter goes to the next row.'));
+      const at = e => held.findIndex(h => h.line.contains(e.target));
+      rows.addEventListener('keydown', e => {
+        const { col } = e.target.dataset, step = { Enter: 1, ArrowDown: 1, ArrowUp: -1 }[e.key];
+        if (!col || !step || e.target.matches('select') || (e.key !== 'Enter' && col === 'fund')) return;
+        e.preventDefault();
+        if (e.key === 'Enter' && at(e) === held.length - 1) { e.target.blur(); return addRow(a); }
+        const next = held[at(e) + step]?.line.querySelector(`[data-col=${col}]`);
+        next?.focus(); next?.select();
+      });
+      rows.addEventListener('paste', e => {
+        const { col } = e.target.dataset, copied = e.clipboardData.getData('text/plain').trimEnd(), first = at(e);
+        if (!col || !copied || (col === 'fund' && !/[\t\n]/.test(copied))) return;
+        e.preventDefault();
+        try {
+          const filled = readCells(copied, col).map((cells, i) => fillRow(a.holdings[first + i], cells));
+          a.holdings.splice(first, filled.length, ...filled);
+        } catch (error) { wrong.textContent = error.message; return; }
+        edited(); draw(); findClasses(); findPrices();
+      });
+      refreshers.push(() => {
+        const open = needs(a);
+        tab.replaceChildren(a.name || 'Account', el('small', null, unsure(a) ? '–' : exact(worth(a) / inUSD(coin()), coin())), ...(open.length || a.notes?.length ? [el('small', { className: 'open' }, open.length ? `${open.length} to do` : 'has a note')] : []));
+        asks.textContent = open.join(' ');
         rates.textContent = `Tax on gains: ${two ? `${rateOf(a)}% long-term, ${shortRateOf(a)}% short-term` : `${rateOf(a)}%`}`;
         short.placeholder = shortRateOf({ ...a, short: null });
         const [long, brief] = [false, true].map(kind => soldThisYear(a, today()).filter(s => s.short === kind));
@@ -567,85 +886,36 @@ Roth IRA,Cash,,,,150,
         oldest.textContent = a.oldest?.length && isTaxed(a) ? `The file does not say which shares you sold of ${list(a.oldest)}. The page took the oldest ones first, which is the rule if you named none. If you chose others, correct the purchases.` : '';
         box.classList.toggle('untaxed', !isTaxed(a));
         held.forEach(h => h.refresh());
-      };
-      const inside = el('div', null,
-        el('div', { className: 'top' }, label('Account', text(a, 'name', 'Account name')),
-          label('Type', choice(a, 'type', 'Account type', Object.entries(TYPES).map(([id, t]) => [id, t.name]))),
-          label('Cash ($)', Object.assign(amount(a, 'cash', 'Cash in dollars', ''), { required: true }))),
-        el('details', { className: 'rates' }, rates, el('div', { className: 'top' },
-          label(two ? 'Long-term tax (%)' : 'Tax on gains (%)', amount(a, 'rate', two ? 'Tax on long-term gains in %' : 'Tax on gains in %', String(TYPES[a.type].rate))),
-          two && label('Short-term tax (%)', short))), sales, oldest,
-        ...held.map(h => h.row),
-        waits(a).length > 0 && el('fieldset', { className: 'top' }, el('legend', null, 'The file has no prices of today. Type the price of one share, in dollars.'), ...Object.entries(a.wait).map(([name, bought]) => {
-          const price = el('input', { type: 'number', min: 0, step: 'any' }), last = lastPrice(name);
-          price.addEventListener('change', () => {
-            if (!(price.value > 0) || !a.wait[name]) return;   // a browser can send the event twice
-            for (const b of state.accounts) if (b.wait?.[name]) arrive(b, name, price.value);
-            edited(); draw(); findClasses();
-          });
-          const field = label(`${name}, ${shares(total(bought, l => l.shares))}`, price);
-          if (last) field.append(el('small', null, `Your last trade: ${cents(last.price)} on ${day(last.date)}`));
-          return field;
-        }), waits(a).some(lastPrice) && el('div', { className: 'buttons' }, button('Use the prices of my last trades', () => useLast(a)))),
-        ...(a.notes ?? []).map((n, i) => el('p', { className: 'note' }, `${n.replace(/\b\d{4}-\d\d-\d\d\b/g, day)} `, button('OK', () => { a.notes.splice(i, 1); edited(); draw(); }, { 'aria-label': `OK, remove this note: ${n}` }))),
-        el('div', { className: 'buttons' },
-          button('Add a fund', () => {
-            a.holdings.push({ fund: '', cls: null, value: null, cost: null });
-            edited(); draw();
-            [...$('accounts').children[k].querySelectorAll('.hold')].at(-1).querySelector('input').focus();
-          }),
-          button('Update from a file', () => pickFile(a)),
-          button('Remove the account', () => {
-            if (!confirm(`Remove ${a.name}?`)) return;
-            state.accounts.splice(k, 1);
-            edited(); draw();
-          })));
-      const box = el('details', { className: 'account' }, el('summary', null, name, value, about), inside);
-      box.open = opened.has(a);
-      box.addEventListener('toggle', () => opened[box.open ? 'add' : 'delete'](a));
-      refresh();
-      box.addEventListener('input', refresh);
-      return box;
+      });
+      return { tab, box };
     }
 
-    // A fund from a file without prices joins the holdings when its price is known.
-    function arrive(a, name, price) {
-      a.holdings.push({ ...holding(name, a.wait[name].map(l => ({ ...l, value: l.shares * price }))), ...classOf(name) });
-      delete a.wait[name];
+    function drawAccounts() {
+      refreshers = [];
+      const all = state.accounts.map(drawAccount);
+      $('sheets').replaceChildren(...all.map(a => a.tab));
+      $('accounts').replaceChildren(...all.map(a => a.box));
+      refreshers.forEach(refresh => refresh());
+      openSheet(sheet);
     }
-    // The newest price in the trades of all accounts. It is old, so the page never takes it by itself.
-    const lastPrice = name => state.accounts.flatMap(a => a.prices?.[name] ?? []).sort((x, y) => x.date.localeCompare(y.date)).at(-1);
-    function useLast(from) {
-      const names = Object.keys(from.wait).filter(lastPrice);
-      for (const a of state.accounts) {
-        const here = names.filter(name => a.wait?.[name]);
-        if (!here.length) continue;
-        for (const name of here) arrive(a, name, lastPrice(name).price);
-        (a.notes ??= []).push(`The values use the prices of your last trades, not of today: ${list(here.map(name => `${cents(lastPrice(name).price)} on ${day(lastPrice(name).date)} for ${name}`))}. Correct the values if you know newer prices.`);
-      }
-      edited(); draw(); findClasses();
-    }
-
-    const drawAccounts = () => $('accounts').replaceChildren(...state.accounts.map(drawAccount));
     const fields = () => [...document.querySelectorAll('.article input, .article select')];
 
     function draw() {
-      const at = fields().indexOf(document.activeElement);
+      const at = fields().indexOf(document.activeElement), pressed = document.activeElement.ariaLabel;
       frame();
       $('split').textContent = '';
       $('mode').querySelector(`[value=${state.mode}]`).checked = true;
-      $('lookup').checked = !!state.lookup;
-      $('online').hidden = !state.lookup;
-      $('key').value = key;
-      $('classes').replaceChildren(...state.classes.map(drawClass));
+      drawEmergency();
+      $('classes').replaceChildren(...state.classes.flatMap(drawClass));
       $('add-class').disabled = !offer().groups.length;
       drawAccounts();
+      drawSettings();
       $('losses').value = state.losses ?? '';
       $('band').value = state.band ?? '';
       $('home-only').checked = !!state.homeOnly;
       const home = $('home').value = state.home ?? COUNTRIES[0];
       $('abroad').textContent = home === COUNTRIES[0] ? '' : `"${shortOf(home)}" is ${home === COUNTRIES.at(-1) ? 'a country that is not in the list' : home}. "International" is everything outside of it. The taxes stay US taxes.`;
-      fields()[at]?.focus();
+      (fields()[at] ?? [...document.querySelectorAll('.article button')].find(b => pressed && b.ariaLabel === pressed))?.focus();
       showPlan();
     }
 
@@ -659,7 +929,7 @@ Roth IRA,Cash,,,,150,
     }
     function drawOptions() {
       $('limit').hidden = !['rebalance', 'taxed'].includes(state.mode);
-      const used = [!$('limit').hidden && state.band, state.losses, state.homeOnly].filter(Boolean).length;
+      const used = [!$('limit').hidden && state.band, state.losses].filter(Boolean).length;
       $('options').firstElementChild.textContent = `More options${used ? ` (${used} in use)` : ''}`;
     }
 
@@ -670,9 +940,10 @@ Roth IRA,Cash,,,,150,
       delete state.example;
       frame();
       store();
+      refreshers.forEach(refresh => refresh());
       clearTimeout(wait);
       if (!slow) return showPlan();
-      problems();   // the totals do not wait
+      showTodo(problems());   // the totals do not wait
       $('plan').setAttribute('aria-busy', true);
       wait = setTimeout(showPlan, 400);
     }
@@ -681,17 +952,19 @@ Roth IRA,Cash,,,,150,
 
     // The class of the same fund in another place, with its marks. A mix is a copy, so that each holding keeps its own percentages.
     const classOf = (name, test = cls => cls !== null) => {
-      const same = state.accounts.flatMap(a => a.holdings).find(h => h.fund.toLowerCase() === name.toLowerCase() && test(h.cls));
-      return { cls: structuredClone(same?.cls ?? state.known?.[name] ?? null), ...(same?.auto && { auto: true }), ...(same?.check && { check: true }) };
+      const other = holdings().find(h => same(h.fund, name) && test(h.cls));
+      return { cls: structuredClone(other?.cls ?? state.known?.[name] ?? null), ...(other?.auto && { auto: true }), ...(other?.check && { check: true }) };
     };
     const mixFor = h => {
-      const same = h.fund ? classOf(h.fund, Array.isArray).cls : null;
-      return Array.isArray(same) ? same : state.classes.map((_, i) => i === h.cls ? 100 : null);
+      const mix = h.fund ? classOf(h.fund, Array.isArray).cls : null;
+      return Array.isArray(mix) ? mix : state.classes.map((_, i) => i === h.cls ? 100 : null);
     };
+    const may = service => !!state.use?.[service];   // the visitor checked its box in Settings
+    const send = (url, headers) => fetch(url, { headers, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
     const answers = new Map();
     const ask = async url => {
       if (answers.has(url)) return answers.get(url);
-      const reply = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
+      const reply = await send(url);
       if (!reply.ok) throw new Error(`${new URL(url).host}: ${reply.status}`);
       const answer = await reply.json();
       answers.set(url, answer);
@@ -700,12 +973,12 @@ Roth IRA,Cash,,,,150,
 
     // The full name of a fund, from its file or the visitor. It can give the class without a lookup.
     const titleOf = fund => state.names?.[fund] ?? (TICKER.test(fund.toUpperCase()) ? '' : fund);
-    const ours = h => h.auto && (state.lookup || titleOf(h.fund) !== '');   // the page can fill it in again
+    const ours = h => h.auto && (may('names') || titleOf(h.fund) !== '');   // the page can fill it in again
     const search = text => ask(`https://api.twelvedata.com/symbol_search?outputsize=120&symbol=${encodeURIComponent(text)}`);
     let pause;
     function suggest(text) {
       clearTimeout(pause);
-      if (state.lookup && text.length > 2) pause = setTimeout(async () => {
+      if (may('names') && text.length > 2) pause = setTimeout(async () => {
         try { $('found').replaceChildren(...Object.entries(readMatches(await search(text))).slice(0, 20).map(([value, name]) => el('option', { value }, name))); } catch (e) { console.warn(e); }
       }, 300);
     }
@@ -721,77 +994,145 @@ Roth IRA,Cash,,,,150,
       };
       const guess = found => guessClass(found, state.classes.map(c => c.name), state.home);
       if (h.cls !== null) return;
-      const same = fund ? classOf(fund) : { cls: null };
-      if (same.cls !== null) { Object.assign(h, same, { auto: true }); return tell('', same.cls, false); }
+      const other = fund ? classOf(fund) : { cls: null };
+      if (other.cls !== null) { Object.assign(h, other, { auto: true }); return tell('', other.cls, false); }
       // The name of a company does not tell its class, so only the name of a fund counts.
       const here = title === fund || /\b(ETF|fund|index)\b/i.test(title) ? guess({ name: title }) : null, about = title && title !== fund ? `${title}. ` : '';
       if (here !== null) return tell(about && `${about}Check the class.`, here);
-      if (!state.lookup || !TICKER.test(ticker)) { if (about) tell(`${about}Pick a class.`); return; }
+      if (!may('names') || !TICKER.test(ticker)) { if (about) tell(`${about}Pick a class.`); return; }
       tell('Asking Twelve Data…');
       let found, home = null, failed = false;
       try { found = readListing(await search(ticker), ticker); } catch (e) { console.warn(e); failed = true; }
       const company = /Common Stock|Depositary/.test(found?.type);
-      if (company && state.lookup) {
+      if (company && may('homes')) {
         try { home = readHome(await ask(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(homeQuery(ticker))}`), found.name); } catch (e) { console.warn(e); }
       }
-      if (!state.lookup || h.fund !== fund || h.cls !== null) return void (said.delete(h), show.get(h)?.());   // the visitor was faster
-      if (failed) return tell('Twelve Data did not answer. Pick a class, or turn the box off and on to ask again.');
+      if (!may('names') || h.fund !== fund || h.cls !== null) return void (said.delete(h), show.get(h)?.());   // the visitor was faster
+      if (failed) return tell('Twelve Data did not answer. Pick a class, or turn the box in Settings off and on to ask again.');
       if (!found) return tell(`Twelve Data knows no US fund or stock ${ticker}. Pick a class.`);
       const cls = guess({ ...found, home });
       tell(`${`${found.name}${home ? `, home country ${list(home.map(c => c + ({ true: ' (emerging market)', false: ' (developed market)' }[isEmerging(c)] ?? '')))}` : ''}`.replace(/\.$/, '')}. ${Array.isArray(cls) ? 'The page split it by market size. The web page of the fund has the exact percentages.' : cls !== null ? 'Check the class.' : company ? 'Pick a class.' : 'Pick a class, or "a mix, in %".'}`, cls);
     }
 
     async function findClasses() {
-      for (const h of state.accounts.flatMap(a => a.holdings)) if (h.fund) await findClass(h);
+      for (const h of holdings()) if (h.fund) await findClass(h);
     }
 
     // The home country and the names of the classes can change what the page filled in.
     function refill() {
-      for (const h of state.accounts.flatMap(a => a.holdings)) if (ours(h)) { h.cls = null; picked(h); }
+      for (const h of holdings()) if (ours(h)) { h.cls = null; picked(h); }
       draw();
       findClasses();
     }
 
-    $('lookup').addEventListener('change', () => {
-      state.lookup = $('lookup').checked;
-      $('online').hidden = !state.lookup;
-      if (!state.lookup) for (const h of state.accounts.flatMap(a => a.holdings)) if (!titleOf(h.fund)) said.delete(h);   // the notes from outside go
-      store(); drawAccounts(); findClasses();
-    });
-
     /* --- Prices --- */
 
-    // The funds that wait for a price, and with `all` also the holdings with known shares.
-    const unpriced = all => state.accounts.flatMap(a => [
-      ...waits(a).map(fund => ({ fund, set: price => arrive(a, fund, price) })),
-      ...a.holdings.filter(h => all && h.lots?.every(l => l.shares > 0)).map(h => ({ fund: h.fund, set: price => { h.value = +(price * total(h.lots, l => l.shares)).toFixed(2); } })),
-    ]).map(p => ({ ...p, ticker: p.fund.toUpperCase() })).filter(p => TICKER.test(p.ticker));
-    const PER_MINUTE = 8, asked = new Set();   // the limit of the free plan, and the tickers of this round
+    // The tickers whose price the page can use, `all` of them or only the ones without a price of the last weekday.
+    const tickers = all => [...new Set([...holdings().filter(h => heldShares(h) > 0 || !h.value), ...state.classes.flatMap(c => c.buy ?? [])]
+      .filter(h => (h.currency ?? 'USD') === 'USD' && (all || !(h.at >= lastWeekday()))).map(h => h.fund.toUpperCase()).filter(t => TICKER.test(t)))];
+    const PER_MINUTE = 8, asked = new Set();   // the limit of the free plan, and the tickers that got an answer
+    let busy = false;
     async function findPrices(all) {
-      const tell = text => { $('prices').textContent = text; }, every = [...new Set(unpriced(all).map(p => p.ticker))];
-      if (!state.lookup || !key || !every.length) return all && tell(key ? 'No fund here has a ticker and a number of shares.' : 'Type your key first.');
-      if (every.every(t => asked.has(t))) asked.clear();
-      const left = every.filter(t => !asked.has(t)), now = left.slice(0, PER_MINUTE), rest = left.slice(PER_MINUTE);
-      $('get-prices').disabled = true;
-      tell('Asking Twelve Data…');
+      if (busy || !may('prices') || !key) return;
+      if (all) asked.clear();
+      const left = () => tickers(all).filter(t => !asked.has(t)), tell = text => { $('prices').textContent = text; };
+      const got = {}, none = [];
+      busy = $('get-prices').disabled = true;
       try {
-        const reply = await fetch(`https://api.twelvedata.com/price?country=United%20States&symbol=${now.join()}`, { headers: { Authorization: `apikey ${key}` }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
-        const answer = await reply.json(), code = answer.code ?? reply.status;
-        if (code === 401 || code === 403) return tell('Twelve Data does not accept this key. Check it.');
-        if (code === 429) return tell('Twelve Data gives no more prices now. The free plan has 8 a minute and 800 a day, so try again later.');
-        const prices = readPrices(answer, now), got = Object.keys(prices), none = now.filter(t => !prices[t]);
-        now.forEach(t => asked.add(t));
-        for (const p of unpriced(all)) if (prices[p.ticker]) p.set(prices[p.ticker]);
-        if (got.length) { edited(); draw(); findClasses(); }
-        tell([got.length && `Prices of one share from Twelve Data: ${list(got.map(t => `${t} ${cents(prices[t])}`))}.`, none.length && `It has no price for ${list(none)}, so type it.`,
-          rest.length && `The free plan has 8 prices a minute. In a minute, press the button again for ${list(rest)}.`].filter(Boolean).join(' '));
+        while (left().length && may('prices') && key) {
+          const now = left().slice(0, PER_MINUTE);
+          tell('Asking Twelve Data…');
+          const reply = await send(`https://api.twelvedata.com/quote?country=United%20States&symbol=${now.join()}`, { Authorization: `apikey ${key}` });
+          const answer = await reply.json(), code = answer.code ?? reply.status;
+          if (code === 401 || code === 403) return tell('Twelve Data does not accept this key. Check it in Settings.');
+          if (code === 429) return tell('Twelve Data gives no more prices now. The free plan has 8 a minute and 800 a day, so try again later.');
+          let quotes = {};
+          try { quotes = readQuotes(answer, now); } catch (e) { if (![400, 404].includes(code)) throw e; }   // it knows none of them
+          now.forEach(t => asked.add(t));
+          none.push(...now.filter(t => !quotes[t]));
+          Object.assign(got, quotes);
+          for (const h of [...holdings(), ...state.classes.flatMap(c => c.buy ?? [])]) if (quotes[h.fund.toUpperCase()] && (h.currency ?? 'USD') === 'USD') setPrice(h, quotes[h.fund.toUpperCase()]);
+          if (Object.keys(quotes).length) { edited(); draw(); findRates(); }
+          if (!left().length) break;
+          tell(`The free plan has ${PER_MINUTE} prices a minute. The page has ${Object.keys(got).length}, and gets ${list(left())} in a minute.`);
+          await new Promise(done => setTimeout(done, 61000));
+        }
+        const days = Object.values(got).map(q => q.at).sort(), many = days.length, blank = holdings().filter(h => h.value > 0 && !heldShares(h) && TICKER.test(h.fund.toUpperCase())).map(h => h.fund);
+        tell([many ? `${many} price${many > 1 ? 's' : ''} from Twelve Data, ${days[0] === days.at(-1) ? `of ${day(days[0])}` : `of ${day(days[0])} to ${day(days.at(-1))}`}.` : all && !none.length && 'No fund here has a ticker and a number of shares.',
+          none.length && `It has no price for ${list(none)}, so type it.`, blank.length && `Type the number of shares of ${list([...new Set(blank)])}, or the page cannot use its price.`].filter(Boolean).join(' '));
       } catch (e) {
         console.warn(e);
         tell('Twelve Data did not answer. Try again later, or type the prices.');
-      } finally { $('get-prices').disabled = false; }
+      } finally { busy = $('get-prices').disabled = false; }
     }
+
+    /* --- Settings --- */
+
+    // The other currencies on this page. `wanted` is one that the page cannot show before it has its rate.
+    let wanted;
+    const used = () => [...new Set([wanted, state.currency, ...state.accounts.flatMap(a => [a.cashIn, ...a.holdings.map(h => h.currency)]), ...state.classes.flatMap(c => (c.buy ?? []).map(b => b.currency))])].filter(c => c && c !== 'USD');
+    // Shows the page in the wanted currency, and turns the amounts that the visitor typed into it.
+    function exchange() {
+      if (!wanted || !inUSD(wanted)) return;
+      const now = v => v == null ? v : toCents(v * inUSD(coin()) / inUSD(wanted));
+      for (const c of state.classes) if (c.dollars) c.target = now(c.target);
+      if (state.emergency) state.emergency.amount = now(state.emergency.amount);
+      if (wanted === 'USD') delete state.currency; else state.currency = wanted;
+      wanted = undefined;
+      edited();
+    }
+    async function findRates(all) {
+      const tell = text => { $('rates-said').textContent = text; };
+      const open = used().filter(c => all || !(state.rates?.[c]?.at >= lastWeekday()));
+      if (!may('rates') || !open.length) return all && tell(used().length ? 'Check the box "Exchange rates" first, or type the rates.' : 'All your money is in US dollars.');
+      tell('Asking Frankfurter…');
+      try {
+        const reply = await send(`https://api.frankfurter.dev/v2/rates?base=USD&quotes=${open.join()}`);
+        if (!reply.ok) throw new Error(`Frankfurter: ${reply.status}`);
+        const rates = readRates(await reply.json(), 'USD'), none = open.filter(c => !rates[c]);
+        state.rates = { ...state.rates, ...rates };
+        tell(none.length ? `Frankfurter has no rate for ${list(none)}, so type it.` : `The rates are from Frankfurter.`);
+        exchange(); edited(); draw();
+      } catch (e) {
+        console.warn(e);
+        tell('Frankfurter did not answer. Try again later, or type the rates.');
+      }
+    }
+    function drawSettings() {
+      for (const name of ['names', 'homes', 'prices', 'rates']) $(`use-${name}`).checked = may(name);
+      $('use-homes').disabled = !may('names');
+      $('key-field').hidden = !may('prices');
+      $('key').value = key;
+      $('currency').value = wanted ?? coin();
+      $('rates').replaceChildren(...used().map(c => {
+        const rate = (state.rates ??= {})[c] ?? {}, at = el('small', null, rate.at ? day(rate.at) : 'no rate yet');
+        const input = amount(rate, 'rate', `US dollars for 1 ${c}`, '', () => {
+          rate.at = today(); at.textContent = day(rate.at);
+          if (rate.rate > 0) state.rates[c] = rate; else delete state.rates[c];
+        });
+        input.id = `rate-${c}`;
+        input.required = true;
+        input.addEventListener('change', () => { if (wanted) { exchange(); setTimeout(draw); } });
+        return el('div', null, el('label', { for: input.id }, `1 ${c} in US dollars`), input, at);
+      }));
+      $('get-rates').hidden = !used().length;
+      if (wanted) $('rates-said').textContent = `The page shows ${coin()} until it has the rate of ${wanted}. ${may('rates') ? 'Type it.' : 'Type it, or check the box "Exchange rates".'}`;
+    }
+    for (const name of ['names', 'homes', 'prices', 'rates']) $(`use-${name}`).addEventListener('change', e => {
+      state.use = { ...state.use, [name]: e.target.checked };
+      if (name === 'names' && !e.target.checked) for (const h of holdings()) if (!titleOf(h.fund)) said.delete(h);   // the notes from outside go
+      store(); draw(); findClasses(); findPrices(); findRates();
+    });
     $('key').addEventListener('input', () => { key = $('key').value.trim(); store(); });
-    $('get-prices').addEventListener('click', () => findPrices(true));
+    $('key').addEventListener('change', () => findPrices());
+    $('get-prices').addEventListener('click', () => may('prices') && key ? findPrices(true) : go({ tab: 'settings', id: may('prices') ? 'key' : 'use-prices' }));
+    $('currency').append(...CURRENCIES.map(c => el('option', null, c)));
+    $('currency').addEventListener('change', () => {
+      wanted = $('currency').value === coin() ? undefined : $('currency').value;
+      $('rates-said').textContent = '';
+      exchange(); draw(); findRates();
+    });
+    $('get-rates').addEventListener('click', () => findRates(true));
 
     /* --- Import --- */
 
@@ -805,8 +1146,9 @@ Roth IRA,Cash,,,,150,
         try {
           const content = await file.text();
           if (!content.trimStart().startsWith('{')) { found.push(...readFile(content)); continue; }
-          const saved = readSaved(content);
-          if (state.example || confirm('Replace all the numbers on this page with the numbers in the file?')) state = { ...saved, lookup: state.lookup };
+          const saved = readState(content);
+          // A file cannot turn on a service.
+          if (state.example || confirm('Replace all the numbers on this page with the numbers in the file?')) state = { ...saved, use: state.use };
         } catch (e) { wrong.push(`${file.name}: ${e.message}`); }
       }
       if (!found.length) return wrong;
@@ -814,16 +1156,22 @@ Roth IRA,Cash,,,,150,
       const all = join(found);
       if (into && all.length > 1) return [`This file has ${all.length} accounts, so use "Import files" at the top.`];
       if (into?.id && all[0].id && into.id !== all[0].id && !confirm(`The file is for the account "${all[0].name}". Replace the numbers of "${into.name}" with it?`)) return wrong;
-      all.forEach(put);
+      const done = all.map(put);
+      // A share has one price in all accounts, the newest one.
+      for (const h of holdings()) {
+        const quote = h.fund && quoteOf(h.fund, h);
+        if (quote && (h.value == null || quote.at > (h.at ?? ''))) setPrice(h, quote);
+      }
+      sheet = state.accounts.indexOf(done.find(a => needs(a).length) ?? done[0]);
       return wrong;
     }
 
+    // Puts the account of a file on the page, and returns it.
     function put(f) {
       let a = into ?? state.accounts.find(a => f.id && a.id === f.id);
       if (a && a.id === f.id && !(a.trades && f.trades) && a.to > f.to) {
         const { sold, bought, from, notes } = merge(f, a);
-        Object.assign(a, { sold, bought, from, notes: [...notes ?? [], `The file ends on ${day(f.to)}, and the numbers here are from ${day(a.to)}. ${f.from ? 'The page took only the sales from it.' : 'The page took nothing from it.'}`] });
-        return;
+        return Object.assign(a, { sold, bought, from, notes: [...notes ?? [], `The file ends on ${day(f.to)}, and the numbers here are from ${day(a.to)}. ${f.from ? 'The page took only the sales from it.' : 'The page took nothing from it.'}`] });
       }
       if (a && a.id === f.id) f = merge({ ...a }, f);
       if (!a) {
@@ -832,22 +1180,23 @@ Roth IRA,Cash,,,,150,
       }
       a.type ||= f.type ?? typeOf(f.name) ?? '';
       if (!f.prices && f.to < addDays(today(), -7)) f.notes.push(`The values and the cash in the file are from ${day(f.to)}. Import a newer file, or correct them.`);
-      const entries = Object.entries(f.funds), known = entries.filter(([, lots]) => lots.every(l => l.value !== null));
-      const fresh = known.map(([name, lots]) => {
-        const h = { ...holding(name, lots), ...classOf(name) }, old = a.holdings.find(o => o.lots && o.fund.toLowerCase() === name.toLowerCase());
+      const entries = Object.entries(f.funds);
+      const fresh = entries.map(([name, lots]) => {
+        const h = { ...holding(name, lots), ...classOf(name), currency: f.currencies?.[name] }, old = a.holdings.find(o => o.lots && same(o.fund, name));
+        if (h.value !== null) h.at = f.to;
         if (h.lots || !old) return h;
         // The file has no purchases, so the ones that the visitor typed stay.
-        const now = total(lots, l => l.shares), before = total(old.lots, l => l.shares);
+        const now = total(lots, l => l.shares), before = heldShares(old);
         if (Math.abs(now - before) > 1e-4) f.notes.push(`The file has ${shares(now)} of ${name}, and its purchases add up to ${count(before)}. Correct the purchases.`);
         return { ...h, lots: old.lots };
       });
-      const menu = TYPES[a.type].menu ? a.holdings.filter(h => h.fund && !f.funds[h.fund]).map(h => ({ ...h, value: 0 })) : [];
+      const menu = TYPES[a.type].menu ? a.holdings.filter(h => h.fund && !f.funds[h.fund]).map(h => ({ ...h, value: 0, shares: null, lots: undefined })) : [];
       // The classes stay known after the old holdings go.
       state.known = { ...state.known, ...Object.fromEntries(a.holdings.filter(h => h.cls !== null && !h.check).map(h => [h.fund, h.cls])) };
       state.names = { ...state.names, ...Object.fromEntries(entries.flatMap(([name]) => f.names?.[name] ? [[name, f.names[name]]] : [])) };
-      Object.assign(a, { id: f.id, cash: f.cash ?? a.cash, bought: f.bought, sold: f.sold ?? a.sold, notes: f.notes, holdings: [...fresh, ...menu], from: f.from, to: f.to, trades: f.trades, prices: f.prices, oldest: f.oldest,
-        wait: Object.fromEntries(entries.filter(e => !known.includes(e))) });
+      Object.assign(a, { id: f.id, cash: f.cash ?? a.cash, cashIn: f.cash === null ? a.cashIn : f.cashIn, bought: f.bought, sold: f.sold ?? a.sold, notes: f.notes, holdings: [...fresh, ...menu], from: f.from, to: f.to, trades: f.trades, prices: f.prices, oldest: f.oldest });
       if (f.cash === null) a.notes.push(`The file does not show the cash${a.cash === null ? ', so type it in.' : '. The number here is the one from before. Correct it if it is not right.'}`);
+      return a;
     }
 
     $('file').addEventListener('change', async () => {
@@ -857,39 +1206,37 @@ Roth IRA,Cash,,,,150,
       const wrong = await load(files);
       $('problem').textContent = wrong.join(' ');
       if (wrong.length) $('problem').scrollIntoView({ block: 'nearest' });
-      if (wrong.length < files.length) { edited(); draw(); findClasses(); findPrices(); }
+      if (wrong.length < files.length) { visit('accounts'); edited(); draw(); findClasses(); findPrices(); findRates(); }
     });
 
     /* --- Plan --- */
 
+    const inDollars = v => (v ?? 0) * inUSD(coin());   // an amount that the visitor typed
+    // What the plan still needs: the text, and the tab, the account and the field where it goes.
     function problems() {
-      const want = targetsOf(state.classes), { sum, right, text } = sumUp(want), last = state.classes.findLastIndex(c => (c.target ?? null) === null);
-      $('total').textContent = `${text}${last < 0 ? right ? '' : ' Empty one of the fields, and it gets the rest.' : right ? `. ${state.classes[last].name} gets the rest, ${want[last]}%.` : ''}`;
-      [...$('classes').children].forEach((row, i) => { row.querySelector('input').placeholder = want[i]; });
+      const want = targetsOf(state.classes), { sum, right, text } = sumUp(want), last = state.classes.findLastIndex(c => !c.dollars && (c.target ?? null) === null);
+      const amounts = state.classes.some(c => c.dollars && c.target > 0) || state.emergency?.amount > 0;
+      $('total').textContent = `${text}${last < 0 ? right ? '' : ' Empty one of the fields, and it gets the rest.' : right ? `. ${state.classes[last].name} gets the rest, ${want[last]}%.` : ''}${amounts ? ' The percentages share out what the amounts leave.' : ''}`;
+      [...$('classes').querySelectorAll('.target')].forEach((row, i) => { row.querySelector('.aim input').placeholder = want[i]; });
       $('total').className = right ? '' : 'note';
-      const all = state.accounts.flatMap(a => a.holdings), out = [];
-      const names = hs => list([...new Set(hs.map(h => h.fund || 'a fund without a name'))]);
-      const untyped = state.accounts.filter(a => !a.type);
-      if (untyped.length) out.push(`Pick the type of ${list(untyped.map(a => a.name || 'your account'))}. The tax depends on it.`);
-      if (!right) out.push(`The targets add up to ${sum}%. They have to add up to 100%.`);
-      if ([...state.classes.map(c => c.target), ...state.accounts.flatMap(a => [a.cash, a.rate, a.short]), state.losses, state.band, ...all.flatMap(h => [h.value, h.cost, ...(Array.isArray(h.cls) ? h.cls : []), ...(h.lots ?? []).flatMap(l => [l.shares, l.cost])])].some(v => v < 0)) out.push('An amount cannot be below 0.');
-      if (state.accounts.some(a => a.rate > 100 || a.short > 100)) out.push('A tax rate cannot be above 100%.');
-      const lost = all.filter(lacks), wait = state.accounts.flatMap(waits), poor = state.accounts.filter(a => a.cash == null), blank = all.filter(unsaid);
-      const open = state.accounts.flatMap(a => a.holdings.filter(h => unpaid(h, a)));
-      if (lost.length) out.push(`Pick a class for ${names(lost)}.`);
-      const mixed = all.filter(uneven);
-      if (mixed.length) out.push(`Type the percentages of ${names(mixed)}. They have to add up to 100%.`);
-      if (open.length) out.push(`Type the shares and the cost of each purchase of ${names(open)}.`);
-      if (poor.length) out.push(`Type the cash of ${list(poor.map(a => a.name || 'your account'))}. If there is none, type 0.`);
-      if (blank.length) out.push(`Type the value of ${names(blank)}. If you hold none of it, type 0.`);
-      if (wait.length) out.push(`Type the price of ${list([...new Set(wait)])}.`);
-      if (!out.length && !all.some(h => h.value > 0) && !state.accounts.some(a => a.cash > 0)) out.push(state.accounts.length ? 'Type in some cash or a holding.' : 'Add an account or import a file.');
+      const out = state.accounts.flatMap((a, k) => needs(a).map(text => ({ text, tab: 'accounts', k })));
+      const say = (text, tab, id) => out.push({ text, tab, id });
+      if (!right) say(sum ? `The targets add up to ${sum}%. They have to add up to 100%.` : 'Type a target in % for at least one class. It gets the money that the amounts leave.', 'allocation');
+      if ([...state.classes.map(c => c.target), state.emergency?.amount].some(v => v < 0)) say('A target cannot be below 0.', 'allocation');
+      if ([state.losses, state.band].some(v => v < 0)) say('An amount cannot be below 0.', 'trades');
+      const none = used().filter(c => c !== wanted && !inUSD(c));
+      for (const c of none) say(`Type what 1 ${c} is worth in US dollars, or let the page ask for it.`, 'settings', `rate-${c}`);
+      if (state.emergency?.amount > 0 && !state.emergency.cash && bondClass() < 0) say('Add a class for bonds. The emergency fund goes there.', 'allocation', 'add-class');
+      if (out.length) return out;
+      const all = total(state.accounts, worth), set = inDollars(total(state.classes, c => c.dollars ? c.target : 0) + (state.emergency?.amount ?? 0));
+      if (!all) say(state.accounts.length ? 'Type in some cash or a holding.' : 'Add an account or import a file.', 'accounts', state.accounts.length ? undefined : 'add-account');
+      else if (set > all + 0.005) say(`Your targets in money add up to ${money(set)}, and you have ${money(all)}.`, 'allocation');
       return out;
     }
 
     // The classes that wait for the visitor, a line for each fund, with one button for all.
     function unchecked() {
-      const wait = state.accounts.flatMap(a => a.holdings).filter(h => h.check && h.cls !== null && h.fund);
+      const wait = holdings().filter(h => h.check && h.cls !== null && h.fund);
       const share = h => Array.isArray(h.cls) ? list(h.cls.flatMap((v, i) => v ? [`${v}% ${state.classes[i].name}`] : [])) : state.classes[h.cls].name;
       const lines = [...new Set(wait.map(h => `${[h.fund, titleOf(h.fund)].filter((t, i, all) => t && all.indexOf(t) === i).join(', ')}: ${share(h)}`))];
       return lines.length ? [el('p', { className: 'note' }, 'Are these classes right? The page filled them in, and the plan depends on them. To change one, open its account.'), el('ul', null, ...lines.map(t => el('li', null, t))),
@@ -899,22 +1246,40 @@ Roth IRA,Cash,,,,150,
         }))] : [];
     }
 
-    const trade = (verb, amount, what, ...more) => el('li', { className: `trade ${verb}` }, el('b', null, verb), ' ', el('span', null, dollars(amount)), ' ', el('div', null, what, ...more));
+    // The line above the tabs and the marks on the tabs: what the plan waits for.
+    let first;
+    $('todo').append(el('span'), button('Go there', () => go(first)));
+    function showTodo(open) {
+      first = open[0];
+      const text = first ? `${open.length > 1 ? `The plan needs ${open.length} more things. First: ` : ''}${first.text}` : '';
+      if ($('todo').firstChild.textContent !== text) $('todo').firstChild.textContent = text;
+      $('todo').hidden = !first;
+      for (const name in TABS) { const many = open.filter(p => p.tab === name).length; $(`tab-${name}`).lastChild.textContent = many ? `${many} to do` : ''; }
+    }
+
+    const trade = (verb, amount, what, ...more) => el('li', { className: `trade ${verb}` }, el('b', null, verb), ' ', el('span', null, exact(amount, coin())), ' ', el('div', null, what, ...more));
+    const each = (n, { price, currency }) => `${shares(n)} at ${exact(price, currency)}`;
     function sale(s) {
       if (s.cash) return trade('Use', s.amount, 'of the cash');
-      const all = s.amount > s.value - 0.5, lots = s.lots.filter(l => l.shares);
-      const about = [all && 'all of it', s.taxed && result(s.gain)].filter(Boolean).join(', ');
+      const all = s.amount * inUSD(coin()) > s.value - 0.5, lots = s.lots.filter(l => l.shares), h = s.from;
+      const part = lots.length ? total(lots, l => l.shares * l.amount / l.value) : h.shares * s.amount * inUSD(coin()) / h.value;
+      const about = [h.shares > 0 && each(all ? h.shares : part, { price: h.quote, currency: h.currency }), all && 'all of it', s.taxed && result(s.gain)].filter(Boolean).join(', ');
       const line = [s.fund || 'the fund', about && el('small', null, about)];
       if (!s.taxed || (all && !lots.length)) return trade('Sell', s.amount, ...line);
       if (!lots.length) return trade('Sell', s.amount, ...line, el('small', null, 'The fund counts as one long-term purchase at its average cost. List its purchases to see which ones to sell.'));
       return trade('Sell', s.amount, ...line, el('details', lots.length > 8 ? null : { open: '' }, el('summary', null, all ? 'Its purchases' : `Choose ${lots.length > 1 ? `these ${lots.length} purchases` : 'this purchase'} when you place the order`),
-        el('ul', null, ...lots.map(l => el('li', null, `${l.date ? `Bought on ${day(l.date)}` : 'Bought'}: ${l.amount > l.value - 0.005 ? l.shares === 1 ? '' : 'all ' : `${count(l.shares * l.amount / l.value)} of `}${shares(l.shares)}, ${dollars(l.amount)}, ${result(l.gain)}, ${term(l)}.`)))));
+        el('ul', null, ...lots.map(l => el('li', null, `${l.date ? `Bought on ${day(l.date)}` : 'Bought'}: ${l.amount > l.value - 0.005 ? l.shares === 1 ? '' : 'all ' : `${count(l.shares * l.amount / l.value)} of `}${shares(l.shares)}, ${exact(l.amount)}, ${result(l.gain)}, ${term(l)}.`)))));
     }
+    const size = (b, quote) => each(b.amount * inUSD(coin()) / quote.price / inUSD(quote.currency), quote);
     function buy(b) {
       if (b.cls === CASH && !b.fund) return trade('Keep', b.amount, 'in cash');
-      const { name } = state.classes[b.cls] ?? {}, not = b.not.length ? ` other than ${list(b.not)}` : '';
-      const mine = OWN.includes(name) ? [...new Set(state.accounts.flatMap(a => a.holdings).filter(h => h.cls === b.cls && h.fund && !b.not.includes(h.fund)).map(h => h.fund))] : null;
-      return trade('Buy', b.amount, b.fund ?? (!mine ? `any ${name} fund${not}` : mine.length ? `${list(mine, 'disjunction')} (${name})` : `anything you want in ${name}${not}`));
+      const c = state.classes[b.cls] ?? {}, not = b.not.length ? ` other than ${list(b.not)}` : '', free = name => name && !b.not.some(n => same(n, name));
+      const fund = b.fund ?? c.buy?.find(b => free(b.fund))?.fund, quote = fund && quoteOf(fund);
+      if (fund) return trade('Buy', b.amount, fund, el('small', null, [quote && size(b, quote), !b.fund && c.name].filter(Boolean).join(', ')));
+      const mine = [...new Set(state.accounts.filter(a => !TYPES[a.type].menu).flatMap(a => a.holdings).filter(h => h.cls === b.cls && free(h.fund)).map(h => h.fund))];
+      if (OWN.includes(c.name)) return trade('Buy', b.amount, mine.length ? `${list(mine, 'disjunction')} (${c.name})` : `anything you want in ${c.name}${not}`);
+      const own = mine.length === 1 && quoteOf(mine[0]);
+      return trade('Buy', b.amount, `any ${c.name} fund${not}${mine.length ? `, for example your ${list(mine, 'disjunction')}` : ''}`, own && el('small', null, `Of ${mine[0]}: ${size(b, own)}`));
     }
 
     // The losses that no gain has used yet, below 0 if the sales of this year have a net gain.
@@ -928,16 +1293,40 @@ Roth IRA,Cash,,,,150,
         lots.length && `Long-term, the sales have ${result(long)}. Short-term, they have ${result(short)}.`].filter(Boolean);
     }
 
+    // The values that are too old for a decision, before the trades.
+    function oldPrices() {
+      const funds = [...new Set(holdings().filter(h => h.value > 0 && isOld(h)).map(h => h.fund || 'a fund without a name'))], rates = used().filter(c => c !== wanted && isOld(state.rates[c]));
+      const out = [];
+      if (funds.length) out.push(`The price of ${list(funds)} is more than 7 days old or has no date. Get current prices before you trade. For a fund without a ticker, type its price or its value.`);
+      if (rates.length) out.push(`The exchange rate of ${list(rates)} is more than 7 days old. Get a new one in Settings.`);
+      return out.length ? [el('div', { className: 'ask note' }, out.join(' '), funds.length > 0 && button('Get current prices', () => { if (may('prices') && key) visit('accounts'); $('get-prices').click(); }))] : [];
+    }
+
+    // What the plan could not do of the things that come before the target.
+    function shortfalls(plan, aside) {
+      const holds = test => state.accounts.some(a => test(a) && a.holdings.some(h => h.value > 0));
+      const sale = state.mode === 'cash' ? 'the plan may only use the cash' : holds(isTaxed) && (state.mode === 'taxed' ? 'the next sale would be of a holding without a cost' : 'the next sale would bring a taxable gain');
+      const menu = state.mode !== 'cash' && holds(a => TYPES[a.type].menu) && 'a 401(k) or an HSA can keep cash only in a fund of its table. Add the money market fund of its menu there with a value of 0';
+      const out = aside.flatMap((a, i) => {
+        const open = a.amount - plan.after[state.classes.length + i];
+        if (open < 0.5) return [];
+        if (!a.emergency) return [`You want to keep ${money(a.amount)} in cash. ${money(open)} of it is missing, because ${[sale, menu].filter(Boolean).join(', or ')}.`];
+        return [`${money(open)} of your emergency fund is missing. It has to be in a taxable account, and ${a.at.length ? ['money stays in its account', sale].filter(Boolean).join(', or ') : 'you have none'}.`];
+      });
+      if (plan.abroad >= 0.5) out.push(`${money(plan.abroad)} of foreign funds stays in accounts that are not taxable, ${state.mode === 'cash' ? 'because the plan may only use the cash. Choose "Buy, and sell where no tax is due" to sell them' : 'because the plan found nothing else to buy there. A 401(k) or an HSA buys only the funds in its table, so add the other funds of its menu with a value of 0'}.`);
+      return out;
+    }
+
     function warnings(plan, accounts, barred, more) {
       const out = [], sold = [...new Set(plan.sells.filter(s => s.loss > 0.005).map(s => s.fund))];
       const net = -plan.gain;
       if (net >= 0.5) out.push(`The net loss is ${dollars(net)}. It first lowers your other gains, then up to $3,000 of other income a year. The rest moves to the next years.`);
       if (net <= -0.5) out.push(`The net gain is ${dollars(-net)}${plan.tax < 0.5 && past() >= -net - 0.5 ? ', and it uses that much of the losses you already have' : ''}.`);
-      if (sold.length) out.push(`Wash sale: for 30 days before and after the sale, do not buy ${list(sold)} or a substantially identical fund in any account. Turn off its dividend reinvestment too.`);
+      if (sold.length) out.push(`Wash sale: for 30 days before and after the sale, do not buy ${list(sold)} or a substantially identical fund in any account, also not in an IRA or a 401(k). Turn off its dividend reinvestment too.`);
       for (const [name, date] of Object.entries(barred)) out.push(`Do not buy ${name} in any account before ${day(date)}. You sold it at a loss, and a purchase before that day is a wash sale.`);
       for (const name of sold) {
         const date = accounts.flatMap(a => [a.bought?.[name], ...a.holdings.filter(h => h.fund === name).flatMap(h => (h.lots ?? []).map(l => l.date))]).map(d => d ?? '').sort().at(-1);
-        const clear = date && new Date(Date.parse(date) + 31 * 864e5).toISOString().slice(0, 10);
+        const clear = date && addDays(date, 31);
         if (clear && clear > today()) out.push(`You bought ${name} on ${day(date)}. Sell it on ${day(clear)} or later, or the loss may be a wash sale.`);
       }
       if (plan.kept.size) out.push(`${list([...plan.kept])} stays at a loss, because another account can only buy that fund and the sale would be a wash sale.`);
@@ -952,40 +1341,49 @@ Roth IRA,Cash,,,,150,
     }
 
     // The numbers at the top and in the table of the classes. Without a plan, only the total can be known.
-    function showFigures(plan) {
-      const saved = plan ? savedBy(plan) : 0, part = v => plan ? percent(v) : '–';
+    function showFigures(plan, aside = []) {
+      const saved = plan ? savedBy(plan) : 0, part = v => plan ? percent(v) : '–', own = state.classes.length;
       const figure = (name, value) => el('div', null, el('dt', null, name), el('dd', null, value));
-      $('figures').replaceChildren(figure('Total', state.accounts.some(unsure) ? '–' : dollars(total(state.accounts, worth))), figure('In the wrong class now', part(plan?.driftBefore)), figure('In the wrong class after the trades', part(plan?.driftAfter)),
+      $('figures').replaceChildren(figure('Total', state.accounts.some(unsure) || !inUSD(coin()) ? '–' : exact(total(state.accounts, worth) / inUSD(coin()), coin())), figure('In the wrong class now', part(plan?.driftBefore)), figure('In the wrong class after the trades', part(plan?.driftAfter)),
         figure(saved >= 0.5 ? 'Tax saved this year' : 'Tax on the trades', plan ? dollars(saved >= 0.5 ? saved : Math.max(0, plan.tax)) : '–'));
+      const cell = v => plan ? [percent(v / plan.total), el('small', null, money(v))] : ['–'];
+      const fill = (row, of) => { row.querySelector('.now').replaceChildren(...cell(plan && of(plan.before))); row.querySelector('.after').replaceChildren(...cell(plan && of(plan.after))); };
+      // The cash that the visitor wants to keep is a part of the cash.
+      const at = test => aside.findIndex(test), extra = (sums, i) => i < 0 ? 0 : sums[own + i];
       // After a change the rows can still be those of the old classes.
-      [...$('classes').children].slice(0, state.classes.length).forEach((row, i) => {
-        const cell = v => plan ? [percent(v[i] / plan.total), el('small', null, dollars(v[i]))] : ['–'];
-        row.querySelector('.now').replaceChildren(...cell(plan?.before));
-        row.querySelector('.after').replaceChildren(...cell(plan?.after));
-      });
+      [...$('classes').querySelectorAll('.target')].slice(0, own).forEach((row, i) => fill(row, sums => sums[i] + (i === CASH ? extra(sums, at(a => !a.emergency)) : 0)));
+      fill($('aside').firstChild, sums => extra(sums, at(a => a.emergency)));
     }
 
     function showPlan() {
       drawOptions();
       $('plan').setAttribute('aria-busy', false);
       showFigures();
-      const stop = [...problems().map(t => el('p', { className: 'note' }, t)), ...unchecked()];
-      if (stop.length) return $('plan').replaceChildren(...stop);
+      const open = problems(), check = open.length ? [] : unchecked();
+      showTodo(check.length ? [{ text: 'Check the classes that the page filled in.', tab: 'trades' }] : open);
+      if (open.length) return $('plan').replaceChildren(...open.map(p => el('div', { className: 'ask note' }, p.text, p.tab !== 'trades' && button('Go there', () => go(p)))));
+      if (check.length) return $('plan').replaceChildren(...check);
       // "vti" and "VTI" are one fund, or the plan would miss a wash sale.
-      const names = state.accounts.flatMap(a => a.holdings.map(h => h.fund)), one = fund => names.find(n => n.toLowerCase() === fund.toLowerCase()) ?? fund;
+      const names = holdings().map(h => h.fund), one = fund => names.find(n => same(n, fund)) ?? fund;
       const barred = Object.fromEntries(Object.entries(barredFunds(state.accounts, today())).map(([fund, date]) => [one(fund), date]));
-      const accounts = state.accounts.map(a => ({ ...a, known: !!a.sold, sold: soldThisYear(a, today()), cash: a.cash ?? 0, holdings: a.holdings.map(h => {
-        const held = { ...h, value: h.value ?? 0, cls: Array.isArray(h.cls) ? h.cls.map(v => (v ?? 0) / 100) : h.cls, fund: one(h.fund) };
+      const accounts = state.accounts.map(a => ({ ...a, known: !!a.sold, sold: soldThisYear(a, today()), cash: a.cash * inUSD(a.cashIn), holdings: a.holdings.map(h => {
+        const held = { ...h, value: (h.value ?? 0) * inUSD(h.currency), shares: heldShares(h), quote: priceOf(h), cls: Array.isArray(h.cls) ? h.cls.map(v => (v ?? 0) / 100) : h.cls, fund: one(h.fund) };
         return { ...held, lots: h.lots && isTaxed(a) ? priced(held, today()) : undefined };
       }) }));
       let plan;
       const start = performance.now();
-      const those = test => state.classes.flatMap((c, i) => test(c.name) ? [i] : []);
-      const solve = (foreign, mode, held = accounts) => rebalance(targetsOf(state.classes).map(v => v / 100), held, mode, state.losses ?? 0, (state.band ?? 0) / 100, those(paysIncome), foreign, Object.keys(barred));
+      const those = test => state.classes.flatMap((c, i) => test(c.name) ? [i] : []), where = test => accounts.flatMap((a, k) => test(a) ? [k] : []);
+      const { amount: fund, cash } = state.emergency ?? {}, keep = state.classes[CASH];
+      const aside = [
+        ...(fund > 0 ? [{ emergency: true, cls: cash ? CASH : bondClass(), amount: inDollars(fund), at: where(a => a.type === 'taxable') }] : []),
+        ...(keep.dollars && keep.target > 0 ? [{ cls: CASH, amount: inDollars(keep.target), at: where(() => true) }] : []),
+      ];
+      const targets = targetsOf(state.classes).map((v, i) => i !== CASH && state.classes[i].dollars ? { amount: inDollars(state.classes[i].target) } : v / 100);
+      const solve = (foreign, mode, held = accounts) => rebalance(targets, held, mode, state.losses ?? 0, (state.band ?? 0) / 100, those(paysIncome), foreign, Object.keys(barred), aside);
       const foreign = state.homeOnly ? those(name => isForeign(name, state.home)) : [], due = plan => plan.tax - taxSaved(Math.max(0, -plan.gain), past(), accounts);
       // Without a common fund, no wash sale links the accounts. The harvest is fast and saves no less.
       const apart = accounts.map((a, k) => ({ ...a, holdings: a.holdings.map(h => ({ ...h, fund: `${h.fund} ${k}` })) }));
-      let free, more;   // how close the plan comes without the rule for international stocks, and the tax that a harvest saves
+      let free, more;   // how close the plan comes without the rule for foreign assets, and the tax that a harvest saves
       try {
         plan = solve(foreign, state.mode);
         free = state.homeOnly && plan.driftAfter >= 0.0005 ? solve([], state.mode).driftAfter : plan.driftAfter;
@@ -995,19 +1393,21 @@ Roth IRA,Cash,,,,150,
         return $('plan').replaceChildren(el('p', null, 'The solver found no plan for these numbers. Change one of them a little, for example the cash, and it tries again.'));
       }
       slow = performance.now() - start > 50;
+      const { sells, buys } = toTheCent(plan, 1 / inUSD(coin()));
       const trades = state.accounts.flatMap((a, k) => {
-        const lines = [...plan.sells.filter(s => s.k === k).map(sale), ...plan.buys.filter(b => b.k === k).map(buy)];
-        return lines.length ? [el('h3', null, a.name || 'Account'), el('ul', null, ...lines)] : [];
+        const lines = [...sells.filter(s => s.k === k).map(sale), ...buys.filter(b => b.k === k).map(buy)];
+        return lines.length ? [el('h2', null, a.name || 'Account'), el('ul', null, ...lines)] : [];
       });
-      showFigures(plan);
+      showFigures(plan, aside);
       $('plan').replaceChildren(
+        ...oldPrices(),
         ...taxLines(plan).map(t => el('p', null, t)),
         ...(plan.within ? [el('p', null, `${trades.length ? 'After these trades, each' : 'You do not have to trade. Each'} class is within ${state.band} points of its target, so the plan sells nothing. Lower the limit in "More options" to come closer.`)] : []),
         ...(trades.length || plan.within ? trades : [el('p', null, 'No trade brings you closer.')]),
         ...(plan.driftAfter < 0.0005 || plan.within ? [] : [el('p', null, state.mode === 'cash' ? 'The cash alone cannot bring you closer.'
           : `No other trade brings you closer, because money stays in its account and the next sale would ${state.mode === 'taxed' ? 'be of a holding without a cost' : 'bring a taxable gain'} or need a fund that is not on the menu.`)]),
-        ...(plan.driftAfter - free >= 0.0005 ? [el('p', null, `If every account could buy international stocks, ${percent(free)} of your money would be in the wrong class.`)] : []),
-        ...warnings(plan, accounts, barred, more).map(t => el('p', { className: 'note' }, t)));
+        ...(plan.driftAfter - free >= 0.0005 ? [el('p', null, `If every account could hold foreign assets, ${percent(free)} of your money would be in the wrong class.`)] : []),
+        ...[...shortfalls(plan, aside), ...warnings(plan, accounts, barred, more)].map(t => el('p', { className: 'note' }, t)));
     }
 
     $('classes').addEventListener('input', () => { $('split').textContent = ''; });
@@ -1015,10 +1415,10 @@ Roth IRA,Cash,,,,150,
     $('add-class').addEventListener('click', () => {
       state.classes.push({ name: offer().groups.at(-1)[1][0][0], target: 0 });
       edited(); draw();
-      $('classes').lastElementChild.querySelector('select').focus();
+      [...$('classes').querySelectorAll('.target')].at(-1).querySelector('select').focus();
     });
     $('add-account').addEventListener('click', () => {
-      state.accounts.push(empty());
+      sheet = state.accounts.push(empty()) - 1;
       edited(); draw();
       $('accounts').lastElementChild.querySelector('input').focus();
     });
@@ -1031,7 +1431,7 @@ Roth IRA,Cash,,,,150,
       const from = state.home ?? COUNTRIES[0], home = $('home').value, { classes, into } = moveHome(state.classes, from, home), moved = [];
       const named = (cls, list) => list.filter((_, i) => Array.isArray(cls) ? cls[i] : cls === i).map(c => c.name).join();
       const holds = cls => Object.keys(into).filter(i => Array.isArray(cls) ? cls[i] : cls === +i);
-      for (const h of state.accounts.flatMap(a => a.holdings)) {
+      for (const h of holdings()) {
         const old = was.get(h), hit = holds(h.cls);
         if (old?.home === home && old.now === JSON.stringify(h.cls)) { h.cls = named(old.cls, classes) === old.names ? old.cls : null; if (!old.check) delete h.check; was.delete(h); }
         else if (hit.length && !ours(h)) {
@@ -1058,8 +1458,9 @@ Roth IRA,Cash,,,,150,
         edited(); refill();
       }));
     });
-    // Not every browser opens a closed section for its link.
-    document.querySelector('[href="#files"]').addEventListener('click', () => { $('files').parentElement.open = true; });
+    document.querySelector('[href="#files"]').addEventListener('click', e => { e.preventDefault(); history.pushState(null, '', '#files'); route(); });
+    addEventListener('popstate', route);
+    keys($('tabs')); keys($('sheets'));
     $('import').addEventListener('click', () => pickFile());
     $('allow').addEventListener('click', () => {
       try { keep(); } catch {
@@ -1082,17 +1483,18 @@ Roth IRA,Cash,,,,150,
       state = { mode: 'rebalance', classes: classes(), accounts: [] };
       if (saving) { localStorage.removeItem(STORE); localStorage.removeItem(KEY); }
       key = '';
+      wanted = undefined;
       saving = refused = false;
       draw();
     });
     // Another tab saved its numbers. The next edit here would overwrite them, so this tab takes them.
     addEventListener('storage', e => {
       if (e.key !== STORE || !saving) return;
-      if (e.newValue) { state = readSaved(e.newValue); return draw(); }
+      if (e.newValue) { state = readState(e.newValue); return draw(); }
       saving = refused = false;
       frame();
     });
-    draw();
+    draw(); route(); findPrices(); findRates();
   </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, join, merge, readSaved, readMatches, readPrices, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, join, merge, readSaved, readMatches, readQuotes, readRates, readCells, toTheCent, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, isBond, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const NAMES = Object.values(CLASSES).flat().flatMap(name => sizesOf(name).length ? sizesOf(name).map(([name]) => name) : name);   // each class in each size
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
@@ -273,9 +273,11 @@ test('IBKR activity statement', () => {
   assert.deepEqual(a.funds, {
     VTI: [{ date: '2020-01-09', shares: 10, value: 3000, cost: 1000 }, { date: '2026-05-15', shares: 20, value: 6000, cost: 6000 }],
     VXUS: [{ date: null, shares: 10, value: 700, cost: 800 }],             // the file lists only one of its lots
+    SAP: [{ date: null, shares: 1, value: 100, cost: null }],              // its cost in dollars is not in the file
   });
+  assert.deepEqual(a.currencies, { SAP: 'EUR' });
   assert.deepEqual(a.bought, { VTI: '2026-01-09' });
-  assert.match(a.notes.join(), /SAP, VTI C/);
+  assert.match(a.notes.join(), /SAP is in EUR\..* VTI C\./);
 });
 
 test('Robinhood activity report', () => {
@@ -447,10 +449,10 @@ test('IBKR Flex Query, as XML and as CSV', () => {
   const [a] = readFile(xml(lines));
   assert.deepEqual([a.id, a.name, a.cash, a.bought, a.to], ['IBKR U0001234', 'IBKR …1234', 12.5, { 'BRK.B': '2026-04-01' }, '2026-12-29']);
   // The position of the day before is not there.
-  assert.deepEqual(a.funds, { 'BRK.B': [{ date: '2020-01-09', shares: 1, value: 500, cost: 200 }, { date: '2026-04-01', shares: 2, value: 1000, cost: 700 }], 'X&Y': [{ date: null, shares: 1, value: 10, cost: 5 }] });
-  assert.match(a.notes.join(), /SAP/);
+  assert.deepEqual(a.funds, { 'BRK.B': [{ date: '2020-01-09', shares: 1, value: 500, cost: 200 }, { date: '2026-04-01', shares: 2, value: 1000, cost: 700 }], 'X&Y': [{ date: null, shares: 1, value: 10, cost: 5 }], SAP: [{ date: null, shares: 1, value: 9, cost: null }] });
+  assert.deepEqual([a.currencies, a.cashIn], [{ SAP: 'EUR' }, undefined]);
   const [euro] = readFile(xml([...lines, '<AccountInformation accountId="U0001234" accountType="Individual" currency="EUR" />']));
-  assert.deepEqual([euro.cash, /base currency is EUR/.test(euro.notes)], [null, true]);
+  assert.deepEqual([euro.cash, euro.cashIn], [12.5, 'EUR']);
   assert.deepEqual(read('"ClientAccountID","CurrencyPrimary","FXRateToBase","AssetClass","Symbol","ReportDate","Quantity","PositionValue","CostBasisMoney","LevelOfDetail","OpenDateTime"',
     '"U1","USD","1","STK","VTI","20261229","2","600","400","SUMMARY",""', '"U2","USD","1","STK","VTI","20261229","1","300","250","LOT","20260401;100900"', '"ClientAccountID","CurrencyPrimary","EndingCash"', '"U1","BASE_SUMMARY","7"'),
   [['IBKR U1', 7, { VTI: [[null, 2, 600, 400]] }], ['IBKR U2', null, { VTI: [['2026-04-01', 1, 300, 250]] }]].map(([name, ...rest]) => [name.replace(' ', ' …'), ...rest]));
@@ -466,7 +468,7 @@ test('the sales in the files of IBKR', () => {
   assert.deepEqual(sales(), [undefined, '']);
   // Closed lots win over the summary. The other fund and the option have no part in it.
   assert.deepEqual(sales(line('Order', 'VTI', '2026-02-03', 5, 0, 'O'), line('Order', 'VTI', '2026-03-04', -5, 60, 'C'), line('Trade', 'VTI', '2026-03-04', -5, 60, 'C'), line('ClosedLot', 'VTI', '2020-01-02', 3, 70, 'LT'), line('ClosedLot', 'VTI', '2026-02-03', 2, -10, 'ST'),
-    line('Order', 'VTI C', '2026-03-05', -1, 99, 'C', 'Equity and Index Options,USD'), line('Order', 'SAP', '2026-03-05', -1, 99, 'C', 'Stocks,EUR')), [[['2026-03-04', 'VTI', 70, false], ['2026-03-04', 'VTI', -10, true]], '']);
+    line('Order', 'VTI C', '2026-03-05', -1, 99, 'C', 'Equity and Index Options,USD'), line('Order', 'SAP', '2026-03-05', -1, 99, 'C', 'Stocks,EUR')), [[['2026-03-04', 'VTI', 70, false], ['2026-03-04', 'VTI', -10, true]], 'The sales of SAP are not in dollars, so the page does not count their gains. The US tax takes the exchange rate of each day.']);
   assert.deepEqual(sales(line('Order', 'VTI', '2026-03-04', -5, 60, 'C'), line('Order', 'VTI', '2026-03-05', -5, 30, 'C'), line('Order', 'VT', '2026-03-04', -5, 60, 'C'), line('Order', 'VT', '2026-03-09', -5, -20, 'C'), line('Order', 'BND', '2026-04-04', -5, -9, 'C')),
     [[['2026-03-04', 'VTI', 60, false], ['2026-03-05', 'VTI', 30, false], ['2026-03-09', 'VT', -30, true], ['2026-03-09', 'VT', 70, false], ['2026-04-04', 'BND', -9, true]], '']);
   const [[, unknown], note] = sales(line('ClosedLot', 'VTI', '2020-01-02', 3, 70, 'LT'), line('Order', 'BND', '2026-04-04', -5, -9, 'C'), line('Order', 'NEW', '2026-04-04', -5, 7, 'C'));
@@ -512,7 +514,9 @@ test('a spreadsheet of the visitor, with a line for each purchase', () => {
   assert.deepEqual(read('Account,Symbol,Shares,Value,Cost,Purchase date', 'Brokerage,VTI,10,3000,2000,2020-01-09', 'Brokerage,VTI,1,300,290,4/1/2026', 'Brokerage,Cash,,50,,', 'My IRA,A fund without a ticker,1,99,,'),
     [['Brokerage', 50, { VTI: [['2020-01-09', 10, 3000, 2000], ['2026-04-01', 1, 300, 290]] }], ['My IRA', null, { 'A fund without a ticker': [[null, 1, 99, null]] }]]);
   assert.deepEqual(read('Ticker,Quantity,Price', 'vti,2,300', 'VTI,2,300', 'SAP.DE,1,100', 'VXUS,3,'), [['Imported account', null, { vti: [[null, 2, 600, null]], VTI: [[null, 2, 600, null]], VXUS: [[null, 3, null, null]] }]]);   // the page asks for the price of VXUS
-  assert.match(readFile('Symbol,Shares,Value,Currency\nSAP,1,9,EUR\nVXUS,,,USD')[0].notes.join(), /SAP, VXUS/);
+  const [mixed] = readFile('Symbol,Shares,Value,Cost,Currency\nSAP,1,9,5,EUR\nVXUS,,,,USD\nVTI,1,300,200,USD\nCash,,7,,EUR\nCash,,8,,USD\nABC,1,9,5,XXX');
+  assert.deepEqual([mixed.funds, mixed.currencies, mixed.cash, mixed.cashIn], [{ SAP: [{ date: null, shares: 1, value: 9, cost: null }], VTI: [{ date: null, shares: 1, value: 300, cost: 200 }] }, { SAP: 'EUR' }, 7, 'EUR']);
+  assert.match(mixed.notes.join(), /SAP is in EUR.* VXUS, Cash in USD, ABC\./);
 });
 
 test('another file is refused, with the reason', () => {
@@ -531,8 +535,9 @@ test('a holding keeps its lots only if every cost is known', () => {
   const kept = lots.map(({ value, ...l }) => l);
   assert.deepEqual(holding('A', lots), { fund: 'A', value: 20, cost: 17, lots: kept });
   assert.deepEqual(holding('A', [lots[1]]), { fund: 'A', value: 10, cost: 12, lots: [kept[1]] });
-  assert.deepEqual(holding('A', [lots[0]]), { fund: 'A', value: 10, cost: 5 });   // it says no more than the cost
-  assert.deepEqual(holding('A', [lots[0], { value: 3, cost: null }]), { fund: 'A', value: 13, cost: null });
+  assert.deepEqual(holding('A', [lots[0]]), { fund: 'A', value: 10, cost: 5, shares: 1 });   // it says no more than the cost
+  assert.deepEqual(holding('A', [lots[0], { shares: 2, value: 3, cost: null }]), { fund: 'A', value: 13, cost: null, shares: 3 });
+  assert.deepEqual(holding('A', [{ ...lots[1], value: null }]), { fund: 'A', value: null, cost: 12, lots: [kept[1]] });
 });
 
 test('a holding is in whole cents', () => {
@@ -542,10 +547,10 @@ test('a holding is in whole cents', () => {
 });
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
-  const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', homeOnly: true, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100 }],
-    accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, notes: ['n'], oldest: ['F'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] }, prices: { X: { price: 3, date: '2026-01-02' } },
+  const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', homeOnly: true, emergency: { amount: 900, cash: true }, currency: 'EUR', rates: { EUR: { rate: 1.1, at: '2026-02-01' } }, use: { funds: true, rates: false }, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100, dollars: true, buy: [{ fund: 'F', price: 3, at: '2026-02-01', currency: 'EUR' }] }],
+    accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, cashIn: 'GBP', notes: ['n'], oldest: ['F'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, prices: { X: { price: 3, date: '2026-01-02' } },
       from: '2026-01-01', to: '2026-02-01', trades: [{ date: '2026-01-02', fund: 'F', buy: true, shares: 1, amount: 2, price: null }],
-      holdings: [{ fund: 'F', cls: 1, auto: true, check: true, value: 3, cost: 2, lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
+      holdings: [{ fund: 'F', cls: 1, auto: true, check: true, value: 3, cost: 2, shares: 1, price: 3, at: '2026-02-01', currency: 'EUR', lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
   assert.deepEqual(readSaved(JSON.stringify(state)), state);
   for (const cls of [[60, 40], [null, 100], []]) {
     const mixed = structuredClone(state);
@@ -554,10 +559,13 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
   }
   const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.band = '1', s => s.home = 'Atlantis', s => s.home = null, s => s.homeOnly = 'yes', s => s.classes[1].target = 'a', s => s.accounts = {},
     s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].rate = '5', s => s.accounts[0].short = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.accounts[0].holdings[0].cls = ['60', 40], s => s.accounts[0].holdings[0].cls = [50, 25, 25], s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
-    s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], s => s.accounts[0].oldest = [1], ...[null, { date: '1/2/26' }, { gain: '3' }, { short: null }, { fund: 1 }].map(wrong => s => s.accounts[0].sold = [wrong && { ...s.accounts[0].sold[0], ...wrong }]), s => s.accounts[0].wait.X = [{}], s => s.accounts[0].holdings[1] = null];
+    s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], s => s.accounts[0].oldest = [1], ...[null, { date: '1/2/26' }, { gain: '3' }, { short: null }, { fund: 1 }].map(wrong => s => s.accounts[0].sold = [wrong && { ...s.accounts[0].sold[0], ...wrong }]), s => s.accounts[0].wait = { X: [{}] }, s => s.accounts[0].holdings[1] = null];
   damage.push(...['auto', 'check'].map(key => s => s.accounts[0].holdings[0][key] = 'yes'), ...[null, 3, { price: '3', date: '2026-01-02' }, { price: 0, date: '2026-01-02' }, { price: 3, date: '1/2/26' }].map(v => s => s.accounts[0].prices.X = v),
     s => s.names.F = 1, ...['1/2/26', null, 5].flatMap(v => [s => s.accounts[0].from = v, s => s.accounts[0].to = v]), ...[null, [], {}, [null]].map(v => s => s.accounts[0].trades = v),
     ...[{ date: '1/2/26' }, { fund: null }, { buy: 'yes' }, { shares: 0 }, { shares: null }, { amount: '2' }, { price: '2' }].map(v => s => Object.assign(s.accounts[0].trades[0], v)));
+  damage.push(...['emergency', 'dollars', 'currency', 'cashIn'].flatMap(key => [s => s, s => s.classes[1], s => s.accounts[0], s => s.accounts[0].holdings[0]].filter(at => key in at(state)).map(at => s => at(s)[key] = { amount: 'x' })),
+    ...['shares', 'price', 'at'].map(key => s => s.accounts[0].holdings[0][key] = 'x'), s => s.classes[1].buy = {}, s => s.classes[1].buy[0].fund = 1, s => s.classes[1].buy[0].price = 'x', s => s.emergency.cash = 'yes',
+    s => s.rates.EUR.rate = 0, s => s.rates.EUR = 1.1, s => s.rates.EUR.at = 'x', s => s.rates.XXX = s.rates.EUR, s => s.use.funds = 1);
   for (const change of damage) {
     const bad = structuredClone(state);
     change(bad);
@@ -567,7 +575,12 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
   const old = structuredClone(state);
   old.accounts[0].holdings[0].lots = [{ value: 3, cost: 2 }];
   const read = readSaved(JSON.stringify(old)).accounts[0];
-  assert.deepEqual([read.holdings[0], read.notes.length], [{ fund: 'F', cls: 1, auto: true, check: true, value: 3, cost: 2 }, 2]);
+  assert.deepEqual([read.holdings[0].lots, read.notes.length], [undefined, 2]);
+  // An older version had the funds without a price in a list of their own.
+  const waiting = structuredClone(state);
+  waiting.accounts[0].wait = { G: [{ shares: 1, value: null, cost: 2, date: '2026-01-02' }, { date: null, shares: 2, value: null, cost: 3 }], X: [{ shares: 4, value: null, cost: null }] };
+  const [moved] = readSaved(JSON.stringify(waiting)).accounts;
+  assert.deepEqual([moved.wait, ...moved.holdings.slice(2)], [undefined, { fund: 'G', value: null, cost: 5, cls: 1, lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: 2, cost: 3 }] }, { fund: 'X', value: null, cost: null, cls: null, shares: 4 }]);
   for (const text of [null, '', 'null', '[]', '{"a":']) assert.throws(() => readSaved(text), /damaged/);
 });
 
@@ -635,10 +648,12 @@ test('the funds that a search finds, and the prices', () => {
   const row = (symbol, instrument_name, country = 'United States') => ({ symbol, instrument_name, country });
   assert.deepEqual(readMatches({ data: [row('VTI', 'Total Stock Market ETF'), row('VTI', 'Total Stock Market ETF', 'Mexico'), row('SMCPBX', 'A trust'), row('BRK.B', 'Berkshire'), row('VT', 7), null] }), { VTI: 'Total Stock Market ETF', 'BRK.B': 'Berkshire' });
   for (const reply of [null, {}, { data: 'x' }, { status: 'error' }]) assert.deepEqual(readMatches(reply), {});
-  assert.deepEqual(readPrices({ price: '339.81000' }, ['AAPL']), { AAPL: 339.81 });
+  const quote = (close, more) => ({ close, datetime: '2026-12-30', currency: 'USD', ...more }), got = (price, currency = 'USD') => ({ price, at: '2026-12-30', currency });
+  assert.deepEqual(readQuotes(quote('339.81000'), ['AAPL']), { AAPL: got(339.81) });
   const wrong = { code: 404, message: 'no such symbol', status: 'error' };
-  assert.deepEqual(readPrices({ AAPL: { price: '339.81' }, ZZZZZ: wrong, VT: { price: '0' } }, ['AAPL', 'ZZZZZ', 'VT']), { AAPL: 339.81 });
-  assert.throws(() => readPrices(wrong, ['ZZZZZ']), /no such symbol/);
+  const all = { AAPL: quote('339.81', { datetime: '2026-12-30 15:59:00' }), SAP: quote('9', { currency: 'EUR' }), ZZZZZ: wrong, VT: quote('0'), VTI: quote('9', { currency: 'GBp' }), BND: quote('9', { datetime: undefined }) };
+  assert.deepEqual(readQuotes(all, Object.keys(all)), { AAPL: got(339.81), SAP: got(9, 'EUR') });
+  assert.throws(() => readQuotes(wrong, ['ZZZZZ']), /no such symbol/);
 });
 
 test('the home country of a company picks its class', () => {
@@ -680,6 +695,12 @@ test('the classes of the home country follow the home country', () => {
   // A name that is in use stays with its class.
   assert.deepEqual(move(['Cash', 'US stocks', 'AU stocks', 'International stocks'], 'Australia', 'United States'), [['Cash', 'US stocks', 'AU stocks', 'International stocks'], {}]);
   assert.deepEqual(move(['US stocks', 'Home country stocks'], 'Another country', 'United States'), [['US stocks', 'Home country stocks'], { 1: null }]);
+});
+
+test('a new home country drops the tickers to buy, and bonds are found by their name', () => {
+  const { classes } = moveHome([{ name: 'US stocks', target: 60, buy: [{ fund: 'VTI' }] }, { name: 'Bonds', target: 40, buy: [{ fund: 'BND' }] }], 'United States', 'Japan');
+  assert.deepEqual(classes, [{ name: 'JP stocks', target: 60 }, { name: 'Bonds', target: 40, buy: [{ fund: 'BND' }] }]);
+  assert.deepEqual(NAMES.filter(isBond), ['Bonds', 'US bonds']);
 });
 
 test('the short name of each country is its class', () => {
@@ -812,24 +833,95 @@ test('bonds go to the accounts that are not taxable, if nothing else changes', (
 
 test('international stocks only in the taxable accounts', () => {
   const abroad = country => NAMES.filter(name => isForeign(name, country));
-  assert.deepEqual(abroad().map(name => name.split(' ')[0]).filter((v, i, all) => all.indexOf(v) === i), ['International', 'Emerging']);
-  assert.ok(abroad().length === 12 && abroad('Japan').includes('Home country stocks') && !abroad().some(name => /bond|Global|picks/i.test(name)));
+  assert.deepEqual(abroad().map(name => name.split(' ')[0]).filter((v, i, all) => all.indexOf(v) === i), ['International', 'Emerging', 'Global']);
+  assert.ok(abroad('Japan').includes('Home country stocks') && !abroad().some(name => /^US|TIPS|^Bonds|picks|cash/i.test(name)));
   // Cash, US, international, bonds
   const accounts = [{ type: 'taxable', cash: 20, holdings: [] }, { type: 'ira', cash: 30, holdings: [{ fund: 'I', cls: 2, value: 10, cost: null }, { fund: 'U', cls: 1, value: 40, cost: null }] },
     { type: 'plan', cash: 0, holdings: [{ fund: 'M', cls: [0, 0.6, 0.4, 0], value: 0, cost: null }] }];
   const run = (targets, foreign, mode = 'rebalance', list = accounts) => rebalance(targets, list, mode, 0, 0, [], foreign), there = p => sum(p.buys.filter(b => b.k > 0 && (b.cls === 2 || Array.isArray(b.cls))));
-  const [free, rule] = [[], [2]].map(f => run([0, 0.6, 0.3, 0.1], f));
-  assert.deepEqual([free.driftAfter < 1e-9, rule.driftAfter < 1e-9, there(rule)], [true, true, 0]);
+  const [free, rule] = [[], [2]].map(f => run([0, 0.6, 0.3, 0.1], f)), left = p => p.sells.filter(s => s.fund === 'I').map(s => Math.round(s.amount));
+  // What is in the IRA goes, also if the taxable account has too little cash to buy it back.
+  assert.deepEqual([free.driftAfter < 1e-9, free.abroad, rule.driftAfter.toFixed(3), there(rule), left(rule), rule.abroad.toFixed(6)], [true, 0, '0.100', 0, [10], '0.000000']);
   // The target needs more than the taxable account holds, so the rule costs 20 points.
   const [more, less] = [[], [2]].map(f => run([0, 0.3, 0.6, 0.1], f, 'cash'));
-  assert.deepEqual([there(more) > 1, there(less), (less.driftAfter - more.driftAfter).toFixed(3)], [true, 0, '0.200']);
-  // What is in the IRA goes, if the target stays as close: the taxable account buys it back.
+  assert.deepEqual([there(more) > 1, there(less), (less.driftAfter - more.driftAfter).toFixed(3), less.abroad], [true, 0, '0.200', 10]);   // without sales, the 10 stay
   const swap = run([0, 0.7, 0.2, 0.1], [2]);
   assert.deepEqual([swap.sells.find(s => s.fund === 'I')?.amount, swap.buys.filter(b => b.cls === 2).map(b => [b.k, Math.round(b.amount)])], [10, [[0, 20]]]);
-  assert.equal(run([0, 0.7, 0.3, 0], [2]).sells.find(s => s.fund === 'I'), undefined);
+  // A fund that is only in part abroad goes too, and a limit in points does not keep it.
+  const mixed = [{ type: 'taxable', cash: 5, holdings: [] }, { type: 'ira', cash: 0, holdings: [{ fund: 'W', cls: [0, 0.6, 0.4, 0], value: 20, cost: null }, { fund: 'U', cls: 1, value: 75, cost: null }] }];
+  for (const band of [0, 0.2]) assert.deepEqual(trades(rebalance([0, 0.92, 0.08, 0], mixed, 'rebalance', 0, band, [], [2]).sells), [['cash', 5], ['W', 20]], band);
   // A fund with a part abroad counts too.
   const plan = [{ type: 'plan', cash: 10, holdings: [{ fund: 'M', cls: [0, 0.6, 0.4, 0], value: 0, cost: null }] }];
   assert.deepEqual([there({ buys: run([0, 0.6, 0.4, 0], [], 'cash', plan).buys.map(b => ({ ...b, k: 1 })) }), run([0, 0.6, 0.4, 0], [2], 'cash', plan).buys], [10, []]);
+});
+
+test('cash with a target of 0 goes to the other classes when its own class cannot be bought', () => {
+  const ira = account('ira', 1000);
+  near(rebalance([0, 0.6, 0.4], [ira], 'cash', 0, 0, [], [2]).after, [0, 1000, 0], 'the IRA may not buy class 2');
+  near(rebalance([0, 0.4, 0.4, 0.2], [ira], 'cash', 0, 0, [], [2]).after, [0, 2000 / 3, 0, 1000 / 3], 'the others share it fairly');
+  near(rebalance([0.1, 0.5, 0.4], [ira], 'cash', 0, 0, [], [2]).after, [1000 / 6, 5000 / 6, 0], 'cash with a target gets its part');
+});
+
+test('money set aside comes first, in the accounts it may be in', () => {
+  // Cash, stocks, bonds. 30 of bonds for an emergency, in the taxable account.
+  const accounts = [account('taxable', 10, fund('A', 1, 40, 40)), account('ira', 10, fund('B', 2, 40))];
+  const run = (aside, mode = 'rebalance', targets = [0, 1, 0]) => rebalance(targets, accounts, mode, 0, 0, [2], [], [], aside);
+  const safe = run([{ cls: 2, amount: 30, at: [0] }]);
+  near([...safe.after, safe.missing], [0, 70, 0, 30, 0], 'bonds in the taxable account');
+  near([safe.driftAfter, sum(safe.buys.filter(b => b.k === 0 && b.cls === 2)), sum(safe.sells.filter(s => s.fund === 'B'))], [0, 30, 40], 'the bonds of the IRA are not for the emergency');
+  near(safe.targets, [0, 0.7, 0, 0.3], 'the percentages split the rest');
+  // Only the cash of that account can buy them, so 20 are missing.
+  near([run([{ cls: 2, amount: 30, at: [0] }], 'cash').missing], [20], 'only buys');
+  // The rest of the bonds keeps its own target.
+  near(run([{ cls: 2, amount: 20, at: [0] }], 'rebalance', [0, 0.5, 0.5]).after, [0, 40, 40, 20], 'with a target for bonds');
+  // More than there is.
+  const poor = run([{ cls: 2, amount: 500, at: [0] }]);
+  near([poor.missing, poor.after[3], poor.targets[1]], [450, 50, 0], 'more than the account has');
+  // A 401(k) that lists only bonds cannot sell the ones above the emergency fund.
+  const stuck = [{ type: 'plan', cash: 0, holdings: [{ fund: 'B', cls: 2, value: 100, cost: null }] }];
+  near(rebalance([0, 0.5, 0.5], stuck, 'rebalance', 0, 0, [], [], [], [{ cls: 2, amount: 20, at: [0] }]).after, [0, 0, 80, 20], 'no more than the wanted amount is set aside');
+  // 15 in cash for an emergency in the taxable account, and 5 in cash anywhere: 20 of cash in all.
+  const both = run([{ cls: 0, amount: 15, at: [0] }, { cls: 0, amount: 5, at: [0, 1] }]);
+  near([...both.after, both.missing], [0, 80, 0, 15, 5, 0], 'two amounts of cash');
+  near([10 - sum(both.sells.filter(s => s.k === 0 && s.cash)) + sum(both.buys.filter(b => b.k === 0 && b.cls === 0))], [15], 'the cash in the taxable account');
+  // A limit in points does not keep money away from an emergency.
+  assert.ok(rebalance([0, 1, 0], accounts, 'rebalance', 0, 1, [], [], [], [{ cls: 2, amount: 30, at: [0] }]).missing < 0.01);
+  const plain = rebalance([0, 0.5, 0.5], accounts, 'rebalance');
+  assert.deepEqual([plain.missing, plain.abroad, plain.after.length], [0, 0, 3]);
+});
+
+test('a target in dollars, and the percentages of the rest', () => {
+  const accounts = [account('ira', 100, fund('A', 1, 900))];
+  near(rebalance([{ amount: 50 }, 0.6, 0.4], accounts, 'rebalance').after, [50, 570, 380], 'cash of 50');
+  near(rebalance([0, { amount: 200 }, 1], accounts, 'rebalance').after, [0, 200, 800], 'stocks of 200');
+  near(rebalance([0, { amount: 200 }, 1], accounts, 'rebalance', 0, 0, [], [], [], [{ cls: 0, amount: 100, at: [0] }]).after, [0, 200, 700, 100], 'and cash set aside');
+  assert.deepEqual(targetsOf([{ target: 50, dollars: true }, { target: 60 }, { target: null }]), [0, 60, 40]);
+  assert.throws(() => byMarketSize([{ name: 'US stocks', target: 500, dollars: true }, { name: 'International stocks', target: 50 }]), /amount as its target/);
+});
+
+test('the trades to the cent: each account buys for what it has', () => {
+  const accounts = [account('ira', 100.01, fund('A', 1, 900)), account('taxable', 33.34, fund('C', 3, 20, 20))], plan = rebalance([0, 1 / 3, 1 / 3, 1 / 3], accounts, 'rebalance');
+  for (const rate of [1, 0.94172, 162.6]) {
+    const { sells, buys } = toTheCent(plan, rate);
+    for (const k of [0, 1]) assert.equal(Math.round(100 * sum(sells.filter(s => s.k === k))), Math.round(100 * sum(buys.filter(b => b.k === k))), `account ${k} at ${rate}`);
+    for (const [list, exact] of [[sells, plan.sells], [buys, plan.buys]]) list.forEach((t, i) => assert.ok(Math.abs(t.amount - exact[i].amount * rate) < 0.02 && Math.abs(t.amount * 100 - Math.round(t.amount * 100)) < 1e-6));
+  }
+  assert.equal(toTheCent(plan).sells[0].from, plan.sells[0].from);
+});
+
+test('cells from a spreadsheet', () => {
+  const row = (fund, cls, shares, price, value, cost) => Object.fromEntries(Object.entries({ fund, cls, shares, price, value, cost }).filter(([, v]) => v !== undefined));
+  assert.deepEqual(readCells('Ticker\tClass\tShares\nVTI\tUS stocks\t1,000.5\r\nBND\tBonds\t\n', 'fund'), [row('VTI', 'US stocks', 1000.5), row('BND', 'Bonds', null)]);
+  assert.deepEqual(readCells('VTI\t2\t$300\t600\t$500.25', 'fund'), [row('VTI', undefined, 2, 300, 600, 500.25)]);
+  assert.deepEqual(readCells('2\t300\n3\t70', 'shares'), [row(undefined, undefined, 2, 300), row(undefined, undefined, 3, 70)]);
+  assert.throws(() => readCells('VTI\tUS stocks\tmany', 'fund'), /"many" is not a number/);
+  assert.throws(() => readCells('VTI\t2\t300\t900', 'fund'), /VTI: .* are not the value/);
+});
+
+test('the exchange rates', () => {
+  const reply = [{ date: '2026-12-31', base: 'USD', quote: 'EUR', rate: 0.8 }, { date: '2026-12-31', base: 'USD', quote: 'JPY', rate: 160 }];
+  assert.deepEqual(readRates(reply, 'USD'), { EUR: { rate: 1.25, at: '2026-12-31' }, JPY: { rate: 0.00625, at: '2026-12-31' } });
+  for (const wrong of [null, {}, { status: 422, message: 'invalid currency: XXQ' }, [null], [{ ...reply[0], base: 'GBP' }], [{ ...reply[0], rate: 0 }], [{ ...reply[0], date: 'x' }], [{ ...reply[0], quote: 'XXQ' }]]) assert.deepEqual(readRates(wrong, 'USD'), {}, JSON.stringify(wrong));
 });
 
 test('a limit in points stops the sales if the cash alone brings each class close enough', () => {
