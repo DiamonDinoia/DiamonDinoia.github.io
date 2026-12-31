@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, join, merge, readSaved, readMatches, priceQuery, readPrices, nameQuery, readTicker, readRates, readCells, toTheCent, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, isBond, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { number, rebalance, readFile, join, merge, readSaved, readMatches, priceQuery, readPrices, nameQuery, readTicker, readRates, readCells, toTheCent, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, isBond, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const NAMES = Object.values(CLASSES).flat().flatMap(name => sizesOf(name).length ? sizesOf(name).map(([name]) => name) : name);   // each class in each size
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
@@ -959,6 +959,7 @@ test('cells from a spreadsheet', () => {
   assert.deepEqual(readCells('VTI\t2\t$300\t600\t$500.25', 'fund'), [row('VTI', undefined, 2, 300, 600, 500.25)]);
   assert.deepEqual(readCells('2\t300\n3\t70', 'shares'), [row(undefined, undefined, 2, 300), row(undefined, undefined, 3, 70)]);
   assert.throws(() => readCells('VTI\tUS stocks\tmany', 'fund'), /"many" is not a number/);
+  for (const [text, value] of [['$1,234,567.50', 1234567.5], ['(1,234.5)', -1234.5], ['-$1,234', -1234], ['.5', 0.5], ['1234,56', NaN], ['1.234,56', NaN], ['1,23', NaN], ['12,34,567', NaN], ['', NaN]]) assert.equal(number(text), value, text);
   assert.throws(() => readCells('VTI\t2\t300\t900', 'fund'), /VTI: .* are not the value/);
 });
 

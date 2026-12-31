@@ -363,9 +363,9 @@ function parseCSV(text) {
   return rows;
 }
 
-// "$1,234.50" is 1234.5, "($20.33)" and "-$20.33" are -20.33. Anything else is NaN.
-const number = text => {
-  const t = (text ?? '').replace(/[$,\s]/g, ''), inside = t.match(/^\((.*)\)$/);
+// "$1,234.50" is 1234.5, "($20.33)" and "-$20.33" are -20.33. Anything else is NaN, also "1234,50".
+export const number = text => {
+  const all = (text ?? '').replace(/[$\s]/g, ''), t = /^[-+(]*\d{1,3}(,\d{3})+(\.\d*)?\)?$/.test(all) ? all.replaceAll(',', '') : all, inside = t.match(/^\((.*)\)$/);
   return t === '' ? NaN : inside ? -Number(inside[1]) : Number(t);
 };
 const report = (name, id) => ({ id: id && `${name} ${id}`, name: id ? `${name} …${id.slice(-4)}` : name,
