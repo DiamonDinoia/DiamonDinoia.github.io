@@ -879,6 +879,7 @@ export const CLASSES = {
 const SIZE = / (stocks|(large|mid|small) cap)$/;
 export const sizesOf = name => !SIZE.test(name) ? [] : [['stocks', 'All sizes'], ['large cap', 'Large cap'], ['mid cap', 'Mid cap'], ['small cap', 'Small cap']]
   .map(([size, text]) => [name.replace(SIZE, ` ${size}`), text]);
+export const titled = name => OWN.includes(name) ? `${name} (discretionary)` : name;
 // What one class can become, by group and by size. Each choice is [name of the class, text].
 // Names of other classes are left out, and one of OWN is there. A new market keeps a free size.
 export function choices(classes, own, country = US.name) {
@@ -886,7 +887,7 @@ export function choices(classes, own, country = US.name) {
   const next = OWN.find(name => name === own) ?? OWN.find(free), size = own?.match(SIZE)?.[0] ?? ' stocks';
   const first = name => [name.replace(SIZE, size), ...sizesOf(name).map(([name]) => name)].find(free);
   const groups = Object.entries(CLASSES).map(([group, names]) => [group, [...new Set(names.map(name => name.replace('Home country', shortOf(country))))]
-    .filter(name => names !== OWN || name === next).map(name => [first(name), name]).filter(([name]) => name)]);
+    .filter(name => names !== OWN || name === next).map(name => [first(name), titled(name)]).filter(([name]) => name)]);
   return { groups: groups.filter(([, names]) => names.length), sizes: sizesOf(own ?? '').filter(([name]) => free(name)) };
 }
 // Bonds and real estate funds pay income that is taxed each year in a taxable account.
@@ -896,9 +897,11 @@ export const isBond = name => traits(name, US.name)?.asset === 'bond' && !isFore
 // Stocks and bonds that are not only from the US. Only a taxable account gets the foreign tax on
 // their income back.
 export const isForeign = (name, country = US.name) => { const t = traits(name, country); return !!t?.named && t.markets.some(m => m !== US); };
-// The percent of each class, 0 for a target in money. The last empty one gets what the others leave.
+// The percent of each class, 0 for a target in money. The last empty one gets what the others leave,
+// but not a class that still waits for its first target.
+export const restOf = classes => classes.findLastIndex(c => !c.dollars && !c.ask && (c.target ?? null) === null);
 export function targetsOf(classes) {
-  const out = classes.map(c => c.dollars ? 0 : c.target ?? 0), last = classes.findLastIndex(c => !c.dollars && (c.target ?? null) === null);
+  const out = classes.map(c => c.dollars ? 0 : c.target ?? 0), last = restOf(classes);
   if (last >= 0) out[last] = Math.max(0, +(100 - sum(out, v => v)).toFixed(4));
   return out;
 }

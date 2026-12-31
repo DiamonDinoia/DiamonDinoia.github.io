@@ -800,6 +800,7 @@ test('the class list: each name is read right, no class twice, own picks are nev
   assert.deepEqual(of('US large cap').groups[0], ['Stocks', [['US large cap', 'US stocks'], ['International stocks', 'International stocks'], ['International developed large cap', 'International developed stocks'],
     ['Emerging markets large cap', 'Emerging markets stocks'], ['Global large cap', 'Global stocks']]]);
   assert.deepEqual(['Bonds', 'My picks', 'Large US', undefined].map(own => of(own).sizes), [[], [], [], []]);
+  assert.deepEqual(of('Bonds').groups.at(-1), ['Your own choice', [['My picks', 'My picks (discretionary)']]]);
   const full = ['stocks', 'large cap', 'mid cap', 'small cap'].map(size => ({ name: `US ${size}` }));
   assert.ok(!choices(full, 'Bonds').groups[0][1].some(([, text]) => text === 'US stocks'));
 });
@@ -816,6 +817,8 @@ test('the last empty percentage gets what the others leave', () => {
   const run = (...targets) => targetsOf(targets.map(target => ({ target })));
   assert.deepEqual([run(0, 50, 30, null), run(33.3, null, 33.3), run(null, 60, undefined), run(90, 30, null), run(60, 30), run(null, 100)],
     [[0, 50, 30, 20], [33.3, 33.4, 33.3], [0, 60, 40], [90, 30, 0], [60, 30], [0, 100]]);
+  // A class that waits for its first target does not take the rest away from another one.
+  assert.deepEqual(targetsOf([{ target: 60 }, { target: null }, { target: null, ask: true }]), [60, 40, 0]);
   const split = byMarketSize([['US stocks', 50], ['International stocks', null], ['Bonds', 15], ['My picks', 5]].map(([name, target]) => ({ name, target })), 'United States');
   assert.deepEqual(split.map(c => c.target), [50, 30, 15, 5]);
   assert.deepEqual(byMarketSize([{ name: 'US stocks', target: 80 }, { name: 'International stocks', target: 0 }, { name: 'Bonds', target: null }], 'United States').map(c => c.target), [50, 30, null]);

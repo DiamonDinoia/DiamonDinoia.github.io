@@ -37,6 +37,15 @@
     .article button.x:hover { border-color: var(--red); color: var(--red); }
     .article label { font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); }
     .article summary { cursor: pointer; padding: 0.35rem 0; font-size: 0.9rem; color: var(--text-secondary); }
+    .article input[type=range] { height: 1.5rem; min-height: 0; padding: 0; border: 0; background: none; accent-color: var(--blue); cursor: pointer; }
+    .article input[type=range]:disabled { opacity: 0.45; cursor: not-allowed; }
+    .article input.switch { appearance: none; position: relative; width: 2.4rem; height: 1.35rem; padding: 0; border: 1px solid var(--text-secondary); border-radius: 1rem; cursor: pointer; }
+    .article input.switch::before { content: ''; position: absolute; top: 0.15rem; left: 0.15rem; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--text-secondary); transition: transform 0.15s; }
+    .article input.switch:checked { background: var(--blue); border-color: var(--blue); }
+    .article input.switch:checked::before { transform: translateX(1.05rem); background: var(--chrome); }
+    .article input.switch:disabled { opacity: 0.45; cursor: not-allowed; }
+    @media (forced-colors: active) { .article input.switch { appearance: auto; } }
+    @media (prefers-reduced-motion: reduce) { .article input.switch::before { transition: none; } }
     .check { display: flex; gap: 0.6rem; align-items: center; min-height: 2rem; }
     .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.75rem 0; }
     .buttons > p { margin: 0; }
@@ -72,7 +81,8 @@
     .want th:first-child { padding-left: calc(0.5rem + 1px); }
     .want .target > td:last-child { padding-right: 0; width: 2.25rem; }
     .aim { display: flex; justify-content: flex-end; align-items: center; gap: 0.25rem; }
-    .aim > input { width: 7.5rem; }
+    .aim > input[type=number] { width: 6.5rem; }
+    .aim > input[type=range] { flex: 1; min-width: 6rem; margin-right: 0.5rem; }
     .aim > :last-child { width: 5rem; text-align: left; }
     .want .buy > td { text-align: left; white-space: normal; border: 0; padding: 0 0 0.75rem 0.75rem; }
     .buy .pick { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 9rem) 2.75rem; gap: 0.5rem; align-items: end; margin: 0.35rem 0; }
@@ -153,8 +163,13 @@
 
     .do { display: grid; gap: 1rem; align-items: start; }
     #mode { border: 0; margin-bottom: 0.25rem; }
-    #options { border-block: 1px solid var(--border); padding: 0.15rem 0; }
-    #options > label { display: grid; gap: 0.15rem; margin: 0.5rem 0 0.75rem; }
+    #rules > summary { padding: 0; font-size: 1rem; color: var(--text-primary); }
+    #rules[open] > summary > small { display: none; }
+    #rules > label:not(.check) { display: grid; gap: 0.15rem; margin-top: 0.75rem; }
+    .option { display: flex; gap: 0.6rem; margin-top: 0.5rem; padding: 0.55rem 0.7rem; border: 1px solid var(--text-muted); border-radius: 6px; cursor: pointer; }
+    .option:hover { border-color: var(--text-secondary); }
+    .option:has(:checked) { border-color: var(--blue); background: var(--editor); }
+    .option > span, #rules > .check { font-size: 0.95rem; color: var(--text-primary); }
     #plan[aria-busy=true] { opacity: 0.5; }
     .article #plan ul { list-style: none; padding: 0; margin: 0 0 1rem; }
     #plan .trade { display: grid; grid-template-columns: 2.5rem 8rem minmax(0, 1fr); gap: 0 0.75rem; margin: 0; padding: 0.35rem 0; border-top: 1px solid var(--border); font-size: 0.95rem; }
@@ -167,7 +182,7 @@
 
     #panel-settings { display: grid; gap: 1rem; align-items: start; }
     .service { padding: 0.5rem 0; border-top: 1px solid var(--border); }
-    .service > small { padding-left: 1.75rem; max-width: 44rem; }
+    .service > :is(small, .said) { padding-left: 3rem; max-width: 44rem; }
     .service > .check { font-size: 0.95rem; color: var(--text-primary); }
     #panel-settings .card > select { display: block; width: auto; max-width: 100%; margin: 0.25rem 0 0.75rem; }
     #rates > div { display: grid; grid-template-columns: 9rem 8rem minmax(0, 1fr); gap: 0.5rem; align-items: center; margin: 0.35rem 0; }
@@ -188,17 +203,11 @@
       .article button.x { width: 2.75rem; }
       .article summary { padding: 0.6rem 0; }
       .check { min-height: 2.75rem; }
+      .article input[type=range] { height: 2.75rem; }
+      .article input.switch { min-height: 0; height: 1.35rem; }
       .at > span + span { min-height: 2.75rem; }
     }
-    @media (max-width: 40rem) {   /* the name of a class needs the whole line, and its numbers come below */
-      html { scroll-padding-bottom: 9rem; }
-      .card, .article .account { padding: 0.75rem 0.5rem; }
-      .article #tabs > [role=tab] { padding: 0.3rem 0.5rem; font-size: 0.9rem; }
-      #figures { grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; padding: 0.75rem; }
-      #figures dd { font-size: 1.25rem; }
-      #plan .trade { grid-template-columns: 2.5rem minmax(0, 1fr); }
-      #plan .trade > span { text-align: left; }
-      #plan .trade > div { grid-column: 2; }
+    @media (max-width: 60rem) {   /* the name of a class needs the whole line, and its numbers come below */
       .want tr:not(.buy) { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 5rem 2.75rem; }
       .want tr:not(.buy) > * { border: 0; padding: 0.15rem 0; }
       .want tbody tr:not(.buy) { border-top: 1px solid var(--border); padding: 0.35rem 0; }
@@ -211,8 +220,20 @@
       .want tr > :nth-child(5) { grid-column: 1 / -1; text-align: left; }
       .want .target > :nth-child(5):has(button)::before { content: 'What to buy: '; font-size: 0.85rem; color: var(--text-secondary); }
       .aim { justify-content: center; }
-      .aim > input { width: auto; min-width: 0; flex: 1; }
       .aim > :last-child { width: auto; }
+    }
+    @media (max-width: 40rem) {
+      html { scroll-padding-bottom: 9rem; }
+      .card, .article .account { padding: 0.75rem 0.5rem; }
+      .article #tabs > [role=tab] { padding: 0.3rem 0.4rem; min-width: 2.75rem; font-size: 0.9rem; }
+      #figures { grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; padding: 0.75rem; }
+      #figures dd { font-size: 1.25rem; }
+      #plan .trade { grid-template-columns: 2.5rem minmax(0, 1fr); }
+      #plan .trade > span { text-align: left; }
+      #plan .trade > div { grid-column: 2; }
+      .aim { flex-wrap: wrap; }
+      .aim > input[type=range] { flex: 1 0 100%; margin: 0; }
+      .aim > input[type=number] { width: auto; min-width: 0; flex: 1; }
       #rates > div { grid-template-columns: 1fr 1fr; }
       #rates small { grid-column: 1 / -1; }
     }
@@ -285,26 +306,24 @@
               <button type="button" class="year-pill" id="weights">Split my stocks like the world market</button>
             </div>
             <p id="split" role="status"></p>
-            <label class="check"><input type="checkbox" id="home-only"> Hold foreign assets only in taxable accounts</label>
-            <small>There you can often get the foreign tax on dividends back. In an IRA, a 401(k) or an HSA you cannot. The plan then sells the foreign funds in those accounts first.</small>
           </section>
 
           <section id="panel-trades"><div class="do">
-            <div class="card">
+            <details class="card" id="rules"><summary>Rules <small></small></summary>
               <fieldset id="mode" aria-label="What the plan may do">
-                <label class="check"><input type="radio" name="mode" value="cash"> Only buy, with the cash</label>
-                <label class="check"><input type="radio" name="mode" value="rebalance"> Buy, and sell where no tax is due</label>
-                <label class="check"><input type="radio" name="mode" value="harvest"> Also sell losses to lower your tax</label>
-                <label class="check"><input type="radio" name="mode" value="taxed"> Also sell where tax is due</label>
+                <label class="option"><input type="radio" name="mode" value="cash"><span>Only buy, with the cash<small>The plan sells nothing.</small></span></label>
+                <label class="option"><input type="radio" name="mode" value="rebalance"><span>Buy, and sell where no tax is due<small>In a taxable account, the plan takes no more gains than losses.</small></span></label>
+                <label class="option"><input type="radio" name="mode" value="harvest"><span>Also sell losses to lower your tax<small>The plan sells what is worth less than you paid, and obeys the wash sale rule.</small></span></label>
+                <label class="option"><input type="radio" name="mode" value="taxed"><span>Also sell where tax is due<small>The plan comes as close to the target as it can, and shows the tax.</small></span></label>
               </fieldset>
-              <details id="options"><summary>More options</summary>
-                <label id="limit">Sell only if a class is off its target by more than (points)
-                  <input type="number" id="band" min="0" step="any" placeholder="0"></label>
-                <label>Losses you can still use (US dollars)
-                  <input type="number" id="losses" min="0" step="any" placeholder="0">
+              <label class="check"><input type="checkbox" class="switch" id="home-only"> Foreign assets only in taxable accounts</label>
+              <small>There you can often get the foreign tax on dividends back. In an IRA, a 401(k) or an HSA you cannot. The plan then sells the foreign funds in those accounts first.</small>
+              <label id="limit">Sell only if a class is off its target by more than (points)
+                <input type="number" id="band" min="0" step="any" placeholder="0"></label>
+              <label>Losses you can still use (US dollars)
+                <input type="number" id="losses" min="0" step="any" placeholder="0">
                   <small>Net losses from past years that no gain has used yet. Add the net loss of this year only if your files do not show those sales. The plan can take gains up to this amount without tax.</small></label>
-              </details>
-            </div>
+            </details>
             <div id="plan" aria-live="polite"></div>
           </div></section>
 
@@ -322,14 +341,15 @@
             </div>
             <div class="card" id="services">
               <h2>Online services</h2>
-              <p>This page works without them. Check the ones it may use. Each one sees your IP address and that the request comes from this site. None of them gets amounts, dates or account names.</p>
-              <div class="service"><label class="check"><input type="checkbox" id="use-names"> Names and classes of funds, from Twelve Data</label>
+              <p>This page works without them. Turn on the ones it may use. Each one sees your IP address and that the request comes from this site. None of them gets amounts, dates or account names.</p>
+              <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-names"> Names and classes of funds, from Twelve Data</label>
                 <small>Sends the tickers without a class, and what you type as a name.</small></div>
-              <div class="service"><label class="check"><input type="checkbox" id="use-homes"> Home country of a company, from Wikidata</label>
-                <small>Sends the tickers of companies. It needs the box above, because Twelve Data tells what is a company.</small></div>
-              <div class="service"><label class="check"><input type="checkbox" id="use-prices"> Current prices, from Strasmore</label>
-                <small>Sends your tickers once when you open the page, and each new ticker once. It has US stocks and ETFs, about 15 minutes late. It has no mutual funds and no money market funds, so type the prices of those.</small></div>
-              <div class="service"><label class="check"><input type="checkbox" id="use-rates"> Exchange rates, from Frankfurter</label>
+              <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-homes"> Home country of a company, from Wikidata</label>
+                <small>Sends the tickers of companies. It needs the switch above, because Twelve Data tells what is a company.</small></div>
+              <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-prices"> Current prices, from Strasmore</label>
+                <small>Sends your tickers once when you open the page, and each new ticker once. It has US stocks and ETFs, about 15 minutes late. It has no mutual funds and no money market funds, so type the prices of those.</small>
+                <p class="said" id="prices-said" role="status"></p></div>
+              <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-rates"> Exchange rates, from Frankfurter</label>
                 <small>Sends the names of your currencies once when you open the page. Frankfurter has the <a href="https://frankfurter.dev/methodology/">daily rates of central banks</a>.</small></div>
             </div>
           </section>
@@ -348,7 +368,7 @@
               <li>A list of positions works too. Its first line has the names Symbol, Shares and Value, and also Account, Cost and Purchase date if you have them.</li>
             </ul>
             <p>The readers for the TIAA list of investments, the Flex Query and the brokers in the line of Fidelity were tested only with public sample files, so compare the numbers with your broker.</p>
-            <p>After an import, the page asks for each account type that the file does not tell. Pick a class for each fund, or check the first box in Settings. The page remembers the classes, so the next import is faster.</p>
+            <p>After an import, the page asks for each account type that the file does not tell. Pick a class for each fund, or turn on the first switch in Settings. The page remembers the classes, so the next import is faster.</p>
           </div></details>
           <details><summary>How to use the tables</summary><div>
             <ul>
@@ -362,7 +382,7 @@
             </ul>
           </div></details>
           <details><summary>What the classes mean</summary><div>
-            <p>"My picks" is for anything you want at a percent of its own, for example one company or a Bitcoin fund. Choose "My picks" as the class of these holdings in your accounts. The plan sells them if they grow above that percent, and buys more if they fall below it. The page never puts a fund there by itself.</p>
+            <p>"My picks" is for anything you want at a percent of its own, for example one company or a Bitcoin fund. Choose "My picks (discretionary)" as the class of these holdings in your accounts, and type its percent on the Allocation tab. The plan sells them if they grow above that percent, and buys more if they fall below it. The page never puts a fund there by itself.</p>
             <p>A short name such as "US" or "AU" is one country. "International" is everything outside of the home country you choose in Settings. "Global" is the whole world, your home country too.</p>
             <p>The second list of a stock class is the size of the companies. Large, mid and small cap are about 73%, 18% and 9% of the market. If you have no mid cap class, a fund of the whole market counts its mid-size companies as large cap.</p>
             <p>"Split my stocks like the world market" keeps the total of your stock classes and shares it out the way the world market does: 63% US, 27% other developed markets, 10% emerging markets. It leaves the other classes alone. These are rounded shares of the FTSE Global All Cap index of November 2026.</p>
@@ -382,17 +402,17 @@
               <li>Purchases: if you do not choose, the sale counts for <a href="https://www.irs.gov/publications/p550">the first shares you bought</a>, and these often have the largest gain. Choose the purchases when you place the order. Brokers call them tax lots, and <a href="https://robinhood.com/us/en/support/articles/tax-lots/">Robinhood shows them on the sell screen</a>.</li>
               <li>Wash sale: you cannot deduct a loss if you buy the same fund, or a substantially identical one, <a href="https://www.irs.gov/publications/p550">within 30 days before or after the sale</a>. A buy by your spouse counts too. After a buy in an IRA <a href="https://www.irs.gov/pub/irs-drop/rr-08-05.pdf">the loss is gone for good</a>. In a list of buys and sales, the page finds the wash sales inside one account, and moves the loss to the new shares. It does not find the ones between two accounts. The plan compares the tickers or names as you typed them, so use the same one in each account.</li>
               <li>Losses first lower your gains, and then <a href="https://www.irs.gov/taxtopics/tc409">up to $3,000 a year of other income</a> ($1,500 if you are married and file separately). The rest moves to the next years. The plan counts the sales of this year that your files show, and takes your short-term rate for the part that lowers other income. The funds you buy instead have a lower cost, so a later sale can bring some of that tax back.</li>
-              <li>Losses you can still use: if you type them in "More options", the plan can take gains up to that amount without tax. Losses that it uses cannot lower your other income.</li>
+              <li>Losses you can still use: if you type them in the rules on the Trades tab, the plan can take gains up to that amount without tax. Losses that it uses cannot lower your other income.</li>
               <li>Tax rates: <a href="https://www.irs.gov/taxtopics/tc409">the federal rate on long-term gains</a> is 0%, 15% or 20%, and it depends on your income. Short-term gains are taxed like your other income. Add <a href="https://www.irs.gov/taxtopics/tc559">3.8% if your income is high</a>, and the rate of your state.</li>
               <li>The 0% rate ends at an income limit, and the gains count as income. The plan does not know that limit. If you type 0% for a taxable account, check that the gains stay below it.</li>
               <li>California <a href="https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html">taxes the gains inside an HSA</a>. If you live there, type your state rate for the HSA.</li>
-              <li>Other countries take a tax from the dividends of their companies. In a taxable account you can often <a href="https://www.irs.gov/publications/p514">get it back as a tax credit</a>. In an IRA, a 401(k) or an HSA <a href="https://www.schwab.com/learn/story/claiming-foreign-taxes-credit-or-deduction">you cannot</a>. If you check "Hold foreign assets only in taxable accounts", those accounts buy no foreign stocks and no foreign bonds, and the plan sells the ones they have.</li>
-              <li>With that box, "Global" funds count as foreign too. A fund passes the credit on to you only if <a href="https://www.law.cornell.edu/uscode/text/26/853">more than half of it is abroad</a>, and most funds of the whole world are below that.</li>
+              <li>Other countries take a tax from the dividends of their companies. In a taxable account you can often <a href="https://www.irs.gov/publications/p514">get it back as a tax credit</a>. In an IRA, a 401(k) or an HSA <a href="https://www.schwab.com/learn/story/claiming-foreign-taxes-credit-or-deduction">you cannot</a>. If you turn on "Foreign assets only in taxable accounts", those accounts buy no foreign stocks and no foreign bonds, and the plan sells the ones they have.</li>
+              <li>With that rule, "Global" funds count as foreign too. A fund passes the credit on to you only if <a href="https://www.law.cornell.edu/uscode/text/26/853">more than half of it is abroad</a>, and most funds of the whole world are below that.</li>
             </ul>
           </div></details>
           <details><summary>How the plan works</summary><div>
             <ul>
-              <li>The page solves a linear program. First it fills the money you want to keep for emergencies. Then it sells foreign funds in the accounts that may not hold them, if you checked that box. Then it makes the share of your money in the wrong class as small as possible. If many plans do that, it takes the one that leaves the smallest relative miss in each class, and then the one with the smallest sales. If there is still a choice, it buys bonds and real estate funds outside of your taxable accounts, because their income is taxed there each year. The solver is a small simplex method in JavaScript.</li>
+              <li>The page solves a linear program. First it fills the money you want to keep for emergencies. Then it sells foreign funds in the accounts that may not hold them, if you turned that rule on. Then it makes the share of your money in the wrong class as small as possible. If many plans do that, it takes the one that leaves the smallest relative miss in each class, and then the one with the smallest sales. If there is still a choice, it buys bonds and real estate funds outside of your taxable accounts, because their income is taxed there each year. The solver is a small simplex method in JavaScript.</li>
               <li>With tax-loss harvesting, the plan comes as close to your target as the plan without it. Then it makes the net loss as large as it can.</li>
               <li>If you type a limit in points, the page first tries the cash alone. If that leaves each class within the limit, it stops there and sells nothing. With a limit of 5, a target of 30% is fine between 25% and 35%.</li>
               <li>Money never moves from one account to another.</li>
@@ -408,7 +428,7 @@
             </ul>
           </div></details>
           <details><summary>Privacy, saving and cookies</summary><div>
-            <p>This page runs only on your computer. It sends your amounts nowhere, and there is no account and no backup. It sends tickers, names of funds and names of currencies to an online service only if you check its box in Settings. If you allow it, this browser saves the numbers for your next visit. "Clear" deletes them.</p>
+            <p>This page runs only on your computer. It sends your amounts nowhere, and there is no account and no backup. It sends tickers, names of funds and names of currencies to an online service only if you turn it on in Settings. If you allow it, this browser saves the numbers for your next visit. "Clear" deletes them.</p>
             <p>You can also save by hand: "Save" puts all your numbers in one file, also the account numbers from the files of your brokers, and "Import" brings them back later or on another computer. The file is not encrypted.</p>
             <p>Cloudflare delivers this site and gives its owner visit statistics: page views, load times, country, device, browser and the page you came from. It also sets a cookie to detect bots. It does not get your numbers.</p>
           </div></details>
@@ -430,7 +450,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, priceQuery, readPrices, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=16';
+    import { rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, priceQuery, readPrices, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=17';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -604,8 +624,12 @@ Roth IRA,Cash,,,,150,
         delete c.bonds;
         c.target = null;
       });
+      const aim = amount(c, 'target', `Target of ${c.name} in ${c.dollars ? coin() : '%'}`, '0', () => { delete c.ask; aim.required = false; });
+      aim.required = !!c.ask;
+      const slide = c.dollars ? null : el('input', { type: 'range', min: 0, max: 100, 'aria-label': `Slider for the target of ${c.name}` });
+      slide?.addEventListener('input', () => { aim.value = slide.value; aim.dispatchEvent(new Event('input', { bubbles: true })); });
       const line = el('tr', { className: 'target' }, el('td', null, name), el('td', { className: 'now' }),
-        el('td', null, el('div', { className: 'aim' }, amount(c, 'target', `Target of ${c.name} in ${c.dollars ? coin() : '%'}`), unit)), el('td', { className: 'after' }),
+        el('td', null, el('div', { className: 'aim' }, slide ?? '', aim, unit)), el('td', { className: 'after' }),
         el('td', null, i === CASH ? c.dollars && taxables().length > 0 && el('small', null, 'in taxable accounts') : button(toBuy(c), () => { opened[opened.has(c) ? 'delete' : 'add'](c); draw(); }, { 'aria-expanded': opened.has(c), 'aria-label': `What to buy for ${c.name}` })),
         el('td', null, i !== CASH && remove(() => {
           dropClass(i);
@@ -667,7 +691,11 @@ Roth IRA,Cash,,,,150,
       const about = el('p'), note = el('p', { className: 'said', role: 'status' }), mix = el('div', { className: 'mix' }), sum = el('p', { role: 'status' }), at = el('span');
       mix.addEventListener('input', () => picked(h));
       const name = col('fund', text(h, 'fund', 'Ticker or name'));
-      const cls = col('cls', choice({ cls: Array.isArray(h.cls) ? 'mix' : h.cls }, 'cls', `Class of ${h.fund}`, options, value => { h.cls = value === 'mix' ? mixFor(h) : value === '' ? null : +value; picked(h); }));
+      const cls = col('cls', choice({ cls: Array.isArray(h.cls) ? 'mix' : h.cls }, 'cls', `Class of ${h.fund}`, options, value => {
+        if (value === 'own') value = state.classes.push({ name: OWN[0], target: null, ask: true }) - 1;
+        h.cls = value === 'mix' ? mixFor(h) : value === '' ? null : +value;
+        picked(h);
+      }));
       name.addEventListener('change', () => {
         clearTimeout(pause);
         if (h.auto) { h.cls = null; picked(h); }
@@ -787,7 +815,8 @@ Roth IRA,Cash,,,,150,
 
     let refreshers = [];   // they show the numbers in the fields again after a change
     function drawAccount(a, k) {
-      const options = [['', 'pick a class'], ...state.classes.map((c, i) => [i, c.name]), ['mix', 'a mix, in %']];
+      const options = [['', 'pick a class'], ['In your allocation', state.classes.map((c, i) => [i, titled(c.name)])],
+        ...(state.classes.some(c => OWN.includes(c.name)) ? [] : [['Your own choice', [['own', titled(OWN[0])]]]]), ['A fund with several classes', [['mix', 'a mix, in %']]]];
       const held = a.holdings.map((h, i) => drawHolding(h, a, options, () => { a.holdings.splice(i, 1); edited(); draw(); }));
       const two = TYPES[a.type].short, short = amount(a, 'short', 'Tax on short-term gains in %');
       const rates = el('summary'), sales = el('p', { className: 'said' }), oldest = el('p', { className: 'said' }), asks = el('p', { className: 'note' }), wrong = el('p', { className: 'note', role: 'alert' });
@@ -874,8 +903,8 @@ Roth IRA,Cash,,,,150,
     }
     function drawOptions() {
       $('limit').hidden = !['rebalance', 'taxed'].includes(state.mode);
-      const used = [!$('limit').hidden && state.band, state.losses].filter(Boolean).length;
-      $('options').firstElementChild.textContent = `More options${used ? ` (${used} in use)` : ''}`;
+      const more = [!$('limit').hidden && state.band, state.losses, state.homeOnly].filter(Boolean).length;
+      $('rules').querySelector('summary > small').textContent = `${$('mode').querySelector(':checked + span').firstChild.data}${more ? `, and ${more} more` : ''}`;
     }
 
     let slow = false, wait;   // many purchases make the solver slow, then it waits for a pause in the typing
@@ -904,8 +933,8 @@ Roth IRA,Cash,,,,150,
       const mix = h.fund ? classOf(h.fund, Array.isArray).cls : null;
       return Array.isArray(mix) ? mix : state.classes.map((_, i) => i === h.cls ? 100 : null);
     };
-    const may = service => !!state.use?.[service];   // the visitor checked its box in Settings
-    const send = (url, headers) => fetch(url, { headers, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
+    const may = service => !!state.use?.[service];   // the visitor turned it on in Settings
+    const send = (url, headers, seconds = 10) => fetch(url, { headers, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(seconds * 1000) });
     const answers = new Map();
     const ask = async url => {
       if (answers.has(url)) return answers.get(url);
@@ -953,7 +982,7 @@ Roth IRA,Cash,,,,150,
         try { home = readHome(await ask(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(homeQuery(ticker))}`), found.name); } catch (e) { console.warn(e); }
       }
       if (!may('names') || h.fund !== fund || h.cls !== null) return void (said.delete(h), show.get(h)?.());   // the visitor was faster
-      if (failed) return tell('Twelve Data did not answer. Pick a class, or turn the box in Settings off and on to ask again.');
+      if (failed) return tell('Twelve Data did not answer. Pick a class, or turn the switch in Settings off and on to ask again.');
       if (!found) return tell(`Twelve Data knows no US fund or stock ${ticker}. Pick a class.`);
       const cls = guess({ ...found, home });
       tell(`${`${found.name}${home ? `, home country ${list(home.map(c => c + ({ true: ' (emerging market)', false: ' (developed market)' }[isEmerging(c)] ?? '')))}` : ''}`.replace(/\.$/, '')}. ${Array.isArray(cls) ? 'The page split it by market size. The web page of the fund has the exact percentages.' : cls !== null ? 'Check the class.' : company ? 'Pick a class.' : 'Pick a class, or "a mix, in %".'}`, cls);
@@ -978,32 +1007,46 @@ Roth IRA,Cash,,,,150,
     const wins = (quote, old, isNew) => !!quote && !(old?.at > quote.at || (old?.at === quote.at && !isNew));
     const quotes = {};   // for each ticker that the page asked for in this visit, null without a price
     let busy = false;
+    // The seconds before each new try. Strasmore is often slow, and asks for 8 seconds when it is busy.
+    const WAITS = [8, 20];
     const turnOn = () => el('a', { href: '#settings' }, 'Turn on current prices in Settings');
     // Asks once for each ticker: for all of them when the page opens, and then for the new ones.
     async function findPrices() {
-      const tell = (...parts) => $('prices').replaceChildren(...parts), fresh = new Set(), ticker = h => h.fund.toUpperCase();
-      if (busy) return;   // the loop below also takes the tickers that come now
-      let failed = false;
+      const fresh = new Set(), ticker = h => h.fund.toUpperCase();
+      const tell = (text, again) => { for (const id of ['prices', 'prices-said']) $(id).replaceChildren(text, again ? button('Try again', findPrices) : ''); };
+      const off = () => { tell(''); $('prices').replaceChildren(turnOn()); };
+      if (!may('prices')) return off();
+      if (busy) return tell('Asking Strasmore for the prices…');   // the loop below also takes the tickers that come now
+      let failed = 0;
       busy = true;
-      try {
-        for (let open; may('prices') && (open = [...new Set(priceable().map(ticker))].filter(t => !(t in quotes))).length;) {
-          tell('Asking Strasmore for the prices…');
-          const reply = await send(`https://ai.strasmore.com/api/demo/sql?sql=${encodeURIComponent(priceQuery(open))}`);
+      for (let open; failed <= WAITS.length && may('prices') && (open = [...new Set(priceable().map(ticker))].filter(t => !(t in quotes))).length;) {
+        tell('Asking Strasmore for the prices…');
+        try {
+          const reply = await send(`https://ai.strasmore.com/api/demo/sql?sql=${encodeURIComponent(priceQuery(open))}`, undefined, 25);
           if (!reply.ok) throw new Error(`Strasmore: ${reply.status}`);
           const found = readPrices(await reply.json(), open);
           for (const t of open) { quotes[t] = found[t] ?? null; fresh.add(t); }
+        } catch (e) {
+          console.warn(e);
+          if (failed < WAITS.length && may('prices')) {
+            tell('Strasmore is slow or busy. The page asks again…');
+            await new Promise(done => setTimeout(done, WAITS[failed] * 1000));
+          }
+          failed++;
         }
-      } catch (e) { console.warn(e); failed = true; }
+      }
       busy = false;
-      if (!may('prices')) return tell(turnOn());
+      failed = failed > WAITS.length;
+      if (!may('prices')) return off();
       const better = priceable().filter(h => quotes[ticker(h)] && (priceOf(h) === null || wins(quotes[ticker(h)], h, fresh.has(ticker(h)))));
       for (const h of better) setPrice(h, quotes[ticker(h)]);
       if (better.length) edited();
       const names = test => [...new Set(priceable().filter(test).map(ticker))], got = names(h => quotes[ticker(h)] && quotes[ticker(h)].price === h.price), none = names(h => quotes[ticker(h)] === null && h.at !== today());
+      const unnamed = [...new Set(holdings().filter(h => h.fund && !TICKER.test(ticker(h)) && (h.value > 0 || heldShares(h) > 0) && h.at !== today()).map(h => h.fund))];
       const days = got.map(t => quotes[t].at).sort(), blank = [...new Set(holdings().filter(h => h.value > 0 && !heldShares(h) && TICKER.test(ticker(h))).map(h => h.fund))];
       tell([got.length && `${got.length} price${got.length > 1 ? 's' : ''} from Strasmore, of ${day(days[0])}${days[0] === days.at(-1) ? '' : ` to ${day(days.at(-1))}`}.`,
-        none.length && `It has no price for ${list(none)}, so type it.`, blank.length && `Type the number of shares of ${list(blank)}, or the page cannot use the price.`,
-        failed && 'Strasmore did not answer. Type the prices, or try again. '].filter(Boolean).join(' '), failed ? button('Try again', findPrices) : '');
+        none.length && `It has no price for ${list(none)}, so type it.`, unnamed.length && `${list(unnamed)} ${unnamed.length > 1 ? 'have' : 'has'} no ticker, so type the price.`, blank.length && `Type the number of shares of ${list(blank)}, or the page cannot use the price.`,
+        failed && 'Strasmore did not answer, so the prices did not change. Type them, or try again. '].filter(Boolean).join(' '), failed);
     }
 
     /* --- Settings --- */
@@ -1062,7 +1105,7 @@ Roth IRA,Cash,,,,150,
         input.addEventListener('change', () => { if (wanted) { exchange(); setTimeout(draw); } });
         return el('div', null, el('label', { for: input.id }, `1 ${c} in US dollars`), input, at);
       }));
-      if (wanted) $('rates-said').textContent = `The page shows ${coin()} until it has the rate of ${wanted}. ${may('rates') ? 'Type it.' : 'Type it, or check the box "Exchange rates".'}`;
+      if (wanted) $('rates-said').textContent = `The page shows ${coin()} until it has the rate of ${wanted}. ${may('rates') ? 'Type it.' : 'Type it, or turn on "Exchange rates".'}`;
     }
     for (const name of ['names', 'homes', 'prices', 'rates']) $(`use-${name}`).addEventListener('change', e => {
       state.use = { ...state.use, [name]: e.target.checked };
@@ -1153,14 +1196,21 @@ Roth IRA,Cash,,,,150,
     const inDollars = v => (v ?? 0) * inUSD(coin());   // an amount that the visitor typed
     // What the plan still needs: the text, and the tab, the account and the field where it goes.
     function problems() {
-      const want = targetsOf(state.classes), { sum, right, text } = sumUp(want), last = state.classes.findLastIndex(c => !c.dollars && (c.target ?? null) === null);
+      const want = targetsOf(state.classes), { sum, right, text } = sumUp(want), last = restOf(state.classes);
       const keep = state.classes[CASH];
-      $('total').textContent = `${text}${last < 0 ? right ? '' : ' Empty one of the fields, and it gets the rest.' : right ? `. ${state.classes[last].name} gets the rest, ${want[last]}%.` : ''}`;
-      [...$('classes').querySelectorAll('.target')].forEach((row, i) => { row.querySelector('.aim input').placeholder = want[i]; });
+      const taker = last < 0 && !right && state.classes.findLast(c => !c.dollars && !c.ask && !OWN.includes(c.name));
+      $('total').replaceChildren(`${text}${last < 0 ? right ? '' : ' Empty one of the fields, and it gets the rest. ' : right ? `. ${state.classes[last].name} gets the rest, ${want[last]}%.` : ''}`,
+        taker ? button(`Give the rest to ${taker.name}`, () => { taker.target = null; edited(); draw(); }) : '');
+      [...$('classes').querySelectorAll('.target')].forEach((row, i) => {
+        const c = state.classes[i], slide = row.querySelector('[type=range]');
+        row.querySelector('.aim [type=number]').placeholder = c?.ask ? 'type it' : want[i];
+        if (slide) { slide.value = want[i]; slide.disabled = i === last; }
+      });
       $('total').className = right ? '' : 'note';
       const out = state.accounts.flatMap((a, k) => needs(a).map(text => ({ text, tab: 'accounts', k })));
       const say = (text, tab, id) => out.push({ text, tab, id });
       if (!right) say(sum ? `The targets add up to ${sum}%. They have to add up to 100%.` : 'Type a target in % for at least one class. It gets the money that the amounts leave.', 'allocation');
+      for (const c of state.classes) if (c.ask) say(`Type how much you want in ${c.name}. With 0, the plan sells all of it.`, 'allocation');
       if (state.classes.some(c => c.target < 0)) say('A target cannot be below 0.', 'allocation');
       if ([state.losses, state.band].some(v => v < 0)) say('An amount cannot be below 0.', 'trades');
       const none = used().filter(c => c !== wanted && !inUSD(c));
@@ -1283,10 +1333,16 @@ Roth IRA,Cash,,,,150,
       const figure = (name, value) => el('div', null, el('dt', null, name), el('dd', null, value));
       $('figures').replaceChildren(figure('Total', state.accounts.some(unsure) || !inUSD(coin()) ? '–' : shown(total(state.accounts, worth))), figure('In the wrong class now', part(plan?.driftBefore)), figure('In the wrong class after the trades', part(plan?.driftAfter)),
         figure(saved >= 0.5 ? 'Tax saved this year' : 'Tax on the trades', plan ? dollars(saved >= 0.5 ? saved : Math.max(0, plan.tax)) : '–'));
-      const cell = v => plan ? [percent(v / plan.total), el('small', null, money(v))] : ['–'];
-      const fill = (row, of) => { row.querySelector('.now').replaceChildren(...cell(plan && of(plan.before))); row.querySelector('.after').replaceChildren(...cell(plan && of(plan.after))); };
+      // Without a plan, only what the visitor has now, once each account is complete. Money for emergencies in bonds needs the plan.
+      const known = !plan && !state.classes[CASH].bonds && inUSD(coin()) && !state.accounts.some(a => needs(a).length || unsure(a)) ? total(state.accounts, worth) : 0;
+      const held = i => total(state.accounts, a => total(a.holdings, h => h.value * inUSD(h.currency) * (Array.isArray(h.cls) ? (h.cls[i] ?? 0) / 100 : +(h.cls === i))) + (i === CASH ? a.cash * inUSD(a.cashIn) : 0));
+      const cell = (v, all) => all ? [percent(v / all), el('small', null, money(v))] : ['–'];
+      const fill = (row, i, of) => {
+        row.querySelector('.now').replaceChildren(...plan ? cell(of(plan.before), plan.total) : cell(known && held(i), known));
+        row.querySelector('.after').replaceChildren(...cell(plan && of(plan.after), plan?.total));
+      };
       // After a change the rows can still be those of the old classes. The money for emergencies shows in the row of the cash.
-      [...$('classes').querySelectorAll('.target')].slice(0, own).forEach((row, i) => fill(row, sums => sums[i] + (i === CASH && aside.length ? sums[own] : 0)));
+      [...$('classes').querySelectorAll('.target')].slice(0, own).forEach((row, i) => fill(row, i, sums => sums[i] + (i === CASH && aside.length ? sums[own] : 0)));
     }
 
     function showPlan() {
@@ -1333,7 +1389,7 @@ Roth IRA,Cash,,,,150,
       $('plan').replaceChildren(
         ...oldPrices(),
         ...taxLines(plan).map(t => el('p', null, t)),
-        ...(plan.within ? [el('p', null, `${trades.length ? 'After these trades, each' : 'You do not have to trade. Each'} class is within ${state.band} points of its target, so the plan sells nothing. Lower the limit in "More options" to come closer.`)] : []),
+        ...(plan.within ? [el('p', null, `${trades.length ? 'After these trades, each' : 'You do not have to trade. Each'} class is within ${state.band} points of its target, so the plan sells nothing. Lower the limit in the rules to come closer.`)] : []),
         ...(trades.length || plan.within ? trades : [el('p', null, 'No trade brings you closer.')]),
         ...(plan.driftAfter < 0.0005 || plan.within ? [] : [el('p', null, state.mode === 'cash' ? 'The cash alone cannot bring you closer.'
           : `No other trade brings you closer, because money stays in its account and the next sale would ${state.mode === 'taxed' ? 'be of a holding without a cost' : 'bring a taxable gain'} or need a fund that is not on the menu.`)]),
@@ -1392,6 +1448,7 @@ Roth IRA,Cash,,,,150,
     document.querySelector('[href="#files"]').addEventListener('click', e => { e.preventDefault(); history.pushState(null, '', '#files'); route(); });
     addEventListener('popstate', route);
     keys($('tabs'));
+    $('rules').open = matchMedia('(min-width: 64rem)').matches;   // above the trades it would hide them
     $('import').addEventListener('click', () => pickFile());
     $('allow').addEventListener('click', () => {
       try { keep(); } catch {
