@@ -334,21 +334,21 @@
       "stars": 61
     },
     {
-      "name": "nixpack",
-      "url": "https://github.com/flatironinstitute/nixpack",
-      "langs": [
-        "Nix"
-      ],
-      "description": "nix+spack = nixpack (spanix?)",
-      "stars": 56
-    },
-    {
       "name": "inferelator",
       "url": "https://github.com/flatironinstitute/inferelator",
       "langs": [
         "Python"
       ],
       "description": "Task-based gene regulatory network inference using single-cell or bulk gene expression data conditioned on a prior network.",
+      "stars": 57
+    },
+    {
+      "name": "nixpack",
+      "url": "https://github.com/flatironinstitute/nixpack",
+      "langs": [
+        "Nix"
+      ],
+      "description": "nix+spack = nixpack (spanix?)",
       "stars": 56
     },
     {
