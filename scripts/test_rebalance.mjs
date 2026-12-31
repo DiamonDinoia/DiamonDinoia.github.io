@@ -548,7 +548,7 @@ test('a holding is in whole cents', () => {
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
   const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', homeOnly: true, currency: 'EUR', rates: { EUR: { rate: 1.1, at: '2026-02-01' } }, use: { funds: true, rates: false }, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0, dollars: true, bonds: true }, { name: 'Stocks', target: 100, dollars: true, buy: [{ fund: 'F', price: 3, at: '2026-02-01', currency: 'EUR' }] }],
-    accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, cashIn: 'GBP', notes: ['n'], oldest: ['F'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, prices: { X: { price: 3, date: '2026-01-02' } },
+    accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, leave: true, cashIn: 'GBP', notes: ['n'], oldest: ['F'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, prices: { X: { price: 3, date: '2026-01-02' } },
       from: '2026-01-01', to: '2026-02-01', trades: [{ date: '2026-01-02', fund: 'F', buy: true, shares: 1, amount: 2, price: null }],
       holdings: [{ fund: 'F', cls: 1, auto: true, check: true, value: 3, cost: 2, shares: 1, price: 3, at: '2026-02-01', currency: 'EUR', lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
   assert.deepEqual(readSaved(JSON.stringify(state)), state);
@@ -563,7 +563,7 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
   damage.push(...['auto', 'check'].map(key => s => s.accounts[0].holdings[0][key] = 'yes'), ...[null, 3, { price: '3', date: '2026-01-02' }, { price: 0, date: '2026-01-02' }, { price: 3, date: '1/2/26' }].map(v => s => s.accounts[0].prices.X = v),
     s => s.names.F = 1, ...['1/2/26', null, 5].flatMap(v => [s => s.accounts[0].from = v, s => s.accounts[0].to = v]), ...[null, [], {}, [null]].map(v => s => s.accounts[0].trades = v),
     ...[{ date: '1/2/26' }, { fund: null }, { buy: 'yes' }, { shares: 0 }, { shares: null }, { amount: '2' }, { price: '2' }].map(v => s => Object.assign(s.accounts[0].trades[0], v)));
-  damage.push(...['bonds', 'dollars', 'currency', 'cashIn'].flatMap(key => [s => s, s => s.classes[0], s => s.classes[1], s => s.accounts[0], s => s.accounts[0].holdings[0]].filter(at => key in at(state)).map(at => s => at(s)[key] = { amount: 'x' })),
+  damage.push(...['bonds', 'dollars', 'leave', 'currency', 'cashIn'].flatMap(key => [s => s, s => s.classes[0], s => s.classes[1], s => s.accounts[0], s => s.accounts[0].holdings[0]].filter(at => key in at(state)).map(at => s => at(s)[key] = { amount: 'x' })),
     ...['shares', 'price', 'at'].map(key => s => s.accounts[0].holdings[0][key] = 'x'), s => s.classes[1].buy = {}, s => s.classes[1].buy[0].fund = 1, s => s.classes[1].buy[0].price = 'x',
     s => s.rates.EUR.rate = 0, s => s.rates.EUR = 1.1, s => s.rates.EUR.at = 'x', s => s.rates.XXX = s.rates.EUR, s => s.use.funds = 1);
   for (const change of damage) {
@@ -932,6 +932,26 @@ test('money set aside comes first, in the accounts it may be in', () => {
   assert.ok(rebalance([0, 1, 0], accounts, 'rebalance', 0, 1, [], [], [], [{ cls: 2, amount: 30, at: [0] }]).missing < 0.01);
   const plain = rebalance([0, 0.5, 0.5], accounts, 'rebalance');
   assert.deepEqual([plain.missing, plain.abroad, plain.after.length], [0, 0, 3]);
+});
+
+test('the cash of an account that keeps it', () => {
+  const accounts = [account('taxable', 30), { ...account('taxable', 20), leave: true }, account('ira', 0, fund('A', 1, 50))];
+  const run = (targets, aside = []) => rebalance(targets, accounts, 'rebalance', 0, 0, [], [], [], aside);
+  for (const targets of [[0, 0.5, 0.5], [0.1, 0.45, 0.45], [{ amount: 5 }, 0.5, 0.5]]) {
+    const plan = run(targets);
+    near([...plan.after, ...plan.targets, plan.driftAfter, plan.extra], [20, 40, 40, 0.2, 0.4, 0.4, 0, targets[0] === 0 ? 20 : targets[0] === 0.1 ? 10 : 15], `more cash than ${JSON.stringify(targets[0])} wants`);
+    assert.ok(![...plan.sells, ...plan.buys].some(t => t.k === 1), 'no trade in that account');
+  }
+  near([...run([0.3, 0.35, 0.35]).after, run([0.3, 0.35, 0.35]).extra], [30, 35, 35, 0], 'less cash than the target: another account adds 10');
+  near(run([0, { amount: 40 }, 1]).after, [20, 40, 40], 'the amounts of the other classes stay');
+  // For an emergency, the cash of the first two accounts counts. The one of the IRA does not.
+  const both = plan => [...plan.after, plan.driftAfter];
+  near(both(run([0, 0.5, 0.5], [{ cls: 0, amount: 25, at: [0, 1] }])), [0, 37.5, 37.5, 25, 0], 'part of the emergency fund');
+  near(both(run([0, 0.5, 0.5], [{ cls: 0, amount: 5, at: [0, 1] }])), [15, 40, 40, 5, 0], 'more than the emergency fund');
+  const apart = [account('taxable', 30), { ...account('ira', 20), leave: true }, account('ira', 0, fund('A', 1, 50))];
+  near(both(rebalance([0, 0.5, 0.5], apart, 'rebalance', 0, 0, [], [], [], [{ cls: 0, amount: 10, at: [0] }])), [20, 35, 35, 10, 0], 'an IRA is not for the emergency');
+  near(rebalance([0, 0.5, 0.5], [accounts[1]], 'rebalance').after, [20, 0, 0], 'nothing else');
+  near(run([0, { amount: 100 }, 1]).after, [20, 80, 0], 'an amount that leaves nothing for the percentages');
 });
 
 test('a target in dollars, and the percentages of the rest', () => {

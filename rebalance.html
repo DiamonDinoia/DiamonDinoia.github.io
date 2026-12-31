@@ -142,7 +142,8 @@
     @container (min-width: 42rem) {
       .account > .top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 1rem; }
       .account > .top > * { flex: 1 1 13rem; max-width: 22rem; }
-      .account > .top > .rates { max-width: none; padding-top: 1.35rem; }
+      .account > .top > :is(.rates, .check) { max-width: none; padding-top: 1.35rem; }
+      .account > .top > .check { flex: none; min-height: 3.6rem; }
       .hold { grid-template-columns: 4fr 4fr 4rem 4.75rem 4fr 4fr 4fr 2.25rem; }
       .hold > .name { grid-area: 1 / 1 / auto / 4; }
       .hold > .cls { grid-area: 1 / 4 / auto / 8; }
@@ -320,6 +321,7 @@
             </table>
             <small id="total"></small>
             <small>The amounts of money come first, and the percentages share out the rest. A money market fund counts as cash.</small>
+            <small id="stays"></small>
             <div class="buttons">
               <button type="button" class="year-pill" id="add-class">Add a class</button>
               <button type="button" class="year-pill" id="weights">Split my stocks like the world market</button>
@@ -395,6 +397,7 @@
               <li>Purchases: the button of a fund opens its list of purchases. The shares and the cost of the fund are then the sum of that list.</li>
               <li>Targets: each class has a percent or an amount of money. The page sets the amounts aside first, and the percentages share out the rest. Leave one percent empty, and it gets what the others leave.</li>
               <li>Cash: an amount of money here is your emergency fund. The plan sets it aside in your taxable accounts, because money from an IRA or a 401(k) before the age of 59½ <a href="https://www.irs.gov/publications/p590b">generally costs an additional tax of 10%</a>. Without a taxable account, it can be in any account. Choose cash or a money market fund, or bonds. Bonds can lose value when interest rates rise. With 0, the plan invests all your cash.</li>
+              <li>Do not invest this cash: with this switch next to the cash of an account, the plan leaves that cash where it is. It counts toward your target for cash. If it is more than that target, the other classes share out the rest.</li>
               <li>Cash in %: it is then a class like the others, and it can be in any account.</li>
               <li>Money market fund: give it the class "Cash". The plan counts it as cash, and may sell it if you hold more cash than you want.</li>
               <li>What to buy: press "Choose" next to a class and type one or more tickers. The plan then names the ticker and the number of shares. Without a ticker, it names the class.</li>
@@ -470,7 +473,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { number, rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, priceQuery, readPrices, nameQuery, readTicker, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=17';
+    import { number, rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, priceQuery, readPrices, nameQuery, readTicker, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=19';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -880,9 +883,11 @@ Roth IRA,Cash,,,,150,
       const size = el('small'), name = text(a, 'name', 'Account name');
       name.placeholder = 'Name of the account';
       const check = el('p', { className: 'note' }, el('span'), button('', () => confirmClasses(a.holdings.filter(toCheck))));
+      const leave = Object.assign(el('input', { type: 'checkbox', className: 'switch' }), { checked: !!a.leave }), stay = el('label', { className: 'check' }, leave, ' Do not invest this cash');
+      leave.addEventListener('change', () => { if (leave.checked) a.leave = true; else delete a.leave; edited(); });
       const box = el('section', { className: 'account', id: `account-${k}`, 'aria-labelledby': `title-${k}` }, el('h2', { id: `title-${k}` }, name, size), asks, check,
         el('div', { className: 'top' }, label('Type', type),
-          el('div', { className: 'coins' }, label('Cash', Object.assign(amount(a, 'cash', 'Cash', ''), { required: true })), label('Currency', currencies(a, 'cashIn', 'Currency of the cash'))),
+          el('div', { className: 'coins' }, label('Cash', Object.assign(amount(a, 'cash', 'Cash', ''), { required: true })), label('Currency', currencies(a, 'cashIn', 'Currency of the cash'))), stay,
           el('details', { className: 'rates' }, rates, el('div', { className: 'top' },
             label(two ? 'Long-term tax (%)' : 'Tax on gains (%)', amount(a, 'rate', two ? 'Tax on long-term gains in %' : 'Tax on gains in %', String(TYPES[a.type].rate))),
             two && label('Short-term tax (%)', short)))), sales, oldest, rows, wrong,
@@ -921,6 +926,7 @@ Roth IRA,Cash,,,,150,
         check.hidden = !auto.length;
         check.firstChild.textContent = `The page filled in the class${auto.length > 1 ? 'es' : ''} of ${list(auto)}. Check ${auto.length > 1 ? 'them' : 'it'}.`;
         check.lastChild.textContent = auto.length > 1 ? 'They are right' : 'It is right';
+        stay.hidden = !(a.cash > 0);
         rates.textContent = `Tax on gains: ${two ? `${rateOf(a)}% long-term, ${shortRateOf(a)}% short-term` : `${rateOf(a)}%`}`;
         short.placeholder = shortRateOf({ ...a, short: null });
         const [long, brief] = [false, true].map(kind => soldThisYear(a, today()).filter(s => s.short === kind));
@@ -1397,6 +1403,8 @@ Roth IRA,Cash,,,,150,
       // Without a plan, only what the visitor has now, once each account is complete. Money for emergencies in bonds needs the plan.
       const known = !plan && !state.classes[CASH].bonds && inUSD(coin()) && !state.accounts.some(a => needs(a).length || unsure(a)) ? total(state.accounts, worth) : 0;
       const held = i => total(state.accounts, a => total(a.holdings, h => h.value * inUSD(h.currency) * (Array.isArray(h.cls) ? (h.cls[i] ?? 0) / 100 : +(h.cls === i))) + (i === CASH ? a.cash * inUSD(a.cashIn) : 0));
+      const stay = state.accounts.filter(a => a.leave && a.cash > 0);
+      $('stays').textContent = plan?.extra >= 0.005 ? `${shown(total(stay, a => a.cash * inUSD(a.cashIn)))} stays in cash, as you chose for ${list(stay.map(a => a.name))}. That is more than your target for cash, so the percentages share out the rest.` : '';
       const cell = (v, all) => all ? [percent(v / all), el('small', null, money(v))] : ['–'];
       const fill = (row, i, of) => {
         row.querySelector('.now').replaceChildren(...plan ? cell(of(plan.before), plan.total) : cell(known && held(i), known));
@@ -1444,14 +1452,16 @@ Roth IRA,Cash,,,,150,
       const { sells, buys } = toTheCent(plan, 1 / inUSD(coin()));
       const trades = state.accounts.flatMap((a, k) => {
         const lines = [...sells.filter(s => s.k === k).map(sale), ...buys.filter(b => b.k === k).map(buy)];
+        if (a.leave && a.cash > 0) lines.push(trade('Keep', a.cash * inUSD(a.cashIn) / inUSD(coin()), 'in cash, as you chose for this account'));
         return lines.length ? [el('h2', null, a.name || 'Account'), el('ul', null, ...lines)] : [];
       });
       showFigures(plan, aside);
+      const moves = sells.length + buys.length;
       $('plan').replaceChildren(
         ...oldPrices(),
         ...taxLines(plan).map(t => el('p', null, t)),
-        ...(plan.within ? [el('p', null, `${trades.length ? 'After these trades, each' : 'You do not have to trade. Each'} class is within ${state.band} points of its target, so the plan sells nothing. Lower the limit in the rules to come closer.`)] : []),
-        ...(trades.length || plan.within ? trades : [el('p', null, 'No trade brings you closer.')]),
+        ...(plan.within ? [el('p', null, `${moves ? 'After these trades, each' : 'You do not have to trade. Each'} class is within ${state.band} points of its target, so the plan sells nothing. Lower the limit in the rules to come closer.`)] : []),
+        ...(moves || plan.within ? [] : [el('p', null, 'No trade brings you closer.')]), ...trades,
         ...(plan.driftAfter < 0.0005 || plan.within ? [] : [el('p', null, state.mode === 'cash' ? 'The cash alone cannot bring you closer.'
           : `No other trade brings you closer, because money stays in its account and the next sale would ${state.mode === 'taxed' ? 'be of a holding without a cost' : 'bring a taxable gain'} or need a fund that is not on the menu.`)]),
         ...(plan.driftAfter - free >= 0.0005 ? [el('p', null, `If every account could hold foreign assets, ${percent(free)} of your money would be in the wrong class.`)] : []),

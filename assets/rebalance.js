@@ -125,6 +125,7 @@ const share = (cls, c) => Array.isArray(cls) ? cls[c] ?? 0 : +(cls === c);
 // what these amounts and `aside` leave. A holding is { fund, cls, value, cost, lots }, lots
 // optional: { value, cost, short }. cost null in an account with a tax rate: never sold.
 // An account can have sold: the results { gain, short } of its sales this year, before the plan.
+// An account can have leave: true. Its cash stays, and counts for the cash that the targets want.
 // losses: past losses that cancel gains, long-term ones first.
 // band: if the cash alone brings each class this close to its target (0.05 is 5 points), nothing is sold.
 // income: the classes to buy outside of taxable accounts, if that costs nothing else.
@@ -181,6 +182,14 @@ function solve(task, merged, keep, avoid, best) {
   const own = task.targets.length, rest = Math.max(0, 1 - sum([...task.targets, ...aside], t => t.amount ?? 0) / total);
   const targets = [...task.targets, ...aside].map(t => t.amount === undefined ? t * rest : t.amount / total);
   const classes = targets.map((_, c) => c);
+  // If more cash stays than the targets want, the classes with a fraction share out what it leaves.
+  const safe = aside.filter(a => a.cls === CASH), stays = test => sum(accounts, (a, k) => a.leave && test(k) ? a.cash : 0);
+  const extra = (stays(() => true) - Math.min(sum(safe, a => a.amount), stays(k => safe.some(a => a.at.includes(k))))) / total - targets[CASH];
+  if (extra > 0) {
+    const others = task.targets.flatMap((t, c) => c !== CASH && t > 0 ? [c] : []), size = sum(others, c => targets[c]);
+    for (const c of others) targets[c] *= Math.max(0, 1 - extra / size);
+    targets[CASH] += extra;
+  }
   const inside = (a, t) => +(t.cls === a.cls && a.at.includes(t.k));
   const held = classes.map(c => sum(lots, l => l.value * share(l.cls, c)));
   // Moves the parts that are set aside out of their own class.
@@ -189,7 +198,7 @@ function solve(task, merged, keep, avoid, best) {
 
   // mode: 'cash' invests the cash, 'rebalance' also sells, 'harvest' also realises the losses,
   // 'taxed' sells like 'rebalance' and may leave gains that are taxed.
-  const sells = lots.filter(l => l.cash || (mode !== 'cash' && l.cost !== null && !(gain(l) < 0 && keep.has(l.fund))));
+  const sells = lots.filter(l => l.cash ? !accounts[l.k].leave : (mode !== 'cash' && l.cost !== null && !(gain(l) < 0 && keep.has(l.fund))));
   const listed = (k, c) => accounts[k].holdings.filter(h => h.cls === c && h.fund && !avoid.has(h.fund)).map(h => h.fund);
   const mixes = k => menu(k) ? accounts[k].holdings.map(h => h.cls).filter(Array.isArray) : [];
   const astray = l => accounts[l.k].type !== 'taxable' && sum(foreign, c => share(l.cls, c));
@@ -284,7 +293,7 @@ function solve(task, merged, keep, avoid, best) {
   const after = apart(classes.map(c => held[c] - amount(sold, c) + amount(bought, c)), aside.map((_, i) => x[part + i] * total));
   const drift = sums => sum(classes, c => Math.abs(sums[c] / total - targets[c])) / 2;
   return {
-    total, targets, before, after, sells: sold, buys: bought, kept: keep, driftBefore: drift(before), driftAfter: drift(after),
+    total, targets, extra: Math.max(0, extra) * total, before, after, sells: sold, buys: bought, kept: keep, driftBefore: drift(before), driftAfter: drift(after),
     gain: sum(sold, s => s.gain), tax: due.length ? sum(due, ([j, v]) => v * x[j]) * total - owed : 0, score,
     missing: sum(aside, (a, i) => Math.max(0, a.amount - after[own + i])),
     abroad: sum(lots, l => l.value * astray(l)) - sum(sold, s => s.amount * astray(s)),
@@ -800,7 +809,7 @@ export function readSaved(text) {
   const good = s && ['cash', 'rebalance', 'harvest', 'taxed'].includes(s.mode) && amount(s.losses)
     && amount(s.band) && [undefined, true, false].includes(s.homeOnly) && (s.home === undefined || COUNTRIES.includes(s.home)) && money(s.currency) && Object.entries(s.rates ?? {}).every(([c, r]) => CURRENCIES.includes(c) && r?.rate > 0 && amount(r.rate) && isDay(r.at)) && Object.values(s.use ?? {}).every(v => typeof v === 'boolean')
     && items(s.classes, c => typeof c.name === 'string' && amount(c.target) && [c.dollars, c.bonds].every(v => v === undefined || v === true) && items(c.buy ?? [], quote)) && s.classes.length > 0
-    && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.short) && amount(a.cash) && money(a.cashIn) && items(a.holdings, holds)
+    && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.short) && amount(a.cash) && [undefined, true].includes(a.leave) && money(a.cashIn) && items(a.holdings, holds)
       && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0 && lot(l))) && items([...a.notes ?? [], ...a.oldest ?? []], n => typeof n === 'string')
       && items(a.sold ?? [], s => isDay(s.date) && typeof s.fund === 'string' && Number.isFinite(s.gain) && typeof s.short === 'boolean')
       && [a.from, a.to].every(d => d === undefined || isDay(d))
