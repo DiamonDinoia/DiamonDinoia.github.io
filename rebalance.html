@@ -346,8 +346,8 @@
                 <small>Sends the tickers without a class, and what you type as a name.</small></div>
               <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-homes"> Home country of a company, from Wikidata</label>
                 <small>Sends the tickers of companies. It needs the switch above, because Twelve Data tells what is a company.</small></div>
-              <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-prices"> Current prices, from Strasmore</label>
-                <small>Sends your tickers once when you open the page, and each new ticker once. It has US stocks and ETFs, about 15 minutes late. It has no mutual funds and no money market funds, so type the prices of those.</small>
+              <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-prices"> Current prices, from CNBC</label>
+                <small>Sends your tickers once when you open the page, and each new ticker once. If a file has only the name of a fund, it sends the name to find the ticker. Stocks and ETFs get the last price of the market, and mutual funds the price of the last day.</small>
                 <p class="said" id="prices-said" role="status"></p></div>
               <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-rates"> Exchange rates, from Frankfurter</label>
                 <small>Sends the names of your currencies once when you open the page. Frankfurter has the <a href="https://frankfurter.dev/methodology/">daily rates of central banks</a>.</small></div>
@@ -390,10 +390,11 @@
           </div></details>
           <details><summary>How the page gets classes, prices and exchange rates</summary><div>
             <p>If a file has the name of an index fund, the page picks the class from that name, and nothing leaves your computer. If the name does not say the market or the size, you pick the class. The rest needs an online service that you check in Settings.</p>
-            <p>Twelve Data gets each ticker that has no class yet, and what you type as the name of a fund, to search for it. Wikidata gets the tickers of companies, and Strasmore the tickers of the funds and stocks in dollars. They do not get amounts, dates or account names. Each service sees your IP address, and that the request comes from this site (privacy policies of <a href="https://twelvedata.com/privacy">Twelve Data</a>, <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikidata</a> and <a href="https://www.strasmore.com/privacy/">Strasmore</a>).</p>
+            <p>Twelve Data gets each ticker that has no class yet, and what you type as the name of a fund, to search for it. Wikidata gets the tickers of companies, and CNBC the tickers of the funds and stocks in dollars, or the name of a fund without a ticker. They do not get amounts, dates or account names. Each service sees your IP address, and that the request comes from this site (privacy policies of <a href="https://twelvedata.com/privacy">Twelve Data</a>, <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikidata</a> and <a href="https://www.versantprivacy.com/privacy">CNBC</a>).</p>
             <p>Twelve Data answers with the name of the fund, and this page picks the class from the name. If an index fund is in several of your classes, the page fills in a mix by market size. Wikidata answers with the home country of a company, and the company goes to the class that has that country. The plan waits until you say that the classes are right. Look at each one: a company with its home abroad can still be in US index funds, for example Accenture.</p>
             <p>They do not tell the exact percentages of a fund that mixes classes. The web page of the fund shows them. For a fund that does not follow an index, choose "a mix, in %" as its class and type them. You also pick the class of a money market fund.</p>
-            <p>Prices come from the public demo of <a href="https://www.strasmore.com/">Strasmore</a>, which needs no key. It answers 30 questions a day. The page asks one question for all your tickers when you open it, and one for each ticker you add. During the day you get the last price of the regular market hours, about 15 minutes late, and at other times the last closing price. A price that you typed is replaced only by one of a newer day, or when you open the page again. If Strasmore has no price for a fund, type it.</p>
+            <p>Prices come from the web service of <a href="https://www.cnbc.com/quotes/">CNBC</a>, which needs no key. The page asks once for all your tickers when you open it, and once for each ticker you add. Stocks and ETFs get the last price of the regular market hours, and mutual funds the price of the last day. A price that you typed is replaced only by one of a newer day, or when you open the page again.</p>
+            <p>Some files have only the name of a fund. The page then asks CNBC for the fund with that name, and shows the ticker below the fund. It takes only a fund that has the same name and the same share class. If the ticker is wrong or missing, type it there.</p>
             <p>A price without a day, or one that is older than 7 days, is marked in the table, and the plan warns about it. A file has the prices of the day it ends.</p>
             <p>Exchange rates come from <a href="https://frankfurter.dev/">Frankfurter</a>, which collects the daily rates of central banks. It gets only the names of the currencies. Your broker uses its own rate for a trade.</p>
           </div></details>
@@ -450,7 +451,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, priceQuery, readPrices, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=17';
+    import { rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, priceQuery, readPrices, nameQuery, readTicker, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=17';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -691,6 +692,14 @@ Roth IRA,Cash,,,,150,
       const about = el('p'), note = el('p', { className: 'said', role: 'status' }), mix = el('div', { className: 'mix' }), sum = el('p', { role: 'status' }), at = el('span');
       mix.addEventListener('input', () => picked(h));
       const name = col('fund', text(h, 'fund', 'Ticker or name'));
+      const symbol = el('input', { type: 'text', pattern: '[A-Za-z]{1,5}(\\.[A-Za-z])?', 'aria-label': `Ticker for the price of ${h.fund}` });
+      symbol.addEventListener('change', () => {
+        const { [h.fund]: old, ...others } = state.tickers ?? {}, now = symbol.value.trim().toUpperCase();
+        state.tickers = now && symbol.validity.valid ? { ...others, [h.fund]: now } : others;
+        // The price of the ticker before goes, and one that the visitor typed stays.
+        for (const other of holdings()) if (other.fund === h.fund && heldShares(other) > 0 && other.price === quotes[old]?.price) { delete other.price; delete other.at; other.value = null; }
+        edited(); findPrices();
+      });
       const cls = col('cls', choice({ cls: Array.isArray(h.cls) ? 'mix' : h.cls }, 'cls', `Class of ${h.fund}`, options, value => {
         if (value === 'own') value = state.classes.push({ name: OWN[0], target: null, ask: true }) - 1;
         h.cls = value === 'mix' ? mixFor(h) : value === '' ? null : +value;
@@ -751,6 +760,8 @@ Roth IRA,Cash,,,,150,
         more.lastChild.textContent = many;
         more.setAttribute('aria-label', `${many} and more of ${h.fund}`);
         const last = unsaid(h) && heldShares(h) > 0 && lastTrade(h.fund);
+        symbol.parentElement.hidden = !may('prices') || !h.fund || TICKER.test(h.fund.toUpperCase());
+        if (symbol !== document.activeElement) symbol.value = state.tickers?.[h.fund] ?? '';
         note.textContent = [said.get(h) || (h.check && h.cls !== null ? 'Check the class.' : ''), unsaid(h) && heldShares(h) > 0 && `The file has no current price. Type it${last ? `. Your last trade was at ${exact(last.price)} on ${day(last.date)}` : ''}.`].filter(Boolean).join(' ');
         if (Array.isArray(h.cls)) sum.textContent = `${sumUp(h.cls).text}${sumUp(h.cls).right ? '' : ' The web page of the fund shows the percentages.'}`;
         if (!opened.has(h)) return;
@@ -761,7 +772,7 @@ Roth IRA,Cash,,,,150,
       }
 
       const line = el('div', { className: 'row hold' }, label('Ticker or name', name, 'name'), label('Class', cls, 'cls'), label('Shares', held, 'shares'), label('Price', price, 'price'),
-        label('Currency', currencies(h, 'currency', `Currency of ${h.fund}`), 'money'), el('div', { className: 'at' }, el('span', null, 'Price of'), at), label('Value', value, 'value'), label('Cost (USD)', cost, 'cost'), more, remove(drop, h.fund || 'this row'), note, mix, lines);
+        label('Currency', currencies(h, 'currency', `Currency of ${h.fund}`), 'money'), el('div', { className: 'at' }, el('span', null, 'Price of'), at), label('Value', value, 'value'), label('Cost (USD)', cost, 'cost'), more, remove(drop, h.fund || 'this row'), note, label('Ticker for the price', symbol, 'symbol'), mix, lines);
       line.addEventListener('focusout', refresh);   // a price can come while the focus is in its field
       build();
       drawMix();
@@ -1001,52 +1012,51 @@ Roth IRA,Cash,,,,150,
 
     /* --- Prices --- */
 
-    // What can use a price from the service: a ticker in US dollars, with shares or without a value.
-    const priceable = () => [...holdings(), ...state.classes.flatMap(c => c.buy ?? [])].filter(h => (h.currency ?? 'USD') === 'USD' && TICKER.test(h.fund.toUpperCase()) && (heldShares(h) > 0 || !h.value));
+    // The ticker for the price. The files of some brokers have only the name of a fund.
+    const tickerOf = h => (state.tickers?.[h.fund] ?? h.fund).toUpperCase();
+    const hasTicker = h => TICKER.test(tickerOf(h));
+    // What can use a price from the service: it is in US dollars, with shares or without a value.
+    const priceable = () => [...holdings(), ...state.classes.flatMap(c => c.buy ?? [])].filter(h => h.fund && (h.currency ?? 'USD') === 'USD' && (heldShares(h) > 0 || !h.value));
     // The newest day wins. On the same day a new answer wins, but not one from earlier in this visit.
     const wins = (quote, old, isNew) => !!quote && !(old?.at > quote.at || (old?.at === quote.at && !isNew));
     const quotes = {};   // for each ticker that the page asked for in this visit, null without a price
+    const named = new Set();   // the names that the page asked for in this visit
     let busy = false;
-    // The seconds before each new try. Strasmore is often slow, and asks for 8 seconds when it is busy.
-    const WAITS = [8, 20];
     const turnOn = () => el('a', { href: '#settings' }, 'Turn on current prices in Settings');
     // Asks once for each ticker: for all of them when the page opens, and then for the new ones.
     async function findPrices() {
-      const fresh = new Set(), ticker = h => h.fund.toUpperCase();
       const tell = (text, again) => { for (const id of ['prices', 'prices-said']) $(id).replaceChildren(text, again ? button('Try again', findPrices) : ''); };
       const off = () => { tell(''); $('prices').replaceChildren(turnOn()); };
       if (!may('prices')) return off();
-      if (busy) return tell('Asking Strasmore for the prices…');   // the loop below also takes the tickers that come now
-      let failed = 0;
+      tell('Asking CNBC for the prices…');
+      if (busy) return;   // the loop below also takes the tickers that come now
+      const fresh = new Set(), names = () => [...new Set(priceable().filter(h => !hasTicker(h) && !named.has(h.fund)).map(h => h.fund))];
+      const open = () => [...new Set(priceable().filter(hasTicker).map(tickerOf))].filter(t => !(t in quotes));
+      let failed = false;
       busy = true;
-      for (let open; failed <= WAITS.length && may('prices') && (open = [...new Set(priceable().map(ticker))].filter(t => !(t in quotes))).length;) {
-        tell('Asking Strasmore for the prices…');
-        try {
-          const reply = await send(`https://ai.strasmore.com/api/demo/sql?sql=${encodeURIComponent(priceQuery(open))}`, undefined, 25);
-          if (!reply.ok) throw new Error(`Strasmore: ${reply.status}`);
-          const found = readPrices(await reply.json(), open);
-          for (const t of open) { quotes[t] = found[t] ?? null; fresh.add(t); }
-        } catch (e) {
-          console.warn(e);
-          if (failed < WAITS.length && may('prices')) {
-            tell('Strasmore is slow or busy. The page asks again…');
-            await new Promise(done => setTimeout(done, WAITS[failed] * 1000));
+      try {
+        while (may('prices') && (names().length || open().length)) {
+          const now = open(), found = now.length ? readPrices(await ask(priceQuery(now)), now) : {};
+          for (const t of now) { quotes[t] = found[t] ?? null; fresh.add(t); }
+          for (const name of names()) {
+            const ticker = readTicker(await ask(nameQuery(name)), name);
+            named.add(name);
+            if (ticker) state.tickers = { [name]: ticker, ...state.tickers };   // the one that the visitor typed wins
           }
-          failed++;
         }
-      }
+      } catch (e) { console.warn(e); failed = true; }
       busy = false;
-      failed = failed > WAITS.length;
       if (!may('prices')) return off();
-      const better = priceable().filter(h => quotes[ticker(h)] && (priceOf(h) === null || wins(quotes[ticker(h)], h, fresh.has(ticker(h)))));
-      for (const h of better) setPrice(h, quotes[ticker(h)]);
-      if (better.length) edited();
-      const names = test => [...new Set(priceable().filter(test).map(ticker))], got = names(h => quotes[ticker(h)] && quotes[ticker(h)].price === h.price), none = names(h => quotes[ticker(h)] === null && h.at !== today());
-      const unnamed = [...new Set(holdings().filter(h => h.fund && !TICKER.test(ticker(h)) && (h.value > 0 || heldShares(h) > 0) && h.at !== today()).map(h => h.fund))];
-      const days = got.map(t => quotes[t].at).sort(), blank = [...new Set(holdings().filter(h => h.value > 0 && !heldShares(h) && TICKER.test(ticker(h))).map(h => h.fund))];
-      tell([got.length && `${got.length} price${got.length > 1 ? 's' : ''} from Strasmore, of ${day(days[0])}${days[0] === days.at(-1) ? '' : ` to ${day(days.at(-1))}`}.`,
-        none.length && `It has no price for ${list(none)}, so type it.`, unnamed.length && `${list(unnamed)} ${unnamed.length > 1 ? 'have' : 'has'} no ticker, so type the price.`, blank.length && `Type the number of shares of ${list(blank)}, or the page cannot use the price.`,
-        failed && 'Strasmore did not answer, so the prices did not change. Type them, or try again. '].filter(Boolean).join(' '), failed);
+      const quote = h => hasTicker(h) ? quotes[tickerOf(h)] : undefined;
+      const better = priceable().filter(h => quote(h) && (priceOf(h) === null || wins(quote(h), h, fresh.has(tickerOf(h)))));
+      for (const h of better) setPrice(h, quote(h));
+      if (better.length || fresh.size) edited();
+      const funds = test => [...new Set(priceable().filter(test).map(h => h.fund))], has = h => !!quote(h) && quote(h).price === h.price, got = funds(has);
+      const days = priceable().filter(has).map(h => h.at).sort(), none = funds(h => quote(h) === null && h.at !== today()), lost = funds(h => named.has(h.fund) && !hasTicker(h) && h.at !== today());
+      const blank = [...new Set(holdings().filter(h => h.value > 0 && !heldShares(h) && hasTicker(h)).map(h => h.fund))];
+      tell([got.length && `${got.length} price${got.length > 1 ? 's' : ''} from CNBC, of ${day(days[0])}${days[0] === days.at(-1) ? '' : ` to ${day(days.at(-1))}`}.`,
+        none.length && `It has no price for ${list(none)}, so type it.`, lost.length && `It does not know the name ${list(lost)}, so type the ticker or the price.`, blank.length && `Type the number of shares of ${list(blank)}, or the page cannot use the price.`,
+        failed && 'CNBC did not answer. Type the prices that are missing, or try again. '].filter(Boolean).join(' '), failed);
     }
 
     /* --- Settings --- */

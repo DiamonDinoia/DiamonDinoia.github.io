@@ -805,7 +805,7 @@ export function readSaved(text) {
       && items(a.sold ?? [], s => isDay(s.date) && typeof s.fund === 'string' && Number.isFinite(s.gain) && typeof s.short === 'boolean')
       && [a.from, a.to].every(d => d === undefined || isDay(d))
       && (a.trades === undefined || (a.trades?.length > 0 && items(a.trades, t => isDay(t.date) && typeof t.fund === 'string' && typeof t.buy === 'boolean' && t.shares > 0 && amount(t.amount) && amount(t.price))))
-      && Object.values(a.prices ?? {}).every(p => p?.price > 0 && amount(p.price) && isDay(p.date)) && Object.values(a.bought ?? {}).every(isDay)) && Object.values(s.known ?? {}).every(cls) && Object.values(s.names ?? {}).every(n => typeof n === 'string');
+      && Object.values(a.prices ?? {}).every(p => p?.price > 0 && amount(p.price) && isDay(p.date)) && Object.values(a.bought ?? {}).every(isDay)) && Object.values(s.known ?? {}).every(cls) && Object.values(s.names ?? {}).every(n => typeof n === 'string') && Object.values(s.tickers ?? {}).every(t => TICKER.test(t));
   if (!good) throw new Error('this is not a file that this page saved, or it is damaged');
   // An older version of this page did not use the short name of the country.
   for (const c of s.classes) {
@@ -1039,23 +1039,30 @@ export function readListing(reply, ticker) {
 export const readMatches = reply => Object.fromEntries((Array.isArray(reply?.data) ? reply.data : [])
   .filter(r => r?.country === 'United States' && TICKER.test(r.symbol) && typeof r.instrument_name === 'string').map(r => [r.symbol, r.instrument_name]));
 
-// The question to Strasmore for the last price of each ticker, in the SQL of ClickHouse. It takes the
-// closing prices of the days before today, and for today the last minute of the regular hours. The
-// minutes after 16:00 would differ from the closing price.
+// Where CNBC has the last price of each ticker. It answers a page of any site, without a key.
 export function priceQuery(tickers) {
-  const names = tickers.map(t => { if (!TICKER.test(t)) throw new Error(`${t} is not a ticker`); return `'${t}'`; }).join();
-  const now = "now('America/New_York')";
-  return `SELECT ticker, argMax(price, day) AS last, max(day) AS at FROM (
-    SELECT ticker, date AS day, close AS price FROM stocks_daily_aggs WHERE ticker IN (${names}) AND date >= today() - 10 AND date < toDate(${now})
-    UNION ALL SELECT ticker, toDate(${now}) AS day, argMax(close, window_start) AS price FROM delayed_stocks_minute_aggs WHERE ticker IN (${names})
-      AND window_start >= toStartOfDay(${now}) AND formatDateTime(toTimeZone(window_start, 'America/New_York'), '%H:%i') BETWEEN '09:30' AND '15:59' GROUP BY ticker) GROUP BY ticker`;
+  for (const t of tickers) if (!TICKER.test(t)) throw new Error(`${t} is not a ticker`);
+  return `https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=${tickers.join('%7C')}&requestMethod=itv&noform=1&partnerId=2&fund=1&output=json`;
 }
 
-// The price in US dollars and the day of each ticker, from a reply to that question.
+// The price in US dollars and the day of each ticker, from that reply. An index has only points.
 export function readPrices(reply, tickers) {
-  if (!Array.isArray(reply?.rows)) throw new Error('no prices in the reply');
-  return Object.fromEntries(reply.rows.filter(r => tickers.includes(r?.ticker) && Number.isFinite(r.last) && r.last > 0 && isDay(r.at))
-    .map(r => [r.ticker, { price: r.last, at: r.at, currency: 'USD' }]));
+  const rows = reply?.FormattedQuoteResult?.FormattedQuote;
+  if (!Array.isArray(rows)) throw new Error('no prices in the reply');
+  return Object.fromEntries(rows.flatMap(r => {
+    const price = +String(r?.last).replaceAll(',', ''), at = String(r?.last_time).slice(0, 10);   // the day in New York
+    return tickers.includes(r?.symbol) && ['STOCK', 'FUND'].includes(r.type) && r.currencyCode === 'USD' && price > 0 && isDay(at) ? [[r.symbol, { price, at, currency: 'USD' }]] : [];
+  }));
+}
+
+// CNBC finds a fund by the start of its name. Each broker writes the share class in its own way.
+export const nameQuery = name => `https://symlookup.cnbc.com/symservice/symlookup.do?partnerid=20064&pgok=1&pgsize=50&prefix=${encodeURIComponent(name.match(/^.*?\bfund\b/i)?.[0] ?? name)}`;
+
+// The ticker of the US fund with exactly this name in that reply, or null.
+export function readTicker(reply, name) {
+  const plain = text => String(text).toLowerCase().match(/[a-z0-9]+/g)?.filter(word => !['the', 'cl', 'class', 'share', 'shares'].includes(word)).join(' ');
+  const found = (Array.isArray(reply) ? reply : []).filter(r => r?.countryCode === 'US' && TICKER.test(r.symbolName) && plain(r.companyName) === plain(name));
+  return found.length === 1 ? found[0].symbolName : null;
 }
 
 // What one unit of each currency is worth in `base`, and the day, from a reply of Frankfurter.

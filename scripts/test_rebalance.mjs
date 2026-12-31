@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebalance, readFile, join, merge, readSaved, readMatches, priceQuery, readPrices, readRates, readCells, toTheCent, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, isBond, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { rebalance, readFile, join, merge, readSaved, readMatches, priceQuery, readPrices, nameQuery, readTicker, readRates, readCells, toTheCent, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, isBond, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const NAMES = Object.values(CLASSES).flat().flatMap(name => sizesOf(name).length ? sizesOf(name).map(([name]) => name) : name);   // each class in each size
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
@@ -672,13 +672,29 @@ test('the funds that a search finds, and the prices', () => {
   const row = (symbol, instrument_name, country = 'United States') => ({ symbol, instrument_name, country });
   assert.deepEqual(readMatches({ data: [row('VTI', 'Total Stock Market ETF'), row('VTI', 'Total Stock Market ETF', 'Mexico'), row('SMCPBX', 'A trust'), row('BRK.B', 'Berkshire'), row('VT', 7), null] }), { VTI: 'Total Stock Market ETF', 'BRK.B': 'Berkshire' });
   for (const reply of [null, {}, { data: 'x' }, { status: 'error' }]) assert.deepEqual(readMatches(reply), {});
-  const got = (ticker, last, at = '2026-12-30') => ({ ticker, last, at });
-  assert.deepEqual(readPrices({ rows: [got('VTI', 359.52), got('BRK.B', 591.36), got('SPY', 700), got('A', 0), got('B', '5'), got('C', null), got('D', 5, 'x'), null] }, ['VTI', 'BRK.B', 'A', 'B', 'C', 'D', 'VTSAX']),
-    { VTI: { price: 359.52, at: '2026-12-30', currency: 'USD' }, 'BRK.B': { price: 591.36, at: '2026-12-30', currency: 'USD' } });
-  assert.deepEqual(readPrices({ rows: [] }, ['VTSAX']), {});
-  for (const wrong of [null, {}, { error: 'x' }, { rows: 'x' }]) assert.throws(() => readPrices(wrong, ['VTI']), /no prices/);
-  assert.equal(priceQuery(['VTI', 'BRK.B']).match(/ticker IN \('VTI','BRK\.B'\)/g).length, 2);
-  for (const bad of ["X') OR 1", 'vti', '', 'TOOLONG']) assert.throws(() => priceQuery(['VTI', bad]), /not a ticker/);
+});
+
+test('the prices of CNBC', () => {
+  const got = (symbol, last, last_time = '2026-12-30', more) => ({ symbol, code: 0, type: 'STOCK', currencyCode: 'USD', last, last_time, ...more });
+  const reply = (...rows) => ({ FormattedQuoteResult: { FormattedQuote: rows } }), price = (price, at) => ({ price, at, currency: 'USD' });
+  assert.deepEqual(readPrices(reply(got('VTI', '359.52', '2026-12-30T19:59:59.000-0500'), got('BRK.A', '880,123.50', '2026-12-31T10:00:00.000-0500'), got('VTSAX', '175.10', '2026-12-29', { type: 'FUND' }), got('SPY', '700.00')), ['VTI', 'BRK.A', 'VTSAX']),
+    { VTI: price(359.52, '2026-12-30'), 'BRK.A': price(880123.5, '2026-12-31'), VTSAX: price(175.1, '2026-12-29') });
+  const bad = [got('A', '0.00'), got('A', null), got('A', 'N/A'), got('A', '5', null), got('A', '5', undefined, { type: 'INDEX' }), got('A', '5', undefined, { currencyCode: 'GBP' }), { symbol: 'A', code: 1 }, null];
+  for (const row of bad) assert.deepEqual(readPrices(reply(row), ['A']), {});
+  for (const wrong of [null, {}, { error: 'x' }, { FormattedQuoteResult: { FormattedQuote: 'x' } }]) assert.throws(() => readPrices(wrong, ['VTI']), /no prices/);
+  assert.equal(new URL(priceQuery(['VTI', 'BRK.B'])).searchParams.get('symbols'), 'VTI|BRK.B');
+  for (const no of ["X') OR 1", 'vti', '', 'TOOLONG', 'A&b=1']) assert.throws(() => priceQuery(['VTI', no]), /not a ticker/);
+});
+
+test('the ticker of a fund that a file only names', () => {
+  const row = (symbolName, companyName, countryCode = 'US') => ({ symbolName, companyName, countryCode });
+  const reply = [{ TotalMatchAvailable: '4' }, row('AAAAX', 'Acme S&P 500 Index Fund (I)'), row('AAARX', 'Acme S&P 500 Index Fund (R6)'), row('AAA', 'Acme S&P 500 Index Fund ETF Shares'), row('0AAA-GB', 'Acme S&P 500 Index Fund Admiral Shares', 'GB'), row('AAADX', 'Acme S&P 500 Index Fund Admiral Shares')];
+  assert.deepEqual(['Acme S&P 500 Index Fund R6', 'ACME S&P 500 Index Fund Class I', 'Acme S&P 500 Index Fund Admiral Cl Shares', 'Acme S&P 500 Index Fund', 'Acme S&P 500 Index Fund R5'].map(name => readTicker(reply, name)), ['AAARX', 'AAAAX', 'AAADX', null, null]);
+  assert.equal(readTicker([row('AX', 'One Fund'), row('BX', 'One Fund Shares')], 'One Fund'), null);   // two funds have that name
+  assert.equal(readTicker([row('AX', 'One Fund of Two')], 'One Fund'), null);   // only the start is the same
+  for (const wrong of [null, {}, [], [null], [{}]]) assert.equal(readTicker(wrong, 'One Fund'), null);
+  const asked = name => new URL(nameQuery(name)).searchParams.get('prefix');
+  assert.deepEqual([asked('Acme S&P 500 Index Fund R6'), asked('Acme Real Estate Account')], ['Acme S&P 500 Index Fund', 'Acme Real Estate Account']);
 });
 
 test('the home country of a company picks its class', () => {
