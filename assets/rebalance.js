@@ -288,12 +288,37 @@ export function readFile(text) {
   if (/<FlexQueryResponse/.test(text)) return readFlex(flexXML(text));
   const rows = parseCSV(text);
   if (rows.some(r => r[0] === 'Open Positions' || r[0] === 'Account Information')) return readIBKR(rows);
+  const list = rows.findIndex(r => ['AccountId', 'Action', 'Security', 'Quantity'].every(name => r.includes(name)));
+  if (list >= 0) return readTIAA(rows.slice(list));
   if (rows.some(isFlex)) return readFlex(flexCSV(rows));
   const head = rows.findIndex(r => r.includes('Trans Code') && r.includes('Instrument'));
   if (head >= 0) return readRobinhood(rows.slice(head));
   const own = rows.findIndex(r => HISTORY.every(name => r.some(h => h.toLowerCase() === name)));
   return own >= 0 ? readHistory(rows, own) : readPositions(rows);
 }
+
+// The accounts of all the chosen files. Two files of one account can cover two periods.
+export const join = accounts => [...Map.groupBy(accounts, a => a.id || a).values()].map(same => same.sort((a, b) => (a.to ?? '').localeCompare(b.to ?? '')).reduce(merge));
+// One account from two files. The newer one, `now`, has the positions. The sales of both count.
+export function merge(old, now) {
+  if (old.trades && now.trades) return fromTrades(now, both(old.trades, now.trades));
+  if (!old.to || !now.from) return now;
+  if (old.sold) now.sold = [...old.sold.filter(s => s.date < now.from), ...now.sold ?? []];
+  for (const [fund, date] of Object.entries(old.bought ?? {})) latest(now.bought ??= {}, fund, date);
+  if (old.from < now.from && old.to >= addDays(now.from, -1)) {
+    now.notes = (now.notes ?? []).filter(n => n !== late(now));
+    now.from = old.from;
+    if (late(now)) now.notes.push(late(now));
+  }
+  return now;
+}
+// Two lists of trades that can share some days. A trade that is in both counts once.
+function both(a, b) {
+  const key = t => JSON.stringify([t.date, t.fund, t.buy, t.shares, t.amount]), seen = {};
+  for (const t of a) seen[key(t)] = (seen[key(t)] ?? 0) + 1;
+  return [...a, ...b.filter(t => !(seen[key(t)]-- > 0))];
+}
+const late = ({ from, to }) => from > `${to.slice(0, 4)}-01-01` && `The statement starts on ${from}. The page does not know the sales of the year before that day.`;
 
 function parseCSV(text) {
   const rows = [[]];
@@ -312,6 +337,7 @@ const number = text => {
 const report = (name, id) => ({ id: id && `${name} ${id}`, name: id ? `${name} …${id.slice(-4)}` : name,
   cash: null, funds: {}, bought: {}, notes: [] });
 // Brokers write "BRK B", "BRK/B" or "BRK.B". A wash sale counts for all of them.
+export const TICKER = /^[A-Z]{1,5}(\.[A-Z])?$/;
 const tickerOf = text => text.replace(/^([A-Z]{1,5})[ /]([A-Z])$/, '$1.$2');
 const usDay = text => {
   const d = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -364,17 +390,22 @@ function replay(trades) {
   return { lots: lots.map(l => ({ date: l.date, shares: l.shares, value: null, cost: Number.isFinite(l.cost) ? l.cost : null })), sold, left };
 }
 
+const SHORT = 'the file has more sales than buys, so start it on the day the account opened';
 // Fills an account from its trades, the oldest first. bad: { fund: why it cannot be read }.
 function settle(account, trades, bad = {}) {
   account.sold = [];
+  // An unknown gain matters for the tax of the last year, and for a wash sale in January.
+  const end = account.to ?? trades.at(-1)?.date, since = end ? addDays(`${end.slice(0, 4)}-01-01`, -30) : '';
   for (const [fund, mine] of Map.groupBy(trades, t => t.fund)) {
     for (const t of mine) if (t.buy) latest(account.bought, fund, t.date);
-    const { lots, sold, left } = replay(mine);
-    if (left) bad[fund] ??= 'the file has more sales than buys, so start it on the day the account opened';
-    else if (sold.some(s => !Number.isFinite(s.gain))) bad[fund] ??= 'a buy or a sale has no amount, so the gain is not known';
+    const { lots, sold, left } = replay(mine), known = sold.filter(s => Number.isFinite(s.gain));
+    if (left) bad[fund] ??= SHORT;
+    else if (sold.some(s => !Number.isFinite(s.gain) && s.date >= since)) bad[fund] ??= 'a buy or a sale has no amount, so the gain is not known';
     if (bad[fund]) continue;
-    if (lots.length) account.funds[fund] = lots;
-    account.sold.push(...sold.map(s => ({ ...s, fund })));
+    account.sold.push(...known.map(s => ({ ...s, fund })));
+    if (sum(lots, l => l.shares) < 1e-4) continue;   // a sale can leave a crumb of a share
+    account.funds[fund] = lots;
+    if (lots.some(l => l.cost === null)) account.notes.push(`The file does not show what each buy of ${fund} cost. Without the cost, the plan does not sell it in a taxable account.`);
   }
   for (const [fund, why] of Object.entries(bad)) account.notes.push(`${fund} is not imported: ${why}. You can add it by hand.`);
 }
@@ -391,6 +422,8 @@ function readIBKR(rows) {
   };
   const info = Object.fromEntries(read('Account Information').map(r => [r['Field Name'], r['Field Value']]));
   const account = report('IBKR', info.Account ?? '');
+  account.type = typeOf(`${info['Account Type']} ${info['Customer Type']}`);
+  account.names = Object.fromEntries(read('Financial Instrument Information').filter(r => r.Symbol && r.Type !== 'COMMON').map(r => [tickerOf(r.Symbol), r.Description]));
   if ((info['Base Currency'] ?? 'USD') !== 'USD') account.notes.push(`The base currency is ${info['Base Currency']}, so type the cash in dollars.`);
   else {
     const cash = number(read('Cash Report').find(r => r['Currency Summary'] === 'Ending Cash' && r.Currency === 'Base Currency Summary')?.Total);
@@ -428,7 +461,10 @@ function readIBKR(rows) {
   }
   if (guess.length) account.notes.push(unsure(guess));
   const [from, to = from] = (read('Statement').find(r => r['Field Name'] === 'Period')?.['Field Value'] ?? '').split(' - ').map(d => new Date(`${d} UTC`));
-  if (from > Date.UTC(to.getUTCFullYear(), 0, 1)) account.notes.push(`The statement starts on ${from.toISOString().slice(0, 10)}. The page does not know the sales of the year before that day.`);
+  if (+from && +to) {
+    [account.from, account.to] = [from, to].map(d => d.toISOString().slice(0, 10));
+    if (late(account)) account.notes.push(late(account));
+  }
   return [account];
 }
 
@@ -543,6 +579,7 @@ function readPositions(rows) {
     const date = [usDay(cell('date')), cell('date')].find(isDay) ?? null;
     (account.funds[fund] ??= []).push({ date, shares, value, cost: first(amount('cost'), value - amount('gain'), shares * amount('each')) });
     latest(account.bought, fund, date);
+    if (name) (account.names ??= {})[fund] = name;
   }
   if (!Object.keys(accounts).length) throw new Error(trades ? 'this file lists trades. Download the positions, the list of what you own now' : 'this is not a file that the page can read. A list of positions needs a line with column names, for example Symbol, Quantity and Value');
   return Object.values(accounts).map(({ skipped, money, ...account }) => {
@@ -577,26 +614,61 @@ function readHistory(rows, at) {
   });
 }
 
-// Account activity report: the trades since the start date, newest first.
+// Account activity report: all the lines since the start date, newest first.
 function readRobinhood([head, ...rows]) {
-  const accounts = {};
-  const col = name => head.indexOf(name);
-  const trades = rows.reverse().map(r => ({
-    account: r[col('Account Type')] ?? '', date: usDay(r[col('Activity Date')] ?? ''), fund: tickerOf(r[col('Instrument')] ?? ''), code: r[col('Trans Code')],
-    quantity: r[col('Quantity')], shares: number(r[col('Quantity')]), amount: Math.abs(number(r[col('Amount')])),
-  })).filter(t => t.date && t.fund && t.quantity).sort((a, b) => a.date.localeCompare(b.date));
-  for (const { account: id, date, fund, code, shares, amount } of trades) {
-    const account = accounts[id] ??= { ...report(`Robinhood ${id}`.trim(), ''), id: id && `Robinhood ${id}`, trades: [], bad: {} };
+  const accounts = {}, col = name => head.indexOf(name), cell = (r, name) => r[col(name)] ?? '';
+  const lines = rows.reverse().map(r => ({
+    id: cell(r, 'Account Type'), date: usDay(cell(r, 'Activity Date')), fund: tickerOf(cell(r, 'Instrument')), code: cell(r, 'Trans Code'),
+    name: cell(r, 'Description').split('\n')[0].trim(), quantity: cell(r, 'Quantity'), shares: number(cell(r, 'Quantity')), amount: number(cell(r, 'Amount')),
+  })).filter(t => t.date).sort((a, b) => a.date.localeCompare(b.date));
+  // Without a name in the report, the lines of its first day identify the account.
+  const first = lines => JSON.stringify(lines.filter(l => l.date === lines[0].date).map(l => [l.date, l.fund, l.code, l.shares, l.amount]));
+  for (const { id, date, fund, code, name, quantity, shares, amount } of lines) {
+    const account = accounts[id] ??= { ...report(`Robinhood ${id}`.trim(), ''), id: `Robinhood ${id || first(lines)}`, names: {}, trades: [], bad: {}, money: 0 };
+    account.money += amount || 0;
+    account.to = date;
+    // Only the lines show that this is an IRA: a contribution to it, or the match of Robinhood.
+    if (!id && (code === 'CFIR' || /\(IRA Match\)/.test(name))) Object.assign(account, { name: 'Robinhood IRA', type: 'ira' });
+    if (!fund || !quantity) continue;
     if (/^(BTO|BTC|STO|STC|OEXP|OASGN|OEXCS|OCA|OCC)$/.test(code)) account.options = true;
-    else if (['Buy', 'Sell'].includes(code) && shares > 0 && amount >= 0) account.trades.push({ date, fund, buy: code === 'Buy', shares, amount });
-    else account.bad[fund] ??= `the line "${code}" changes the shares`;
+    // REC: free shares, without an amount.
+    else if (['Buy', 'Sell', 'REC'].includes(code) && shares > 0 && (code === 'REC' || amount)) {
+      account.trades.push({ date, fund, buy: code !== 'Sell', shares, amount: Math.abs(amount) });
+      account.names[fund] = name;
+    } else account.bad[fund] ??= `the line "${code}" changes the shares`;
   }
-  if (!trades.length) throw new Error('this report has no trades in it');
-  return Object.values(accounts).map(({ trades, bad, options, ...account }) => {
+  const used = Object.values(accounts).filter(a => a.trades.length || a.options || Object.keys(a.bad).length);
+  if (!used.length) throw new Error('this report has no trades in it');
+  return used.map(({ trades, bad, options, money, ...account }) => {
     settle(account, trades, bad);
     if (options) account.notes.push('Options are not imported.');
+    if (money > -0.005 && !Object.values(bad).includes(SHORT)) {
+      account.cash = Math.max(0, cents(money));
+      account.notes.push('The cash is the sum of all lines. That is right only if the report starts on the day you opened the account, so compare it with Robinhood.');
+    }
     return account;
   });
+}
+
+// TIAA: the list of transactions. A sale has a negative quantity, and a fund has no ticker.
+function readTIAA([head, ...rows]) {
+  const lines = rows.reverse().map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])))
+    .map(r => ({ id: r.AccountId, date: usDay(r.Date ?? ''), fund: r.Security, buy: number(r.Quantity) > 0 && !/^sell/i.test(r.Action), shares: Math.abs(number(r.Quantity)), amount: Math.abs(number(r.Amount)), price: number(r.Price) }))
+    .filter(t => t.date && t.fund && t.shares > 0);
+  if (!lines.length) throw new Error('this file has no buys or sales in it');
+  return [...Map.groupBy(lines, t => t.id)].map(([id, trades]) => fromTrades(report('TIAA', id), trades));
+}
+// An account that is known only from its trades. Each fund starts at the price of its last trade.
+function fromTrades(account, trades) {
+  trades.sort((a, b) => a.date.localeCompare(b.date));
+  Object.assign(account, { trades, from: trades[0].date, to: trades.at(-1).date, funds: {}, bought: {}, notes: [], prices: {} });
+  for (const t of trades) {
+    t.amount ??= NaN;   // a saved file has null for it
+    if (t.price > 0) account.prices[t.fund] = { price: t.price, date: t.date };
+  }
+  settle(account, trades);
+  account.notes.push(`The shares come from the trades between ${account.from} and ${account.to}. They are right only if you had no shares before that. If you have files of other years, import them too.`);
+  return account;
 }
 
 // Quicken file: one INVSTMTRS block for each account. OFX version 1 does not close the value tags.
@@ -622,11 +694,12 @@ function readOFX(text) {
   return accounts;
 }
 
+const cents = v => +v.toFixed(2);
 // One holding for all the lots of a fund. Without the cost of every lot, the fund has no cost.
 export function holding(fund, lots) {
   const known = lots.every(l => l.cost !== null);
   return {
-    fund, value: sum(lots, l => l.value), cost: known ? sum(lots, l => l.cost) : null,
+    fund, value: cents(sum(lots, l => l.value)), cost: known ? cents(sum(lots, l => l.cost)) : null,
     ...(known && (lots.length > 1 || lots[0].date) && { lots: lots.map(({ date, shares, cost }) => ({ date, shares, cost })) }),
   };
 }
@@ -647,7 +720,9 @@ export function readSaved(text) {
     && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.short) && amount(a.cash) && items(a.holdings, holds)
       && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0 && lot(l))) && items(a.notes ?? [], n => typeof n === 'string')
       && items(a.sold ?? [], s => isDay(s.date) && typeof s.fund === 'string' && Number.isFinite(s.gain) && typeof s.short === 'boolean')
-      && Object.values(a.bought ?? {}).every(isDay)) && Object.values(s.known ?? {}).every(cls);
+      && [a.from, a.to].every(d => d === undefined || isDay(d))
+      && (a.trades === undefined || (a.trades?.length > 0 && items(a.trades, t => isDay(t.date) && typeof t.fund === 'string' && typeof t.buy === 'boolean' && t.shares > 0 && amount(t.amount) && amount(t.price))))
+      && Object.values(a.bought ?? {}).every(isDay)) && Object.values(s.known ?? {}).every(cls) && Object.values(s.names ?? {}).every(n => typeof n === 'string');
   if (!good) throw new Error('this is not a file that this page saved, or it is damaged');
   // An older version of this page did not use the short name of the country.
   for (const c of s.classes) {
@@ -847,6 +922,16 @@ export function readListing(reply, ticker) {
   const doubt = type === 'Common Stock' && (/\b(plc|ltd|limited|AG|SE|N\.?V|S\.?A)\b/i.test(name)
     || same.some(r => r.exchange === 'TSX' && r.instrument_type === type && r.instrument_name === name));
   return { name, type, doubt };
+}
+
+// The US funds and stocks in a reply of the symbol search, each once: { symbol: name }.
+export const readMatches = reply => Object.fromEntries((Array.isArray(reply?.data) ? reply.data : [])
+  .filter(r => r?.country === 'United States' && TICKER.test(r.symbol) && typeof r.instrument_name === 'string').map(r => [r.symbol, r.instrument_name]));
+
+// The prices in a reply of Twelve Data: { price } for one ticker, { ticker: { price } } for more.
+export function readPrices(reply, tickers) {
+  if (reply?.status === 'error' && !tickers.some(t => reply[t])) throw new Error(String(reply.message));
+  return Object.fromEntries(tickers.map(t => [t, Number((tickers.length > 1 ? reply?.[t] : reply)?.price)]).filter(([, price]) => price > 0));
 }
 
 // The companies with a ticker on the NYSE (Q13677) or Nasdaq (Q82059), and the country of each.
