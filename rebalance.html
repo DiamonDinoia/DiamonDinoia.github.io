@@ -11,7 +11,7 @@
   <link rel="canonical" href="https://diamondinoia.com/rebalance">
   <link rel="stylesheet" href="assets/style.css?v=tabs2">
   <style>
-    html { scroll-padding: 7rem 0; }   /* the tabs and the banner cover no field that has the focus */
+    html { scroll-padding: 7rem 0; scrollbar-gutter: stable; }   /* the tabs and the banner cover no field that has the focus */
     .editor-content, .article { max-width: none; }
     .editor { padding-top: 1rem; }
     .article h1 { font-size: 1.5rem; margin: 0; }
@@ -21,19 +21,18 @@
     .article p { margin: 0.5rem 0; }
     .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
     .head > div { display: flex; gap: 0.5rem; }
-    .head + p, .head + p + p { max-width: none; }
+    .head + p { max-width: none; }
     .article small { display: block; font-size: 0.8rem; line-height: 1.4; color: var(--text-secondary); }
     .article :is(input, select) { width: 100%; height: 2.25rem; padding: 0.3rem 0.5rem; font: 0.9rem var(--font-ui); color: var(--text-primary); background: var(--editor); border: 1px solid var(--text-muted); border-radius: 4px; color-scheme: dark; }
-    .article input:is([type=number], [type=date]) { font-family: var(--font-mono); }
-    .article input[type=number] { appearance: textfield; text-align: right; }
-    .article input::-webkit-inner-spin-button { display: none; }
+    .article input:is(.num, [type=date]) { font-family: var(--font-mono); }
+    .article .num { text-align: right; }
     .article input::placeholder { color: var(--text-secondary); font-style: italic; opacity: 1; }
     .article input:read-only { color: var(--text-secondary); border-style: dashed; }
     .article input:is([type=checkbox], [type=radio]) { width: 1.15rem; height: 1.15rem; min-height: 0; margin: 0; flex: none; accent-color: var(--blue); }
     .article input:invalid { border-color: var(--orange); }
     .article :is(input, select, button, summary, a):focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
     .article button { font: 0.85rem var(--font-ui); min-height: 2.25rem; padding: 0.3rem 0.8rem; color: var(--text-primary); border-color: var(--text-muted); }
-    .article button.x { padding: 0; width: 2.25rem; border-color: transparent; color: var(--text-secondary); }
+    .article button.x { padding: 0; width: 2.25rem; font-size: 1.2rem; border-color: transparent; color: var(--text-secondary); }
     .article button.x:hover { border-color: var(--red); color: var(--red); }
     .article label { font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); }
     .article summary { cursor: pointer; padding: 0.35rem 0; font-size: 0.9rem; color: var(--text-secondary); }
@@ -52,10 +51,11 @@
     .note { font-size: 0.85rem; color: var(--orange); }
     .note:empty, .said:empty, .mix:empty, #split:empty, #abroad:empty, [hidden] { display: none !important; }
 
-    #figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem 2rem; margin: 1rem 0; padding: 0.75rem 1rem; border-left: 4px solid var(--blue); background: var(--chrome); border-radius: 6px; }
+    #figures { display: flex; flex-wrap: wrap; gap: 0.5rem 3rem; margin: 0.75rem 0 0.5rem; padding: 0.5rem 1rem; border-left: 4px solid var(--blue); background: var(--chrome); border-radius: 6px; }
     #figures dt { font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); }
-    #figures dd { font: 700 1.5rem/1.4 var(--font-mono); }
+    #figures dd { font: 700 1.25rem/1.4 var(--font-mono); }
     #todo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: 2.25rem; }
+    .article:has(#tab-trades[aria-selected=true]) #todo { visibility: hidden; }   /* that tab lists them all */
 
     /* The tabs of the page. */
     #tabs { position: sticky; top: 2.3rem; z-index: 20; display: flex; flex-wrap: wrap; background: var(--editor); border-bottom: 1px solid var(--text-muted); }
@@ -69,19 +69,29 @@
     .card { min-width: 0; background: var(--chrome); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; }
     #accounts { container-type: inline-size; }
     .article .account { background: var(--chrome); border: 1px solid var(--text-muted); border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
-    .account h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; overflow-wrap: anywhere; }
+    .account h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin: 0 0 0.5rem; }
+    .article .account h2 > input { width: 24rem; min-width: 8rem; max-width: 100%; padding: 0; font: inherit; background: none; border-color: transparent; border-bottom: 1px dashed var(--text-muted); border-radius: 0; }
+    @supports (field-sizing: content) { .article .account h2 > input { width: auto; field-sizing: content; } }
     .account > .buttons { margin-bottom: 0; }
-    #prices { margin-bottom: 0.5rem; }
-    .account h2 small { font: 0.95rem var(--font-mono); color: var(--text-secondary); }
+    .article .account > .buttons > .remove { margin-left: auto; border-color: transparent; color: var(--text-secondary); }
+    .article .account > .buttons > .remove:hover { border-color: var(--red); color: var(--red); }
+    .article .account > .note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; max-width: none; }
+    .account > .note > span { flex: 0 1 auto; }
+    .online { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin-bottom: 0.5rem; }
+    .online > .check { font-size: 0.95rem; color: var(--text-primary); }
+    .online > p { flex: 1 1 20rem; max-width: none; }
+    .account h2 small { margin-left: auto; font: 700 1.1rem var(--font-mono); color: var(--text-primary); }
 
-    .want table { border-collapse: collapse; width: 100%; max-width: 66rem; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+    .want table { border-collapse: collapse; width: 100%; max-width: 90rem; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
     .want th { font: 0.85rem var(--font-ui); color: var(--text-secondary); text-align: right; padding: 0 0.5rem 0.35rem; }
     .want td { text-align: right; padding: 0.35rem 0.5rem; border-top: 1px solid var(--border); white-space: nowrap; }
-    .want :is(th, td):first-child { padding-left: 0; text-align: left; width: 40%; }
+    .want :is(th, td):first-child { padding-left: 0; text-align: left; width: 34%; }
+    .want th:nth-child(3) { text-align: left; padding-left: 1.5rem; }
+    .want td:nth-child(3) { padding-left: 1.5rem; }
     .want th:first-child { padding-left: calc(0.5rem + 1px); }
     .want .target > td:last-child { padding-right: 0; width: 2.25rem; }
     .aim { display: flex; justify-content: flex-end; align-items: center; gap: 0.25rem; }
-    .aim > input[type=number] { width: 6.5rem; }
+    .aim > .num { width: 6.5rem; }
     .aim > input[type=range] { flex: 1; min-width: 6rem; margin-right: 0.5rem; }
     .aim > :last-child { width: 5rem; text-align: left; }
     .want .buy > td { text-align: left; white-space: normal; border: 0; padding: 0 0 0.75rem 0.75rem; }
@@ -114,17 +124,26 @@
     .rows { margin: 0.75rem 0; }
     .hold { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.75rem; padding: 0.6rem 0; border-top: 1px solid var(--text-muted); }
     .hold > * { min-width: 0; }
+    .hold > label:has(.num) > span { display: block; padding-right: 0.5rem; text-align: right; }
+    .hold > .symbol { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; }
+    .article .hold > .symbol > input { width: 8rem; }
     .hold > .cls { grid-area: 2 / 1 / auto / -1; }
     .hold > .x { grid-area: 1 / 3; }
     .hold > .value { grid-area: 1 / 2; }
     .hold > .more { grid-column: 1 / -1; justify-self: start; }
     .hold > .more > span:last-child { display: none; }
     .hold > :is(.lots, .said, .mix) { grid-column: 1 / -1; }
-    .hold:not(.all) > :is(.shares, .price, .money, .at, .cost) { display: none; }
+    @container (max-width: 41.99rem) {   /* a long name needs the whole line */
+      .hold:not(.all) > :is(.shares, .price:not(:has(:required, :focus)), .money, .at, .cost) { display: none; }
+      .named .hold > .name { grid-area: 1 / 1 / auto / 3; }
+      .named .hold > .value { grid-area: 2 / 1 / auto / -1; }
+      .named .hold > .cls { grid-row: 3; }
+    }
     @container (min-width: 42rem) {
+      .account > .top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 1rem; }
+      .account > .top > * { flex: 1 1 13rem; max-width: 22rem; }
+      .account > .top > .rates { max-width: none; padding-top: 1.35rem; }
       .hold { grid-template-columns: 4fr 4fr 4rem 4.75rem 4fr 4fr 4fr 2.25rem; }
-      .hold:not(.all) > :is(.shares, .price, .money, .at) { display: block; }
-      .account:not(.untaxed) .hold:not(.all) > .cost { display: block; }
       .hold > .name { grid-area: 1 / 1 / auto / 4; }
       .hold > .cls { grid-area: 1 / 4 / auto / 8; }
       .hold > .x { grid-area: 1 / 8; }
@@ -145,20 +164,21 @@
     }
     /* A wide screen shows a spreadsheet: cells without a gap, and the names of the columns once. */
     @container (min-width: 68rem) {
-      .hold { grid-template-columns: minmax(8rem, 4fr) minmax(var(--name, 15rem), 6fr) minmax(5.5rem, 2fr) minmax(5.5rem, 2fr) 4.75rem 7.25rem minmax(7rem, 3fr) minmax(7rem, 3fr) 7rem 2.25rem; gap: 0; padding: 0; border: 0; }
-      .untaxed .hold { grid-template-columns: minmax(8rem, 4fr) minmax(var(--name, 15rem), 6fr) minmax(5.5rem, 2fr) minmax(5.5rem, 2fr) 4.75rem 7.25rem minmax(7rem, 3fr) 2.25rem; }
+      .hold { grid-template-columns: minmax(8rem, var(--fund, 4fr)) minmax(var(--name, 15rem), 6fr) minmax(5.5rem, 2fr) minmax(5.5rem, 2fr) 4.75rem 7.25rem minmax(7rem, 3fr) minmax(7rem, 3fr) 7rem 2.25rem; gap: 0; padding: 0; border: 0; }
+      .named .hold { --fund: 8fr; }
+      .untaxed .hold { grid-template-columns: minmax(8rem, var(--fund, 4fr)) minmax(var(--name, 15rem), 6fr) minmax(5.5rem, 2fr) minmax(5.5rem, 2fr) 4.75rem 7.25rem minmax(7rem, 3fr) 2.25rem; }
       .hold > :is(.name, .cls, .x, .shares, .price, .money, .at, .value, .cost, .more) { grid-area: 1 / auto; }
       .hold > .at { grid-column: 6; }
       .hold > .value { grid-column: 7; }
       .hold > .cost { grid-column: 8; }
       .hold > .more { grid-column: 9; justify-self: stretch; padding-inline: 0.25rem; border-color: transparent; color: var(--blue); }
       .hold > .x { grid-column: -2; }
-      .hold ~ .hold > :is(label, .at) > span:first-child { display: none; }
+      .hold ~ .hold > :is(label:not(.symbol), .at) > span:first-child { display: none; }
       .hold ~ .hold { margin-top: -1px; }
       .hold > label > :is(input, select) { border-radius: 0; width: calc(100% + 1px); position: relative; }
       .hold > label > :is(input, select):is(:focus, :invalid) { z-index: 1; }
       .hold > .at > span + span { border-block: 1px solid var(--text-muted); height: 2.25rem; }
-      .hold > :is(.lots, .said, .mix) { margin: 0.35rem 0 0.75rem; }
+      .hold > :is(.lots, .said, .mix, .symbol) { margin: 0.35rem 0 0.75rem; }
     }
 
     .do { display: grid; gap: 1rem; align-items: start; }
@@ -175,7 +195,7 @@
     #plan .trade { display: grid; grid-template-columns: 2.5rem 8rem minmax(0, 1fr); gap: 0 0.75rem; margin: 0; padding: 0.35rem 0; border-top: 1px solid var(--border); font-size: 0.95rem; }
     #plan .trade > span { font-family: var(--font-mono); text-align: right; }
     #plan .trade > div { overflow-wrap: anywhere; }
-    #plan .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+    #plan .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-bottom: 0.5rem; }
     .Sell > b { color: var(--orange); }
     .Buy > b { color: var(--green); }
     #plan details li { font-size: 0.85rem; color: var(--text-secondary); margin: 0.15rem 0; }
@@ -216,7 +236,7 @@
       .want tr > :first-child { grid-column: 1 / 4; width: auto; }
       .want tr:not(.buy) > :last-child { grid-area: 1 / 4; width: auto; }
       .want tr > :nth-child(2) { text-align: left; padding-left: calc(0.5rem + 1px); }
-      .want tr > :nth-child(3) { text-align: center; }
+      .want tr > :nth-child(3) { text-align: center; padding-left: 0; }
       .want tr > :nth-child(5) { grid-column: 1 / -1; text-align: left; }
       .want .target > :nth-child(5):has(button)::before { content: 'What to buy: '; font-size: 0.85rem; color: var(--text-secondary); }
       .aim { justify-content: center; }
@@ -226,14 +246,14 @@
       html { scroll-padding-bottom: 9rem; }
       .card, .article .account { padding: 0.75rem 0.5rem; }
       .article #tabs > [role=tab] { padding: 0.3rem 0.4rem; min-width: 2.75rem; font-size: 0.9rem; }
-      #figures { grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; padding: 0.75rem; }
-      #figures dd { font-size: 1.25rem; }
+      #figures { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; padding: 0.5rem 0.75rem; }
+      #figures > :only-child { grid-column: 1 / -1; }
       #plan .trade { grid-template-columns: 2.5rem minmax(0, 1fr); }
       #plan .trade > span { text-align: left; }
       #plan .trade > div { grid-column: 2; }
       .aim { flex-wrap: wrap; }
       .aim > input[type=range] { flex: 1 0 100%; margin: 0; }
-      .aim > input[type=number] { width: auto; min-width: 0; flex: 1; }
+      .aim > .num { width: auto; min-width: 0; flex: 1; }
       #rates > div { grid-template-columns: 1fr 1fr; }
       #rates small { grid-column: 1 / -1; }
     }
@@ -277,8 +297,7 @@
             <button type="button" class="year-pill" id="clear">Clear</button>
           </div>
         </div>
-        <p>The trades that bring you closest to your target without capital gains tax. For US accounts. Your numbers stay on your computer. Check them before you trade.</p>
-        <p><a href="#files">How to get the files, or fill in a sample</a></p>
+        <p>The trades that bring you closest to your target without capital gains tax. For US accounts. Your numbers stay on your computer. Check them before you trade. <a href="#files">How to get the files, or fill in a sample</a></p>
         <input type="file" id="file" accept=".csv,.qfx,.ofx,.xml,.json" multiple hidden>
         <p class="note" id="problem" role="alert"></p>
         <dl id="figures"></dl>
@@ -288,7 +307,7 @@
         <div id="tabs" role="tablist" aria-label="Parts of the page"></div>
         <div id="panels">
           <section id="panel-accounts">
-            <p class="said" id="prices" role="status"></p>
+            <div class="online"><label class="check"><input type="checkbox" class="switch" id="get-prices"> Current prices, from CNBC</label> <p class="said" id="prices" role="status"></p></div>
             <div id="accounts"></div>
             <button type="button" class="year-pill" id="add-account">Add an account</button>
             <small id="paste">You can paste cells from a spreadsheet. The columns are the ticker, the class, the shares, the price, the value and the cost. Enter goes to the next row.</small>
@@ -319,9 +338,9 @@
               <label class="check"><input type="checkbox" class="switch" id="home-only"> Foreign assets only in taxable accounts</label>
               <small>There you can often get the foreign tax on dividends back. In an IRA, a 401(k) or an HSA you cannot. The plan then sells the foreign funds in those accounts first.</small>
               <label id="limit">Sell only if a class is off its target by more than (points)
-                <input type="number" id="band" min="0" step="any" placeholder="0"></label>
+                <input id="band" placeholder="0"></label>
               <label>Losses you can still use (US dollars)
-                <input type="number" id="losses" min="0" step="any" placeholder="0">
+                <input id="losses" placeholder="0">
                   <small>Net losses from past years that no gain has used yet. Add the net loss of this year only if your files do not show those sales. The plan can take gains up to this amount without tax.</small></label>
             </details>
             <div id="plan" aria-live="polite"></div>
@@ -451,7 +470,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, priceQuery, readPrices, nameQuery, readTicker, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=17';
+    import { number, rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, priceQuery, readPrices, nameQuery, readTicker, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=17';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -576,14 +595,32 @@ Roth IRA,Cash,,,,150,
       input.addEventListener('input', () => { object[key] = input.value.trim(); edited(); });
       return input;
     }
+    // A field for a number shows 1,234.50, and all the digits while the cursor is in it.
+    const DIGITS = { cash: [2, 2], value: [2, 2], cost: [2, 2], losses: [2, 2], price: [2, 4] };
+    function setNumber(input, v) {
+      input.exact = v == null ? '' : +v.toPrecision(12);
+      if (input === document.activeElement || (v == null && input.validity.patternMismatch)) return;   // a wrong number stays to be corrected
+      const [least, most] = DIGITS[input.dataset.unit] ?? [0, 8];
+      input.value = v == null ? '' : v.toLocaleString('en-US', { minimumFractionDigits: least, maximumFractionDigits: most });
+    }
+    function numeric(input, unit, then) {
+      for (const [k, v] of Object.entries({ type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'num', 'data-unit': unit, pattern: '\\s*\\$?(\\d{1,3}(,\\d{3})+|\\d*)(\\.\\d*)?\\s*', title: 'A number like 1234.50' })) input.setAttribute(k, v);
+      const read = text => { const v = number(String(text)); return Number.isFinite(v) ? v : null; };
+      input.addEventListener('input', () => { input.exact = input.value; then(read(input.value)); });
+      input.addEventListener('focus', () => {
+        if (input.validity.patternMismatch || input.value === String(input.exact)) return;
+        input.value = input.exact; input.select();   // a new value drops the selection, and typing would add digits
+      });
+      input.addEventListener('blur', () => setNumber(input, read(input.exact)));   // a price can arrive while the cursor is here
+      return input;
+    }
     function amount(object, key, name, placeholder = '0', then) {
-      const input = el('input', { type: 'number', min: 0, step: 'any', 'aria-label': name, placeholder });
-      input.value = object[key] ?? '';
-      input.addEventListener('input', () => {
-        object[key] = input.value === '' ? null : +input.value;
+      const input = numeric(el('input', { 'aria-label': name, placeholder }), key, v => {
+        object[key] = v;
         then?.();
         edited();
       });
+      setNumber(input, object[key]);
       return input;
     }
     function choice(object, key, name, options, then) {
@@ -656,7 +693,7 @@ Roth IRA,Cash,,,,150,
             $('classes').querySelectorAll('.target')[i].querySelector('[aria-expanded]').textContent = toBuy(c);
             edited(); findPrices();
           });
-          refreshers.push(() => { if (price !== document.activeElement) price.value = b.price ?? ''; });
+          refreshers.push(() => setNumber(price, b.price));
           return el('div', { className: 'pick' }, label('Ticker or name', name), label(`Price (${b.currency ?? 'USD'})`, price),
             remove(() => { c.buy.splice(j, 1); if (!c.buy.length) delete c.buy; edited(); draw(); }, b.fund || `ticker ${j + 1}`));
         }),
@@ -672,6 +709,11 @@ Roth IRA,Cash,,,,150,
     const said = new WeakMap(), show = new WeakMap();
     // h.auto: the page filled in the class. h.check: no plan before the visitor says that the class is right.
     const picked = h => { delete h.auto; delete h.check; said.delete(h); };
+    const toCheck = h => h.check && h.cls !== null && h.fund;
+    function confirmClasses(own) {
+      for (const h of own) { delete h.check; said.delete(h); }
+      edited(); draw();
+    }
 
     function drawHolding(h, a, options, drop) {
       const col = (name, input) => { input.dataset.col = name; return input; };
@@ -693,6 +735,7 @@ Roth IRA,Cash,,,,150,
       mix.addEventListener('input', () => picked(h));
       const name = col('fund', text(h, 'fund', 'Ticker or name'));
       const symbol = el('input', { type: 'text', pattern: '[A-Za-z]{1,5}(\\.[A-Za-z])?', 'aria-label': `Ticker for the price of ${h.fund}` });
+      symbol.addEventListener('blur', refresh);   // a ticker can come while the cursor is here
       symbol.addEventListener('change', () => {
         const { [h.fund]: old, ...others } = state.tickers ?? {}, now = symbol.value.trim().toUpperCase();
         state.tickers = now && symbol.validity.valid ? { ...others, [h.fund]: now } : others;
@@ -745,11 +788,11 @@ Roth IRA,Cash,,,,150,
       }
 
       function refresh() {
-        const write = (input, v) => { if (input !== document.activeElement) input.value = v == null ? '' : +v.toFixed(4); };
         const all = h.lots ? priced({ ...h, value: (h.value ?? 0) * inUSD(h.currency) }, today()) : [], known = priceOf(h);
-        write(held, h.lots ? heldShares(h) : h.shares); write(price, known); write(value, h.value); write(cost, h.lots ? total(all, l => l.cost) : h.cost);
+        setNumber(held, h.lots ? heldShares(h) : h.shares); setNumber(price, known); setNumber(value, h.value); setNumber(cost, h.lots ? total(all, l => l.cost) : h.cost);
         held.readOnly = cost.readOnly = !!h.lots;
         price.required = unsaid(h) && heldShares(h) > 0;
+        price.placeholder = price.required ? 'type it' : '';
         value.required = !!h.fund && !price.required;
         cls.required = h.value > 0;
         const priceless = !(h.value > 0) && known === null, old = !priceless && isOld(h);
@@ -762,7 +805,8 @@ Roth IRA,Cash,,,,150,
         const last = unsaid(h) && heldShares(h) > 0 && lastTrade(h.fund);
         symbol.parentElement.hidden = !may('prices') || !h.fund || TICKER.test(h.fund.toUpperCase());
         if (symbol !== document.activeElement) symbol.value = state.tickers?.[h.fund] ?? '';
-        note.textContent = [said.get(h) || (h.check && h.cls !== null ? 'Check the class.' : ''), unsaid(h) && heldShares(h) > 0 && `The file has no current price. Type it${last ? `. Your last trade was at ${exact(last.price)} on ${day(last.date)}` : ''}.`].filter(Boolean).join(' ');
+        note.textContent = [said.get(h), last && `Your last trade was at ${exact(last.price)} on ${day(last.date)}.`].filter(Boolean).join(' ');
+        name.title = h.fund;
         if (Array.isArray(h.cls)) sum.textContent = `${sumUp(h.cls).text}${sumUp(h.cls).right ? '' : ' The web page of the fund shows the percentages.'}`;
         if (!opened.has(h)) return;
         all.forEach((l, i) => {
@@ -773,7 +817,6 @@ Roth IRA,Cash,,,,150,
 
       const line = el('div', { className: 'row hold' }, label('Ticker or name', name, 'name'), label('Class', cls, 'cls'), label('Shares', held, 'shares'), label('Price', price, 'price'),
         label('Currency', currencies(h, 'currency', `Currency of ${h.fund}`), 'money'), el('div', { className: 'at' }, el('span', null, 'Price of'), at), label('Value', value, 'value'), label('Cost (USD)', cost, 'cost'), more, remove(drop, h.fund || 'this row'), note, label('Ticker for the price', symbol, 'symbol'), mix, lines);
-      line.addEventListener('focusout', refresh);   // a price can come while the focus is in its field
       build();
       drawMix();
       show.set(h, () => { cls.value = Array.isArray(h.cls) ? 'mix' : h.cls ?? ''; drawMix(); refresh(); });
@@ -834,20 +877,23 @@ Roth IRA,Cash,,,,150,
       const rows = el('div', { className: 'rows' }, ...held.map(h => h.line));
       const type = choice(a, 'type', 'Account type', Object.entries(TYPES).map(([id, t]) => [id, t.name]), () => { delete a.rate; delete a.short; });   // they belong to the old type
       type.required = true;
-      const title = el('h2', { id: `title-${k}` });
-      const box = el('section', { className: 'account', id: `account-${k}`, 'aria-labelledby': title.id }, title, asks,
-        el('div', { className: 'top' }, label('Account', text(a, 'name', 'Account name')), label('Type', type),
-          el('div', { className: 'coins' }, label('Cash', Object.assign(amount(a, 'cash', 'Cash', ''), { required: true })), label('Currency', currencies(a, 'cashIn', 'Currency of the cash')))),
-        el('details', { className: 'rates' }, rates, el('div', { className: 'top' },
-          label(two ? 'Long-term tax (%)' : 'Tax on gains (%)', amount(a, 'rate', two ? 'Tax on long-term gains in %' : 'Tax on gains in %', String(TYPES[a.type].rate))),
-          two && label('Short-term tax (%)', short))), sales, oldest, rows, wrong,
-        ...(a.notes ?? []).map((n, i) => el('p', { className: 'note' }, `${n.replace(/\b\d{4}-\d\d-\d\d\b/g, day)} `, button('OK', () => { a.notes.splice(i, 1); edited(); draw(); }, { 'aria-label': `OK, remove this note: ${n}` }))),
+      const size = el('small'), name = text(a, 'name', 'Account name');
+      name.placeholder = 'Name of the account';
+      const check = el('p', { className: 'note' }, el('span'), button('', () => confirmClasses(a.holdings.filter(toCheck))));
+      const box = el('section', { className: 'account', id: `account-${k}`, 'aria-labelledby': `title-${k}` }, el('h2', { id: `title-${k}` }, name, size), asks, check,
+        el('div', { className: 'top' }, label('Type', type),
+          el('div', { className: 'coins' }, label('Cash', Object.assign(amount(a, 'cash', 'Cash', ''), { required: true })), label('Currency', currencies(a, 'cashIn', 'Currency of the cash'))),
+          el('details', { className: 'rates' }, rates, el('div', { className: 'top' },
+            label(two ? 'Long-term tax (%)' : 'Tax on gains (%)', amount(a, 'rate', two ? 'Tax on long-term gains in %' : 'Tax on gains in %', String(TYPES[a.type].rate))),
+            two && label('Short-term tax (%)', short)))), sales, oldest, rows, wrong,
+        ...(a.notes ?? []).map((n, i) => el('p', { className: 'note' }, el('span', null, n.replace(/\b\d{4}-\d\d-\d\d\b/g, day)), button('OK', () => { a.notes.splice(i, 1); edited(); draw(); }, { 'aria-label': `OK, remove this note: ${n}` }))),
         el('div', { className: 'buttons' }, button('Add a fund or stock', () => addRow(a)), button('Update from a file', () => pickFile(a)),
           button('Remove the account', () => {
             if (!confirm(`Remove ${a.name}?`)) return;
             state.accounts.splice(k, 1);
             edited(); draw();
-          })));
+          }, { className: 'year-pill remove' })));
+      box.classList.toggle('named', a.holdings.some(h => h.fund && !TICKER.test(h.fund.toUpperCase())));
       const at = e => held.findIndex(h => h.line.contains(e.target));
       rows.addEventListener('keydown', e => {
         const { col } = e.target.dataset, step = { Enter: 1, ArrowDown: 1, ArrowUp: -1 }[e.key];
@@ -868,8 +914,13 @@ Roth IRA,Cash,,,,150,
         edited(); draw(); findClasses(); findPrices();
       });
       refreshers.push(() => {
-        title.replaceChildren(a.name || 'Account', el('small', null, unsure(a) ? '–' : shown(worth(a))));
+        const sum = worth(a), part = unsure(a);
+        size.textContent = !Number.isFinite(sum) || (part && !sum) ? '–' : `${shown(sum)}${part ? ' so far' : ''}`;
         asks.textContent = needs(a).join(' ');
+        const auto = [...new Set(a.holdings.filter(toCheck).map(h => h.fund))];
+        check.hidden = !auto.length;
+        check.firstChild.textContent = `The page filled in the class${auto.length > 1 ? 'es' : ''} of ${list(auto)}. Check ${auto.length > 1 ? 'them' : 'it'}.`;
+        check.lastChild.textContent = auto.length > 1 ? 'They are right' : 'It is right';
         rates.textContent = `Tax on gains: ${two ? `${rateOf(a)}% long-term, ${shortRateOf(a)}% short-term` : `${rateOf(a)}%`}`;
         short.placeholder = shortRateOf({ ...a, short: null });
         const [long, brief] = [false, true].map(kind => soldThisYear(a, today()).filter(s => s.short === kind));
@@ -898,8 +949,8 @@ Roth IRA,Cash,,,,150,
       $('add-class').disabled = !offer().groups.length;
       drawAccounts();
       drawSettings();
-      $('losses').value = state.losses ?? '';
-      $('band').value = state.band ?? '';
+      setNumber($('losses'), state.losses);
+      setNumber($('band'), state.band);
       $('home-only').checked = !!state.homeOnly;
       const home = $('home').value = state.home ?? COUNTRIES[0];
       $('abroad').textContent = home === COUNTRIES[0] ? '' : `"${shortOf(home)}" is ${home === COUNTRIES.at(-1) ? 'a country that is not in the list' : home}. "International" is everything outside of it. The taxes stay US taxes.`;
@@ -1026,7 +1077,7 @@ Roth IRA,Cash,,,,150,
     // Asks once for each ticker: for all of them when the page opens, and then for the new ones.
     async function findPrices() {
       const tell = (text, again) => { for (const id of ['prices', 'prices-said']) $(id).replaceChildren(text, again ? button('Try again', findPrices) : ''); };
-      const off = () => { tell(''); $('prices').replaceChildren(turnOn()); };
+      const off = () => { tell(''); $('prices').textContent = `${holdings().some(h => unsaid(h) && heldShares(h) > 0) ? 'Your files have no current prices. Turn this on, or type them. ' : ''}CNBC then sees your tickers, the names of your funds and your IP address.`; };
       if (!may('prices')) return off();
       tell('Asking CNBC for the prices…');
       if (busy) return;   // the loop below also takes the tickers that come now
@@ -1102,6 +1153,7 @@ Roth IRA,Cash,,,,150,
     }
     function drawSettings() {
       for (const name of ['names', 'homes', 'prices', 'rates']) $(`use-${name}`).checked = may(name);
+      $('get-prices').checked = may('prices');
       $('use-homes').disabled = !may('names');
       $('currency').value = wanted ?? coin();
       $('rates').replaceChildren(...used().map(c => {
@@ -1122,6 +1174,7 @@ Roth IRA,Cash,,,,150,
       if (name === 'names' && !e.target.checked) for (const h of holdings()) if (!titleOf(h.fund)) said.delete(h);   // the notes from outside go
       store(); draw(); findClasses(); findPrices(); findRates();
     });
+    $('get-prices').addEventListener('change', () => $('use-prices').click());
     $('currency').append(...CURRENCIES.map(c => el('option', null, c)));
     $('currency').addEventListener('change', () => {
       wanted = $('currency').value === coin() ? undefined : $('currency').value;
@@ -1188,7 +1241,7 @@ Roth IRA,Cash,,,,150,
       state.known = { ...state.known, ...Object.fromEntries(a.holdings.filter(h => h.cls !== null && !h.check).map(h => [h.fund, h.cls])) };
       state.names = { ...state.names, ...Object.fromEntries(entries.flatMap(([name]) => f.names?.[name] ? [[name, f.names[name]]] : [])) };
       Object.assign(a, { id: f.id, cash: f.cash ?? a.cash, cashIn: f.cash === null ? a.cashIn : f.cashIn, bought: f.bought, sold: f.sold ?? a.sold, notes: f.notes, holdings: [...fresh, ...menu], from: f.from, to: f.to, trades: f.trades, prices: f.prices, oldest: f.oldest });
-      if (f.cash === null) a.notes.push(`The file does not show the cash${a.cash === null ? ', so type it in.' : '. The number here is the one from before. Correct it if it is not right.'}`);
+      if (f.cash === null && a.cash !== null) a.notes.push('The file does not show the cash. The number here is the one from before. Correct it if it is not right.');
     }
 
     $('file').addEventListener('change', async () => {
@@ -1213,7 +1266,7 @@ Roth IRA,Cash,,,,150,
         taker ? button(`Give the rest to ${taker.name}`, () => { taker.target = null; edited(); draw(); }) : '');
       [...$('classes').querySelectorAll('.target')].forEach((row, i) => {
         const c = state.classes[i], slide = row.querySelector('[type=range]');
-        row.querySelector('.aim [type=number]').placeholder = c?.ask ? 'type it' : want[i];
+        row.querySelector('.aim .num').placeholder = c?.ask ? 'type it' : want[i];
         if (slide) { slide.value = want[i]; slide.disabled = i === last; }
       });
       $('total').className = right ? '' : 'note';
@@ -1235,14 +1288,11 @@ Roth IRA,Cash,,,,150,
 
     // The classes that wait for the visitor, a line for each fund, with one button for all.
     function unchecked() {
-      const wait = holdings().filter(h => h.check && h.cls !== null && h.fund);
+      const wait = holdings().filter(toCheck);
       const share = h => Array.isArray(h.cls) ? list(h.cls.flatMap((v, i) => v ? [`${v}% ${state.classes[i].name}`] : [])) : state.classes[h.cls].name;
       const lines = [...new Set(wait.map(h => `${[h.fund, titleOf(h.fund)].filter((t, i, all) => t && all.indexOf(t) === i).join(', ')}: ${share(h)}`))];
       return lines.length ? [el('p', { className: 'note' }, 'Are these classes right? The page filled them in, and the plan depends on them. To change one, open its account.'), el('ul', null, ...lines.map(t => el('li', null, t))),
-        el('div', { className: 'buttons' }, button(lines.length > 1 ? 'They are right' : 'It is right', () => {
-          for (const h of wait) { delete h.check; said.delete(h); }
-          edited(); draw();
-        }))] : [];
+        el('div', { className: 'buttons' }, button(lines.length > 1 ? 'They are right' : 'It is right', () => confirmClasses(wait)))] : [];
     }
 
     // The line above the tabs and the marks on the tabs: what the plan waits for.
@@ -1339,10 +1389,11 @@ Roth IRA,Cash,,,,150,
 
     // The numbers at the top and in the table of the classes. Without a plan, only the total can be known.
     function showFigures(plan, aside = []) {
-      const saved = plan ? savedBy(plan) : 0, part = v => plan ? percent(v) : '–', own = state.classes.length;
+      const saved = plan ? savedBy(plan) : 0, own = state.classes.length, sum = total(state.accounts, worth), part = state.accounts.some(unsure);
       const figure = (name, value) => el('div', null, el('dt', null, name), el('dd', null, value));
-      $('figures').replaceChildren(figure('Total', state.accounts.some(unsure) || !inUSD(coin()) ? '–' : shown(total(state.accounts, worth))), figure('In the wrong class now', part(plan?.driftBefore)), figure('In the wrong class after the trades', part(plan?.driftAfter)),
-        figure(saved >= 0.5 ? 'Tax saved this year' : 'Tax on the trades', plan ? dollars(saved >= 0.5 ? saved : Math.max(0, plan.tax)) : '–'));
+      $('figures').replaceChildren(figure(part ? 'Total so far' : 'Total', !Number.isFinite(sum) || (part && !sum) || !inUSD(coin()) ? '–' : shown(sum)),
+        ...(plan ? [figure('In the wrong class now', percent(plan.driftBefore)), figure('In the wrong class after the trades', percent(plan.driftAfter)),
+          figure(saved >= 0.5 ? 'Tax saved this year' : 'Tax on the trades', dollars(saved >= 0.5 ? saved : Math.max(0, plan.tax)))] : []));
       // Without a plan, only what the visitor has now, once each account is complete. Money for emergencies in bonds needs the plan.
       const known = !plan && !state.classes[CASH].bonds && inUSD(coin()) && !state.accounts.some(a => needs(a).length || unsure(a)) ? total(state.accounts, worth) : 0;
       const held = i => total(state.accounts, a => total(a.holdings, h => h.value * inUSD(h.currency) * (Array.isArray(h.cls) ? (h.cls[i] ?? 0) / 100 : +(h.cls === i))) + (i === CASH ? a.cash * inUSD(a.cashIn) : 0));
@@ -1419,8 +1470,7 @@ Roth IRA,Cash,,,,150,
       edited(); draw();
       $('accounts').lastElementChild.querySelector('input').focus();
     });
-    $('losses').addEventListener('input', () => { state.losses = $('losses').value === '' ? null : +$('losses').value; edited(); });
-    $('band').addEventListener('input', () => { state.band = $('band').value === '' ? null : +$('band').value; edited(); });
+    for (const key of ['losses', 'band']) numeric($(key), key, v => { state[key] = v; edited(); });
     $('home-only').addEventListener('change', () => { state.homeOnly = $('home-only').checked; edited(); });
     const group = (label, test) => el('optgroup', { label }, ...COUNTRIES.filter(test).map(name => el('option', null, name)));
     $('home').append(group('Developed markets', c => isEmerging(c) === false), group('Emerging markets', isEmerging), ...COUNTRIES.filter(c => isEmerging(c) === undefined).map(name => el('option', null, name)));
