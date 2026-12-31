@@ -547,7 +547,7 @@ test('a holding is in whole cents', () => {
 });
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
-  const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', homeOnly: true, currency: 'EUR', rates: { EUR: { rate: 1.1, at: '2026-02-01' } }, use: { funds: true, rates: false }, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0, dollars: true, bonds: true }, { name: 'Stocks', target: 100, dollars: true, buy: [{ fund: 'F', price: 3, at: '2026-02-01', currency: 'EUR' }] }],
+  const state = { mode: 'harvest', losses: null, band: 5, smallest: 50, home: 'Japan', homeOnly: true, currency: 'EUR', rates: { EUR: { rate: 1.1, at: '2026-02-01' } }, use: { funds: true, rates: false }, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0, dollars: true, bonds: true }, { name: 'Stocks', target: 100, dollars: true, buy: [{ fund: 'F', price: 3, at: '2026-02-01', currency: 'EUR' }] }],
     accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, leave: true, cashIn: 'GBP', notes: ['n'], oldest: ['F'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, prices: { X: { price: 3, date: '2026-01-02' } },
       from: '2026-01-01', to: '2026-02-01', trades: [{ date: '2026-01-02', fund: 'F', buy: true, shares: 1, amount: 2, price: null }],
       holdings: [{ fund: 'F', cls: 1, auto: true, check: true, value: 3, cost: 2, shares: 1, price: 3, at: '2026-02-01', currency: 'EUR', lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
@@ -557,7 +557,7 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
     mixed.accounts[0].holdings[0].cls = cls;
     assert.deepEqual(readSaved(JSON.stringify(mixed)), mixed);
   }
-  const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.band = '1', s => s.home = 'Atlantis', s => s.home = null, s => s.homeOnly = 'yes', s => s.classes[1].target = 'a', s => s.accounts = {},
+  const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.band = '1', s => s.smallest = '1', s => s.home = 'Atlantis', s => s.home = null, s => s.homeOnly = 'yes', s => s.classes[1].target = 'a', s => s.accounts = {},
     s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].rate = '5', s => s.accounts[0].short = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.accounts[0].holdings[0].cls = ['60', 40], s => s.accounts[0].holdings[0].cls = [50, 25, 25], s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
     s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], s => s.accounts[0].oldest = [1], ...[null, { date: '1/2/26' }, { gain: '3' }, { short: null }, { fund: 1 }].map(wrong => s => s.accounts[0].sold = [wrong && { ...s.accounts[0].sold[0], ...wrong }]), s => s.accounts[0].wait = { X: [{}] }, s => s.accounts[0].holdings[1] = null];
   damage.push(...['auto', 'check'].map(key => s => s.accounts[0].holdings[0][key] = 'yes'), ...[null, 3, { price: '3', date: '2026-01-02' }, { price: 0, date: '2026-01-02' }, { price: 3, date: '1/2/26' }].map(v => s => s.accounts[0].prices.X = v),
@@ -996,4 +996,24 @@ test('a limit in points stops the sales if the cash alone brings each class clos
   for (const band of [0, 0.039]) assert.deepEqual([run(band).within, Math.round(sum(run(band).sells.filter(s => !s.cash)))], [undefined, 4], band);
   assert.deepEqual([run(0.04, 'taxed').within, run(0.04, 'harvest').within, run(0.04, 'cash').within], [true, undefined, undefined]);
   assert.equal(rebalance([0, 1], [{ type: 'ira', cash: 0, holdings: [] }], 'rebalance', 0, 0.05), null);
+});
+
+test('the plan leaves out the trades below the smallest one, and comes as close as it can with the others', () => {
+  const fund = (name, cls, value) => ({ fund: name, cls, value, cost: null });
+  const accounts = [{ type: 'ira', cash: 30, holdings: [fund('A', 1, 5000), fund('B', 2, 4000), fund('C', 3, 970)] }];
+  const run = (smallest, mode = 'rebalance', band = 0) => rebalance([0, 0.45, 0.45, 0.1], accounts, mode, 0, band, [], [], [], [], smallest);
+  const trades = plan => [...plan.sells.filter(s => !s.cash), ...plan.buys].map(t => [t.fund ?? t.cls, Math.round(t.amount)]);
+  assert.deepEqual([run(0).skipped, trades(run(0))], [0, [['A', 500], ['B', 500], ['C', 30]]]);
+  assert.deepEqual([run(30).skipped, trades(run(30))], [0, trades(run(0))]);
+  assert.equal(run(30.004).skipped, 0);   // the page shows cents, so $30.00 is not below it
+  // Without the purchase of $30, the other two classes share its $30.
+  assert.deepEqual([run(31).skipped, trades(run(31))], [1, [['A', 485], ['B', 515]]]);
+  assert.ok(Math.abs(run(31).driftAfter - 0.003) < 1e-9);
+  // Too high for each trade: the cash stays.
+  assert.deepEqual([trades(run(600)), run(600).after[0], run(600).driftAfter === run(600).driftBefore], [[], 30, true]);
+  // The limit in points and the other rules get it too.
+  assert.deepEqual([trades(run(31, 'cash')), trades(run(31, 'cash', 0.2)), trades(run(31, 'rebalance', 0.2))], [[], [], []]);
+  // Cash that stays is no trade.
+  const keep = rebalance([0.002, 0.998], [{ type: 'ira', cash: 0, holdings: [fund('A', 1, 1000)] }], 'rebalance', 0, 0, [], [], [], [], 1.5);
+  assert.deepEqual([trades(keep), keep.skipped], [[['A', 2], [0, 2]], 0]);
 });
