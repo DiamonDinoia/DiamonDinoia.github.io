@@ -780,6 +780,12 @@ export function readCells(text, from) {
   });
 }
 
+// Older versions of this page opened with these accounts: the name, the cash and the holdings of each.
+const INVENTED = [
+  ['Brokerage', 5000, ['VTI 39000', 'VTI 35000', 'VXUS 11000']],
+  ['Roth IRA', 0, ['VTI 66.6667', 'VTI 20000']],
+  ['401(k) at work', 0, ['S&P 500 fund 10000', 'Foreign stock fund 0', 'Bond fund 30000']],
+];
 // The file that the page saves is its state as JSON. A file from outside can hold anything.
 export function readSaved(text) {
   const amount = v => v === null || v === undefined || Number.isFinite(v);
@@ -810,6 +816,14 @@ export function readSaved(text) {
   const { amount: apart, cash } = s.emergency ?? {}, keep = s.classes[CASH];
   if (Number.isFinite(apart) && apart > 0) Object.assign(keep, { target: apart + (keep.dollars ? keep.target ?? 0 : 0), dollars: true }, !cash && { bonds: true });
   delete s.emergency;
+  // The invented holdings go, and what the visitor typed next to them stays.
+  s.accounts = s.accounts.filter(a => {
+    const [, cash, funds] = INVENTED.find(([name]) => name === a.name) ?? [];
+    const own = a.holdings.filter(h => !funds?.includes(`${h.fund} ${h.cost ?? h.shares ?? h.value}`)), all = own.length === a.holdings.length;
+    a.holdings = own;
+    return all || own.length || a.cash !== cash;
+  });
+  delete s.example;
   // An older version of this page kept the funds without a price in a list of their own.
   for (const a of s.accounts) {
     for (const [name, lots] of Object.entries(a.wait ?? {})) a.holdings.push({ ...holding(name, lots.map(l => ({ ...l, value: null }))), cls: s.known?.[name] ?? null });

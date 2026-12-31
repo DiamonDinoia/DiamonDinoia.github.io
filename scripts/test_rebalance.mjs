@@ -591,6 +591,23 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
   for (const text of [null, '', 'null', '[]', '{"a":']) assert.throws(() => readSaved(text), /damaged/);
 });
 
+test('the invented accounts of older versions do not come back, and what the visitor typed stays', () => {
+  const held = (fund, value, more) => ({ fund, cls: 0, value, cost: null, ...more });
+  const vti = [held('VTI', 60000, { cost: 39000, lots: [{ date: '2021-10-31', shares: 120, cost: 18000 }] }), held('VTI', 71000, { cost: 35000 })], vxus = held('VXUS', 9000, { cost: 11000 });
+  const roth = [held('VTI', 20000), held('VTI', 23858.8, { shares: 66.6667, price: 357.882 })];
+  const work = [held('S&P 500 fund', 10000), held('Foreign stock fund', 0), held('Bond fund', 30000)], mine = held('BND', 700, { shares: 10 });
+  const account = (name, cash, ...holdings) => ({ name, type: 'ira', cash, holdings });
+  const read = (...accounts) => readSaved(JSON.stringify({ example: true, mode: 'rebalance', classes: [{ name: 'Cash', target: 100 }], accounts }));
+  for (const [v, r] of [[vti[0], roth[1]], [vti[1], roth[0]]]) {
+    const back = read(account('Brokerage', 5000, v, vxus), account('Mine', 1, mine), account('Roth IRA', 0, r), account('401(k) at work', 0, ...work));
+    assert.deepEqual([back.example, back.accounts], [undefined, [account('Mine', 1, mine)]]);
+  }
+  // A holding, the cash or a number that the visitor typed stays, and the invented holdings next to it go.
+  assert.deepEqual(read(account('Brokerage', 5000, vti[0], mine), account('Roth IRA', 12, roth[1])).accounts, [account('Brokerage', 5000, mine), account('Roth IRA', 12)]);
+  const typed = [account('Brokerage', 5000, held('VTI', 60000, { cost: 39001 })), account('Mine', 5000, vti[0]), account('Roth IRA', 0), account('constructor', 0, roth[0])];
+  assert.deepEqual(read(...typed).accounts, typed);
+});
+
 test('the class of a fund comes from its name, and only if one class fits best', () => {
   const plain = ['Cash', 'US stocks', 'International stocks', 'Bonds'], sizes = ['Cash', 'Large US', 'Small US', 'Global Large', 'Global Small'];
   const fine = ['Cash', 'US stocks', 'Developed markets', 'Emerging markets', 'US bonds', 'International bonds', 'TIPS', 'Real estate', 'Gold'];
