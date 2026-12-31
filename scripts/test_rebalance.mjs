@@ -218,7 +218,7 @@ test('random portfolios: every plan obeys the rules and is not worse than no tra
     const weights = Array.from({ length: 4 }, () => random(5) + 1), all = weights.reduce((a, b) => a + b);
     const targets = weights.map(w => w / all);
     const some = () => 1000 * random(9);
-    const accounts = Array.from({ length: 1 + random(3) }, () => ({ ...[{}, {}, { rate: 0 }, { rate: 10 }, { rate: 30, short: 40 }][random(5)], ...account(Object.keys(TYPES)[random(4)], some(),
+    const accounts = Array.from({ length: 1 + random(3) }, () => ({ ...[{}, {}, { rate: 0 }, { rate: 10 }, { rate: 30, short: 40 }][random(5)], ...account(Object.keys(TYPES)[1 + random(4)], some(),
       ...Array.from({ length: 1 + random(4) }, () => {
         const f = random(5), lots = Array.from({ length: 1 + random(3) }, () => ({ value: some(), cost: some(), short: random(2) > 0 }));
         return { ...fund(`F${f}`, 1 + f % 3, lots.reduce((s, l) => s + l.value, 0), 0), lots };
@@ -291,6 +291,7 @@ test('Robinhood activity report', () => {
   assert.deepEqual(a.bought, { VTI: '2026-11-23', NEW: '2026-09-03' });
   assert.match(a.notes.join(), /what each buy of NEW cost.*OLD is not imported/s);
   assert.deepEqual([a.cash, a.names, a.type, a.to], [null, { VTI: 'Vanguard', NEW: 'Referral', OLD: 'Old fund' }, undefined, '2026-11-25']);   // a sale without its buy: the sum is not the cash
+  assert.deepEqual(a.prices, { VTI: { price: 300, date: '2026-11-25' }, OLD: { price: 9, date: '2026-02-02' } });   // the last trade, and free shares have none
   const two = readFile('Activity Date,Instrument,Trans Code,Quantity,Amount,Account Type\n1/2/2026,A,Buy,1,($5),Individual\n1/2/2026,A,Buy,2,($9),Roth IRA');
   assert.deepEqual(two.map(a => [a.id, a.name, a.funds.A[0].shares]), [['Robinhood Roth IRA', 'Robinhood Roth IRA', 2], ['Robinhood Individual', 'Robinhood Individual', 1]]);
 });
@@ -300,9 +301,14 @@ test('a Robinhood report from the first day: the cash, and the IRA', () => {
   const lines = ['3/9/2026,,,VT,Total World,Sell,1,$120.00,$120.00', '3/3/2026,,,VT,Total World,Buy,2,$100.00,($200.00)', '3/2/2026,,,,ACH Deposit,ACH,,,$500.25'];
   const a = read(...lines);
   assert.deepEqual([a.name, a.type, a.cash], ['Robinhood', undefined, 420.25]);
-  assert.match(a.notes.join(), /The cash is the sum of all lines/);
+  assert.match(a.notes.join(), /The cash is the sum of all lines, and the newest one is from 2026-03-09/);
   assert.equal(read(...lines, '3/1/2026,,,,Fee,FEE,,,($420.26)').cash, null);   // below zero: some lines are missing
   // Without a name, the first day tells if two reports are of one account.
+  // The rule that takes the oldest shares matters only if a sale leaves some of several purchases.
+  const rule = (...more) => read(...more, ...lines).oldest.join();
+  const more = '3/5/2026,,,VT,Total World,Buy,2,$100.00,($200.00)';
+  assert.deepEqual([rule(), rule(more), rule('3/10/2026,,,VT,Total World,Sell,3,$120.00,$360.00', more)], ['', 'VT', 'VT']);
+  assert.deepEqual(read('3/10/2026,,,VT,Total World,Sell,4,$120.00,$480.00', more, ...lines.slice(1)).oldest, []);   // it sold all
   const later = read('4/1/2026,,,VT,Total World,Buy,1,$100.00,($100.00)', ...lines);
   for (const files of [[a, later], [later, a]]) assert.deepEqual(join(files.map(f => structuredClone(f))).map(f => [f.cash, f.funds.VT.length]), [[320.25, 2]]);
   assert.equal(join([a, read(...lines.slice(0, 2), '3/2/2026,,,,ACH Deposit,ACH,,,$500.26')]).length, 2);
@@ -320,7 +326,7 @@ const TIAA26 = tiaa(`P100-77,03/16/2026,Dividend Reinvestment,${BIG},$30.00,0.5,
 
 test('the TIAA list of transactions, of one year or of more', () => {
   const [a] = readFile(TIAA25), shares = a => Object.fromEntries(Object.entries(a.funds).map(([name, lots]) => [name, lots.reduce((s, l) => s + l.shares, 0)]));
-  assert.deepEqual([a.id, a.name, typeOf(a.name), a.cash, a.from, a.to], ['TIAA P100-77', 'TIAA …0-77', 'plan', null, '2025-11-14', '2025-12-15']);
+  assert.deepEqual([a.id, a.name, typeOf(a.name), a.cash, a.from, a.to], ['TIAA P100-77', 'TIAA …0-77', undefined, null, '2025-11-14', '2025-12-15']);
   assert.deepEqual(a.funds, { [BIG]: [{ date: '2025-11-14', shares: 10, value: null, cost: 100 }, { date: '2025-12-15', shares: 5, value: null, cost: 100 }], [BONDS]: [{ date: '2025-11-14', shares: 4, value: null, cost: 40 }] });
   // The trade of 15 December is in both files. It counts once, in each order of the files.
   for (const files of [[TIAA25, TIAA26], [TIAA26, TIAA25], [TIAA25, TIAA26, TIAA25], [TIAA26, TIAA25, TIAA26]]) {
@@ -416,13 +422,14 @@ test('a wash sale in the history moves the loss to the new shares', () => {
 
 test('TIAA Quicken file, with and without closing tags', () => {
   const body = end => `OFXHEADER:100\r\n<OFX><SONRS><FI><ORG>TIAA${end('ORG')}</FI></SONRS><INVSTMTRS><INVACCTFROM><ACCTID>123456${end('ACCTID')}</INVACCTFROM>
+<DTASOF>20261130170000.000[-5:EST]${end('DTASOF')}
 <INVPOSLIST><POSOTHER><INVPOS><SECID><UNIQUEID>1${end('UNIQUEID')}</SECID><UNITS>2${end('UNITS')}<MKTVAL>250.5${end('MKTVAL')}</INVPOS></POSOTHER>
 <POSOTHER><INVPOS><SECID><UNIQUEID>2${end('UNIQUEID')}</SECID><UNITS>7${end('UNITS')}<MKTVAL>70${end('MKTVAL')}</INVPOS></POSOTHER></INVPOSLIST>
 <INVBAL><AVAILCASH>0${end('AVAILCASH')}</INVBAL></INVSTMTRS><SECLIST><OTHERINFO><SECINFO><SECID><UNIQUEID>1${end('UNIQUEID')}</SECID>
 <SECNAME>Stocks &amp; Co${end('SECNAME')}</SECINFO></OTHERINFO></SECLIST></OFX>`;
   for (const end of [() => '\r\n', tag => `</${tag}>`]) {
     const [a] = readFile(body(end));
-    assert.equal(a.name, 'TIAA …3456');
+    assert.deepEqual([a.name, a.to], ['TIAA …3456', '2026-11-30']);
     assert.equal(a.cash, 0);
     assert.deepEqual(a.funds, { 'Stocks & Co': [{ date: null, shares: 2, value: 250.5, cost: null }], 2: [{ date: null, shares: 7, value: 70, cost: null }] });
   }
@@ -438,7 +445,7 @@ test('IBKR Flex Query, as XML and as CSV', () => {
     position('X&amp;Y', 'SUMMARY', '', 1, 10, 5), position('VXUS', 'SUMMARY', '', 9, 900, 800).replace('20261229', '20261228'), position('SAP', 'SUMMARY', '', 1, 9, 9).replace('"USD"', '"EUR"'),
     '<CashReportCurrency accountId="U0001234" currency="BASE_SUMMARY" endingCash="12.5" />', '<Trade accountId="U0001234" symbol="BRK B" buySell="BUY" tradeDate="20260401" />'];
   const [a] = readFile(xml(lines));
-  assert.deepEqual([a.id, a.name, a.cash, a.bought], ['IBKR U0001234', 'IBKR …1234', 12.5, { 'BRK.B': '2026-04-01' }]);
+  assert.deepEqual([a.id, a.name, a.cash, a.bought, a.to], ['IBKR U0001234', 'IBKR …1234', 12.5, { 'BRK.B': '2026-04-01' }, '2026-12-29']);
   // The position of the day before is not there.
   assert.deepEqual(a.funds, { 'BRK.B': [{ date: '2020-01-09', shares: 1, value: 500, cost: 200 }, { date: '2026-04-01', shares: 2, value: 1000, cost: 700 }], 'X&Y': [{ date: null, shares: 1, value: 10, cost: 5 }] });
   assert.match(a.notes.join(), /SAP/);
@@ -514,8 +521,8 @@ test('another file is refused, with the reason', () => {
 });
 
 test('the name of an account shows its type', () => {
-  const types = { plan: ['ACME 401(K) …2', 'X 403(B) PLAN', 'X 457(B) PLAN', 'Y 401(A) RETIREMENT PLAN', 'Roth 401(k)', 'His 401k', 'BrokerageLink …3', 'TIAA …3456'], ira: ['Roth IRA …2', 'Traditional IRA', 'ROTH …1'],
-    hsa: ['His HSA …7', 'Health Savings Account'], taxable: ['Individual …1', 'Joint WROS', 'Robinhood Individual'], undefined: ['IBKR …4567', 'Account …1', 'Fund 4015', 'Miranda'] };
+  const types = { plan: ['ACME 401(K) …2', 'X 403(B) PLAN', 'X 457(B) PLAN', 'Y 401(A) RETIREMENT PLAN', 'Roth 401(k)', 'His 401k', 'BrokerageLink …3'], ira: ['Roth IRA …2', 'Traditional IRA', 'ROTH …1'],
+    hsa: ['His HSA …7', 'Health Savings Account'], taxable: ['Individual …1', 'Joint WROS', 'Robinhood Individual'], undefined: ['TIAA …3456', 'IBKR …4567', 'Account …1', 'Fund 4015', 'Miranda'] };
   for (const [type, names] of Object.entries(types)) for (const name of names) assert.equal(String(typeOf(name)), type, name);
 });
 
@@ -536,9 +543,9 @@ test('a holding is in whole cents', () => {
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
   const state = { mode: 'harvest', losses: null, band: 5, home: 'Japan', homeOnly: true, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0 }, { name: 'Stocks', target: 100 }],
-    accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, notes: ['n'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] },
+    accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, notes: ['n'], oldest: ['F'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, wait: { X: [{ shares: 1, value: null, cost: 2 }] }, prices: { X: { price: 3, date: '2026-01-02' } },
       from: '2026-01-01', to: '2026-02-01', trades: [{ date: '2026-01-02', fund: 'F', buy: true, shares: 1, amount: 2, price: null }],
-      holdings: [{ fund: 'F', cls: 1, value: 3, cost: 2, lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
+      holdings: [{ fund: 'F', cls: 1, auto: true, check: true, value: 3, cost: 2, lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
   assert.deepEqual(readSaved(JSON.stringify(state)), state);
   for (const cls of [[60, 40], [null, 100], []]) {
     const mixed = structuredClone(state);
@@ -547,8 +554,9 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
   }
   const damage = [s => delete s.classes, s => s.classes = [], s => s.mode = 'x', s => s.losses = '1', s => s.band = '1', s => s.home = 'Atlantis', s => s.home = null, s => s.homeOnly = 'yes', s => s.classes[1].target = 'a', s => s.accounts = {},
     s => s.accounts[0].type = 'toString', s => s.accounts[0].cash = '5', s => s.accounts[0].rate = '5', s => s.accounts[0].short = '5', s => s.accounts[0].holdings[0].cls = 2, s => s.accounts[0].holdings[0].cls = 'length', s => s.accounts[0].holdings[0].cls = ['60', 40], s => s.accounts[0].holdings[0].cls = [50, 25, 25], s => s.known.G = 2, s => s.accounts[0].bought.F = '1/2/26', s => s.accounts[0].holdings[0].fund = 1,
-    s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], ...[null, { date: '1/2/26' }, { gain: '3' }, { short: null }, { fund: 1 }].map(wrong => s => s.accounts[0].sold = [wrong && { ...s.accounts[0].sold[0], ...wrong }]), s => s.accounts[0].wait.X = [{}], s => s.accounts[0].holdings[1] = null];
-  damage.push(s => s.names.F = 1, ...['1/2/26', null, 5].flatMap(v => [s => s.accounts[0].from = v, s => s.accounts[0].to = v]), ...[null, [], {}, [null]].map(v => s => s.accounts[0].trades = v),
+    s => s.accounts[0].holdings[0].lots = [], s => s.accounts[0].holdings[0].lots[0].shares = '3', s => s.accounts[0].holdings[0].lots[0].date = '1/2/26', s => s.accounts[0].notes = [{}], s => s.accounts[0].oldest = [1], ...[null, { date: '1/2/26' }, { gain: '3' }, { short: null }, { fund: 1 }].map(wrong => s => s.accounts[0].sold = [wrong && { ...s.accounts[0].sold[0], ...wrong }]), s => s.accounts[0].wait.X = [{}], s => s.accounts[0].holdings[1] = null];
+  damage.push(...['auto', 'check'].map(key => s => s.accounts[0].holdings[0][key] = 'yes'), ...[null, 3, { price: '3', date: '2026-01-02' }, { price: 0, date: '2026-01-02' }, { price: 3, date: '1/2/26' }].map(v => s => s.accounts[0].prices.X = v),
+    s => s.names.F = 1, ...['1/2/26', null, 5].flatMap(v => [s => s.accounts[0].from = v, s => s.accounts[0].to = v]), ...[null, [], {}, [null]].map(v => s => s.accounts[0].trades = v),
     ...[{ date: '1/2/26' }, { fund: null }, { buy: 'yes' }, { shares: 0 }, { shares: null }, { amount: '2' }, { price: '2' }].map(v => s => Object.assign(s.accounts[0].trades[0], v)));
   for (const change of damage) {
     const bad = structuredClone(state);
@@ -559,7 +567,7 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
   const old = structuredClone(state);
   old.accounts[0].holdings[0].lots = [{ value: 3, cost: 2 }];
   const read = readSaved(JSON.stringify(old)).accounts[0];
-  assert.deepEqual([read.holdings[0], read.notes.length], [{ fund: 'F', cls: 1, value: 3, cost: 2 }, 2]);
+  assert.deepEqual([read.holdings[0], read.notes.length], [{ fund: 'F', cls: 1, auto: true, check: true, value: 3, cost: 2 }, 2]);
   for (const text of [null, '', 'null', '[]', '{"a":']) assert.throws(() => readSaved(text), /damaged/);
 });
 
@@ -570,24 +578,30 @@ test('the class of a fund comes from its name, and only if one class fits best',
   const names = {   // the class in each of the three lists, null: the visitor picks it
     'Vanguard Total Stock Market ETF': [1, all, 1],
     'Vanguard 500 Index Fund Admiral Shares': [1, 1, 1],
-    'Invesco QQQ Trust, Series 1': [1, 1, 1],
-    'Nuveen Equity Index Fund': [1, 1, 1],
+    'Invesco QQQ Trust, Series 1': [1, null, 1],   // the name does not say the size
+    'Nuveen Equity Index Fund': [null, null, null],   // nor the market
+    'Fidelity ZERO Total Market Index Fund': [null, null, null],
+    'Avantis U.S. Equity ETF': [1, null, 1],
+    'Avantis International Equity ETF': [2, null, 2],
+    'Avantis U.S. Small Cap Value ETF': [1, 2, 1],
+    'iShares Latin America 40 ETF': [2, null, 3],
+    'iShares S&P/TSX 60 Index ETF': [null, null, null],
     'iShares Russell 2000 ETF': [1, 2, 1],
-    'iShares Micro-Cap ETF': [1, 2, 1],
+    'iShares Micro-Cap ETF': [null, null, null],
     'State Street SPDR S&P MIDCAP 400 ETF Trust': [1, null, 1],
     'Vanguard Extended Market ETF': [1, null, 1],
     'Vanguard FTSE Developed Markets ETF': [2, abroad, 2],
     'iShares Core MSCI EAFE ETF': [2, abroad, 2],
-    'iShares MSCI EAFE ETF': [2, 3, 2],
+    'iShares MSCI EAFE ETF': [2, null, 2],
     'Vanguard FTSE All-World ex-US Small-Cap ETF': [2, 4, [null, null, 73, 27, null, null, null, null, null]],
     'Vanguard FTSE Emerging Markets ETF': [2, abroad, 3],
     'Vanguard Total Bond Market ETF': [3, null, 4],
     'Vanguard Short-Term Treasury ETF': [3, null, 4],
     'Vanguard Total International Bond ETF': [3, null, 5],
     'Schwab U.S. TIPS ETF': [3, null, 6],
-    'Vanguard Real Estate ETF': [1, null, 7],
+    'Vanguard Real Estate ETF': [null, null, 7],
     'iShares Gold Trust': [null, null, 8],
-    'Bond fund': [3, null, 4],
+    'Bond fund': [3, null, null],
   };
   for (const [name, want] of Object.entries(names)) assert.deepEqual([plain, sizes, fine].map(list => guessClass({ name }, list)), want, name);
   for (const name of ['Vanguard Target Retirement 2055 Fund', 'iShares Core 60/40 Balanced Allocation ETF', 'ProShares UltraPro QQQ', 'ProShares Short S&P500',
@@ -597,6 +611,8 @@ test('the class of a fund comes from its name, and only if one class fits best',
   const world = { name: 'Vanguard Total World Stock ETF' }, us = { name: 'Vanguard Total Stock Market ETF' };
   assert.deepEqual([world, us].map(f => guessClass(f, ['Cash', 'Global stocks', 'Fixed income'])), [1, 1]);
   assert.equal(guessClass(us, ['Cash', 'US growth', 'US value']), null);
+  // A name without a size gives no split.
+  assert.deepEqual([us, { name: 'iShares MSCI USA ETF' }].map(f => guessClass(f, ['Cash', 'US stocks', 'US small cap'])), [[null, 91, 9], null]);
   const company = type => ({ name: 'Pacific Bond', type });   // the name of a company says nothing
   assert.deepEqual(['Common Stock', 'American Depositary Receipt', 'REIT'].map(t => [plain, sizes, fine].map(list => guessClass(company(t), list))), [[1, null, 1], [2, null, null], [1, null, 7]]);
 });
@@ -717,7 +733,7 @@ test('the stock classes can take the shares of the world market', () => {
 
 test('the class list: each name is read right, no class twice, own picks are never guessed', () => {
   const names = NAMES.filter(n => !n.startsWith('Home')), at = (name, type) => names[guessClass({ name, type }, names)];
-  const markets = [['US', ''], ['International developed', 'International Developed '], ['Emerging markets', 'Emerging Markets ']];
+  const markets = [['US', 'U.S. '], ['International developed', 'International Developed '], ['Emerging markets', 'Emerging Markets ']];
   for (const [market, text] of markets) for (const size of ['large', 'mid', 'small']) assert.equal(at(`${text}${size}-cap ETF`), `${market} ${size} cap`);
   assert.deepEqual(['Total Bond Market ETF', 'International Bond ETF', 'U.S. TIPS ETF', 'Real Estate ETF', 'Gold Trust', 'Bitcoin Trust', 'Commodity Index'].map(n => at(n)),
     ['US bonds', 'International bonds', 'TIPS (inflation-protected bonds)', 'Real estate', 'Gold', 'Crypto', 'Commodities']);
