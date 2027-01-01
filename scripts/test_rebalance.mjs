@@ -1,7 +1,7 @@
 // node --test scripts/test_rebalance.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { number, rebalance, readFile, join, merge, readSaved, readMatches, priceQuery, readPrices, nameQuery, readTicker, readRates, readCells, toTheCent, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, isBond, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
+import { number, rebalance, readFile, join, merge, readSaved, readMatches, PRICES, priceQuery, readPrices, nameQuery, readTicker, readRates, readCells, toTheCent, holding, priced, longFrom, isTaxed, taxSaved, rateOf, shortRateOf, soldThisYear, barredFunds, guessClass, readListing, homeQuery, readHome, byMarketSize, moveHome, shortOf, isEmerging, choices, sizesOf, targetsOf, paysIncome, isForeign, isBond, typeOf, CLASSES, OWN, COUNTRIES, TYPES } from '../assets/rebalance.js';
 
 const NAMES = Object.values(CLASSES).flat().flatMap(name => sizesOf(name).length ? sizesOf(name).map(([name]) => name) : name);   // each class in each size
 const fund = (fund, cls, value, cost = null) => ({ fund, cls, value, cost });
@@ -547,7 +547,7 @@ test('a holding is in whole cents', () => {
 });
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
-  const state = { mode: 'harvest', losses: null, band: 5, smallest: 50, home: 'Japan', homeOnly: true, currency: 'EUR', rates: { EUR: { rate: 1.1, at: '2026-02-01' } }, use: { funds: true, rates: false }, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0, dollars: true, bonds: true }, { name: 'Stocks', target: 100, dollars: true, buy: [{ fund: 'F', price: 3, at: '2026-02-01', currency: 'EUR' }] }],
+  const state = { mode: 'harvest', losses: null, band: 5, smallest: 50, home: 'Japan', homeOnly: true, currency: 'EUR', rates: { EUR: { rate: 1.1, at: '2026-02-01' } }, use: { funds: true, rates: false }, keys: { marketdata: 'k' }, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0, dollars: true, bonds: true }, { name: 'Stocks', target: 100, dollars: true, buy: [{ fund: 'F', price: 3, at: '2026-02-01', currency: 'EUR' }] }],
     accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, leave: true, cashIn: 'GBP', notes: ['n'], oldest: ['F'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, prices: { X: { price: 3, date: '2026-01-02' } },
       from: '2026-01-01', to: '2026-02-01', trades: [{ date: '2026-01-02', fund: 'F', buy: true, shares: 1, amount: 2, price: null }],
       holdings: [{ fund: 'F', cls: 1, auto: true, check: true, value: 3, cost: 2, shares: 1, price: 3, at: '2026-02-01', currency: 'EUR', lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
@@ -565,7 +565,7 @@ test('a saved file comes back the same, and a damaged one is refused', () => {
     ...[{ date: '1/2/26' }, { fund: null }, { buy: 'yes' }, { shares: 0 }, { shares: null }, { amount: '2' }, { price: '2' }].map(v => s => Object.assign(s.accounts[0].trades[0], v)));
   damage.push(...['bonds', 'dollars', 'leave', 'currency', 'cashIn'].flatMap(key => [s => s, s => s.classes[0], s => s.classes[1], s => s.accounts[0], s => s.accounts[0].holdings[0]].filter(at => key in at(state)).map(at => s => at(s)[key] = { amount: 'x' })),
     ...['shares', 'price', 'at'].map(key => s => s.accounts[0].holdings[0][key] = 'x'), s => s.classes[1].buy = {}, s => s.classes[1].buy[0].fund = 1, s => s.classes[1].buy[0].price = 'x',
-    s => s.rates.EUR.rate = 0, s => s.rates.EUR = 1.1, s => s.rates.EUR.at = 'x', s => s.rates.XXX = s.rates.EUR, s => s.use.funds = 1);
+    s => s.rates.EUR.rate = 0, s => s.rates.EUR = 1.1, s => s.rates.EUR.at = 'x', s => s.rates.XXX = s.rates.EUR, s => s.use.funds = 1, s => s.keys.marketdata = 1, s => s.keys = { a: {} });
   for (const change of damage) {
     const bad = structuredClone(state);
     change(bad);
@@ -684,6 +684,28 @@ test('the prices of CNBC', () => {
   for (const wrong of [null, {}, { error: 'x' }, { FormattedQuoteResult: { FormattedQuote: 'x' } }]) assert.throws(() => readPrices(wrong, ['VTI']), /no prices/);
   assert.equal(new URL(priceQuery(['VTI', 'BRK.B'])).searchParams.get('symbols'), 'VTI|BRK.B');
   for (const no of ["X') OR 1", 'vti', '', 'TOOLONG', 'A&b=1']) assert.throws(() => priceQuery(['VTI', no]), /not a ticker/);
+});
+
+test('the prices of the services with a key', () => {
+  const [market, alpha, cnbc] = PRICES, price = (price, at) => ({ price, at, currency: 'USD' }), late = Date.UTC(2027, 0, 1, 4, 59) / 1000;   // still Dec 31 in New York
+  assert.deepEqual(PRICES.map(s => [s.id, !!s.key]), [['marketdata', true], ['alphavantage', true], ['cnbc', false]]);
+  const stocks = market.query(['VTSAX', 'VTI', 'BRK.B'], 'k-1'), funds = market.query(['VTSAX', 'VFINX'], 'k-1');
+  assert.deepEqual([stocks.tickers, new URL(stocks.url).searchParams.get('symbols'), new URL(stocks.url).searchParams.get('extended')], [['VTI', 'BRK.B'], 'VTI,BRK.B', 'false']);
+  assert.deepEqual([funds.tickers, new URL(funds.url).pathname], [['VTSAX'], '/v1/funds/candles/D/VTSAX/']);   // one fund in one request
+  for (const q of [stocks, funds]) { assert.equal(q.headers.Authorization, 'Bearer k-1'); assert.ok(!q.url.includes('k-1')); }
+  assert.deepEqual(market.read({ s: 'ok', symbol: ['VTI', 'SPY', 'BRK.B'], mid: [359.5, 700, null], updated: [late, late, late] }, ['VTI', 'BRK.B']), { VTI: price(359.5, '2026-12-31'), 'BRK.B': null });
+  assert.deepEqual(market.read({ s: 'ok', t: [late - 1e5, late], c: [174, 175.1] }, ['VTSAX']), { VTSAX: price(175.1, '2026-12-31') });
+  assert.deepEqual(market.read({ s: 'no_data' }, ['VTSAX']), {});
+  for (const wrong of [null, {}, { s: 'error' }]) assert.throws(() => market.read(wrong, ['VTI']), /no prices/);
+  const q = alpha.query(['BRK.B', 'VTI'], 'a&b'), quote = (symbol, last, at = '2026-12-31') => ({ 'Global Quote': { '01. symbol': symbol, '05. price': last, '07. latest trading day': at } });
+  assert.deepEqual([q.tickers, new URL(q.url).searchParams.get('symbol'), new URL(q.url).searchParams.get('apikey')], [['BRK.B'], 'BRK.B', 'a&b']);
+  assert.deepEqual(alpha.read(quote('VTI', '359.5200'), ['VTI']), { VTI: price(359.52, '2026-12-31') });
+  for (const none of [{ 'Global Quote': {} }, quote('SPY', '700')]) assert.deepEqual(alpha.read(none, ['VTI']), {});
+  for (const bad of [quote('VTI', '0'), quote('VTI', 'x'), quote('VTI', '5', 'x')]) assert.deepEqual(alpha.read(bad, ['VTI']), { VTI: null });
+  for (const [reply, status] of [[{ 'Error Message': 'the key a&b is invalid' }, 401], [{ Information: 'the limit of the key a&b' }, 429], [{ Note: 'slower' }, 429]])
+    assert.throws(() => alpha.read(reply, ['VTI']), e => e.status === status && !e.message.includes('a&b'));
+  for (const wrong of [null, {}]) assert.throws(() => alpha.read(wrong, ['VTI']), /no prices/);
+  assert.equal(new URL(cnbc.query(['VTI', 'VTSAX']).url).searchParams.get('symbols'), 'VTI|VTSAX');
 });
 
 test('the ticker of a fund that a file only names', () => {

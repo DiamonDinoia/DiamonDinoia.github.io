@@ -204,7 +204,13 @@
     #panel-settings { display: grid; gap: 1rem; align-items: start; }
     .service { padding: 0.5rem 0; border-top: 1px solid var(--border); }
     .service > :is(small, .said) { padding-left: 3rem; max-width: 44rem; }
-    .service > .check { font-size: 0.95rem; color: var(--text-primary); }
+    .service .check { font-size: 0.95rem; color: var(--text-primary); }
+    #price-services { padding-left: 3rem; max-width: 44rem; }
+    #price-services > .check { margin-top: 0.75rem; }
+    #price-services > :is(small, .key) { padding-left: 1.75rem; }
+    #price-services > .key { display: block; max-width: 24rem; margin-top: 0.5rem; }
+    #price-services > .key[hidden] { display: none; }
+    #price-services > #keys-said { padding-left: 0; margin: 0.75rem 0; }
     #panel-settings .card > select { display: block; width: auto; max-width: 100%; margin: 0.25rem 0 0.75rem; }
     #rates > div { display: grid; grid-template-columns: 9rem 8rem minmax(0, 1fr); gap: 0.5rem; align-items: center; margin: 0.35rem 0; }
 
@@ -308,7 +314,7 @@
         <div id="tabs" role="tablist" aria-label="Parts of the page"></div>
         <div id="panels">
           <section id="panel-accounts">
-            <div class="online"><label class="check"><input type="checkbox" class="switch" id="get-prices"> Current prices, from CNBC</label> <p class="said" id="prices" role="status"></p></div>
+            <div class="online"><label class="check"><input type="checkbox" class="switch" id="get-prices"> Current prices</label> <p class="said" id="prices" role="status"></p> <a href="#settings">Choose the services</a></div>
             <div id="accounts"></div>
             <button type="button" class="year-pill" id="add-account">Add an account</button>
             <small id="paste">You can paste cells from a spreadsheet. The columns are the ticker, the class, the shares, the price, the value and the cost. Enter goes to the next row.</small>
@@ -369,8 +375,19 @@
                 <small>Sends the tickers without a class, and what you type as a name.</small></div>
               <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-homes"> Home country of a company, from Wikidata</label>
                 <small>Sends the tickers of companies. It needs the switch above, because Twelve Data tells what is a company.</small></div>
-              <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-prices"> Current prices, from CNBC</label>
-                <small>Sends your tickers once when you open the page, and each new ticker once. If a file has only the name of a fund, it sends the name to find the ticker. Stocks and ETFs get the last price of the market, and mutual funds the price of the last day.</small>
+              <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-prices"> Current prices</label>
+                <small>Sends your tickers when you open the page, and each new ticker once. The page asks the services that you check here from the top to the bottom, and each one only for the prices that are still missing.</small>
+                <div id="price-services">
+                  <label class="check"><input type="checkbox" id="use-marketdata"> marketdata.app, with your key</label>
+                  <small>Stocks, ETFs and mutual funds, for personal use. Its <a href="https://www.marketdata.app/pricing/">free plan</a> has 100 requests a day, one for each ticker, and its stock prices are a day late.</small>
+                  <label class="key">Your marketdata.app key <input type="password" id="key-marketdata" autocomplete="off" aria-describedby="keys-said prices-said"></label>
+                  <label class="check"><input type="checkbox" id="use-alphavantage"> Alpha Vantage, with your key</label>
+                  <small>Stocks, ETFs and mutual funds, for personal use. Its <a href="https://www.alphavantage.co/support/#api-key">free key</a> has 25 requests a day, one for each ticker. The page waits a second between two requests.</small>
+                  <label class="key">Your Alpha Vantage key <input type="password" id="key-alphavantage" autocomplete="off" aria-describedby="keys-said prices-said"></label>
+                  <label class="check"><input type="checkbox" id="use-cnbc"> CNBC, without a key</label>
+                  <small>Stocks, ETFs and mutual funds. It also finds the ticker when a file has only the name of a fund. CNBC does not offer this to other sites, and <a href="https://www.versantmedia.com/terms/prohibited-actions">its terms</a> do not allow tools that collect its data. It can stop at any time.</small>
+                  <small id="keys-said">A key goes only to its own service, which then knows whose request it is. The file that you save does not contain your keys.</small>
+                </div>
                 <p class="said" id="prices-said" role="status"></p></div>
               <div class="service"><label class="check"><input type="checkbox" class="switch" id="use-rates"> Exchange rates, from Frankfurter</label>
                 <small>Sends the names of your currencies once when you open the page. Frankfurter has the <a href="https://frankfurter.dev/methodology/">daily rates of central banks</a>.</small></div>
@@ -414,11 +431,11 @@
           </div></details>
           <details><summary>How the page gets classes, prices and exchange rates</summary><div>
             <p>If a file has the name of an index fund, the page picks the class from that name, and nothing leaves your computer. If the name does not say the market or the size, you pick the class. The rest needs an online service that you check in Settings.</p>
-            <p>Twelve Data gets each ticker that has no class yet, and what you type as the name of a fund, to search for it. Wikidata gets the tickers of companies, and CNBC the tickers of the funds and stocks in dollars, or the name of a fund without a ticker. They do not get amounts, dates or account names. Each service sees your IP address, and that the request comes from this site (privacy policies of <a href="https://twelvedata.com/privacy">Twelve Data</a>, <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikidata</a> and <a href="https://www.versantprivacy.com/privacy">CNBC</a>).</p>
+            <p>Twelve Data gets each ticker that has no class yet, and what you type as the name of a fund, to search for it. Wikidata gets the tickers of companies, and each price service that you choose gets the tickers of the funds and stocks in dollars. CNBC also gets the name of a fund without a ticker. They do not get amounts, dates or account names. Each service sees your IP address, and that the request comes from this site (privacy policies of <a href="https://twelvedata.com/privacy">Twelve Data</a>, <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikidata</a>, <a href="https://www.marketdata.app/privacy/">marketdata.app</a>, <a href="https://www.versantprivacy.com/privacy">CNBC</a> and <a href="https://www.alphavantage.co/privacy/">Alpha Vantage</a>).</p>
             <p>Twelve Data answers with the name of the fund, and this page picks the class from the name. If an index fund is in several of your classes, the page fills in a mix by market size. Wikidata answers with the home country of a company, and the company goes to the class that has that country. The plan waits until you say that the classes are right. Look at each one: a company with its home abroad can still be in US index funds, for example Accenture.</p>
             <p>They do not tell the exact percentages of a fund that mixes classes. The web page of the fund shows them. For a fund that does not follow an index, choose "a mix, in %" as its class and type them. You also pick the class of a money market fund.</p>
-            <p>Prices come from the web service of <a href="https://www.cnbc.com/quotes/">CNBC</a>, which needs no key. The page asks once for all your tickers when you open it, and once for each ticker you add. Stocks and ETFs get the last price of the regular market hours, and mutual funds the price of the last day. A price that you typed is replaced only by one of a newer day, or when you open the page again.</p>
-            <p>Some files have only the name of a fund. The page then asks CNBC for the fund with that name, and shows the ticker below the fund. It takes only a fund that has the same name and the same share class. If the ticker is wrong or missing, type it there.</p>
+            <p>Prices come from the services that you choose in Settings. For marketdata.app and Alpha Vantage, make a key on their site and type it in Settings. CNBC needs no key, but its terms do not allow tools that collect its data. The page asks for all your tickers when you open it, and once for each ticker you add. If a service does not answer, the page asks the next one. Stocks and ETFs get the last price of the regular market hours, and mutual funds the price of the last day. A price that you typed is replaced only by one of a newer day, or when you open the page again.</p>
+            <p>Some files have only the name of a fund. If CNBC is on, the page asks it for the fund with that name, and shows the ticker below the fund. It takes only a fund that has the same name and the same share class. If the ticker is wrong or missing, type it there.</p>
             <p>A price without a day, or one that is older than 7 days, is marked in the table, and the plan warns about it. A file has the prices of the day it ends.</p>
             <p>Exchange rates come from <a href="https://frankfurter.dev/">Frankfurter</a>, which collects the daily rates of central banks. It gets only the names of the currencies. Your broker uses its own rate for a trade.</p>
           </div></details>
@@ -476,7 +493,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { number, rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, priceQuery, readPrices, nameQuery, readTicker, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=20';
+    import { number, rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, PRICES, nameQuery, readTicker, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=21';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -1006,7 +1023,7 @@ Roth IRA,Cash,,,,150,
       return Array.isArray(mix) ? mix : state.classes.map((_, i) => i === h.cls ? 100 : null);
     };
     const may = service => !!state.use?.[service];   // the visitor turned it on in Settings
-    const send = (url, headers, seconds = 10) => fetch(url, { headers, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(seconds * 1000) });
+    const send = (url, headers, seconds = 10) => fetch(url, { headers, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(seconds * 1000) });
     const answers = new Map();
     const ask = async url => {
       if (answers.has(url)) return answers.get(url);
@@ -1080,44 +1097,65 @@ Roth IRA,Cash,,,,150,
     const priceable = () => [...holdings(), ...state.classes.flatMap(c => c.buy ?? [])].filter(h => h.fund && (h.currency ?? 'USD') === 'USD' && (heldShares(h) > 0 || !h.value));
     // The newest day wins. On the same day a new answer wins, but not one from earlier in this visit.
     const wins = (quote, old, isNew) => !!quote && !(old?.at > quote.at || (old?.at === quote.at && !isNew));
-    const quotes = {};   // for each ticker that the page asked for in this visit, null without a price
+    const quotes = {}, givers = {};   // for each ticker, the price that came in this visit, and the service it came from
+    const asked = {};   // for each service, the tickers that the page asked it for in this visit
     const named = new Set();   // the names that the page asked for in this visit
+    const failed = new Map();   // the services that gave no answer, with the HTTP status if there was one
     let busy = false;
     const turnOn = () => el('a', { href: '#settings' }, 'Turn on current prices in Settings');
-    // Asks once for each ticker: for all of them when the page opens, and then for the new ones.
+    const ready = s => may('prices') && may(s.id) && !(s.key && !state.keys?.[s.id]);
+    const open = s => ready(s) && !failed.has(s.id) ? [...new Set(priceable().filter(hasTicker).map(tickerOf))].filter(t => !quotes[t] && !asked[s.id]?.has(t)) : [];
+    const names = s => s.id === 'cnbc' && ready(s) && !failed.has(s.id) ? [...new Set(priceable().filter(h => !hasTicker(h) && !named.has(h.fund)).map(h => h.fund))] : [];
+    const failure = s => s.name + (!s.key || ![401, 402, 403, 429].includes(failed.get(s.id)) ? ' did not answer.'
+      : failed.get(s.id) === 401 ? ' does not accept your key. Check it in Settings.' : ' refused the request. Your key has no requests left today, or its plan does not include this price.');
+    // Asks each service once for each ticker that has no price yet: all when the page opens, and then the new ones.
     async function findPrices() {
       const tell = (text, again) => { for (const id of ['prices', 'prices-said']) $(id).replaceChildren(text, again ? button('Try again', findPrices) : ''); };
-      const off = () => { tell(''); $('prices').textContent = `${holdings().some(h => unsaid(h) && heldShares(h) > 0) ? 'Your files have no current prices. Turn this on, or type them. ' : ''}CNBC then sees your tickers, the names of your funds and your IP address.`; };
+      const on = PRICES.filter(s => may(s.id));
+      const off = () => { tell(''); $('prices').textContent = `${holdings().some(h => unsaid(h) && heldShares(h) > 0) ? 'Your files have no current prices. Turn this on, or type them. ' : ''}${on.length ? `${list(on.map(s => s.name))} then ${on.length > 1 ? 'see' : 'sees'} your tickers, ${may('cnbc') ? 'the names of your funds ' : ''}and your IP address.` : ''}`; };
       if (!may('prices')) return off();
-      tell('Asking CNBC for the prices…');
       if (busy) return;   // the loop below also takes the tickers that come now
-      const fresh = new Set(), names = () => [...new Set(priceable().filter(h => !hasTicker(h) && !named.has(h.fund)).map(h => h.fund))];
-      const open = () => [...new Set(priceable().filter(hasTicker).map(tickerOf))].filter(t => !(t in quotes));
-      let failed = false;
+      const fresh = new Set();
+      failed.clear();
       busy = true;
-      try {
-        while (may('prices') && (names().length || open().length)) {
-          const now = open(), found = now.length ? readPrices(await ask(priceQuery(now)), now) : {};
-          for (const t of now) { quotes[t] = found[t] ?? null; fresh.add(t); }
-          for (const name of names()) {
-            const ticker = readTicker(await ask(nameQuery(name)), name);
+      for (let s; s = PRICES.find(s => open(s).length || names(s).length);) {
+        tell(`Asking ${s.name} for the prices…`);
+        try {
+          if (open(s).length) {
+            if (s.pause && asked[s.id]) await new Promise(done => setTimeout(done, s.pause));
+            const now = open(s);
+            if (!now.length) continue;   // the visitor turned it off during the pause
+            const { url, headers, tickers } = s.query(now, state.keys?.[s.id]), reply = await send(url, headers);
+            if (!reply.ok && reply.status !== 404) throw Object.assign(new Error(`${s.name}: ${reply.status}`), { status: reply.status });
+            const found = s.read(await reply.json(), tickers);   // marketdata.app says 404 when it has no price
+            if (!ready(s)) continue;
+            for (const t of tickers) {
+              (asked[s.id] ??= new Set()).add(t);
+              fresh.add(t);
+              if (found[t]) { quotes[t] = found[t]; givers[t] = s; }
+            }
+          }
+          while (names(s).length) {
+            const [name] = names(s), ticker = readTicker(await ask(nameQuery(name)), name);
             named.add(name);
             if (ticker) state.tickers = { [name]: ticker, ...state.tickers };   // the one that the visitor typed wins
           }
-        }
-      } catch (e) { console.warn(e); failed = true; }
+        } catch (e) { console.warn(e); failed.set(s.id, e.status); }
+      }
       busy = false;
       if (!may('prices')) return off();
       const quote = h => hasTicker(h) ? quotes[tickerOf(h)] : undefined;
       const better = priceable().filter(h => quote(h) && (priceOf(h) === null || wins(quote(h), h, fresh.has(tickerOf(h)))));
       for (const h of better) setPrice(h, quote(h));
       if (better.length || fresh.size) edited();
-      const funds = test => [...new Set(priceable().filter(test).map(h => h.fund))], has = h => !!quote(h) && quote(h).price === h.price, got = funds(has);
-      const days = priceable().filter(has).map(h => h.at).sort(), none = funds(h => quote(h) === null && h.at !== today()), lost = funds(h => named.has(h.fund) && !hasTicker(h) && h.at !== today());
-      const blank = [...new Set(holdings().filter(h => h.value > 0 && !heldShares(h) && hasTicker(h)).map(h => h.fund))];
-      tell([got.length && `${got.length} price${got.length > 1 ? 's' : ''} from CNBC, of ${day(days[0])}${days[0] === days.at(-1) ? '' : ` to ${day(days.at(-1))}`}.`,
-        none.length && `It has no price for ${list(none)}, so type it.`, lost.length && `It does not know the name ${list(lost)}, so type the ticker or the price.`, blank.length && `Type the number of shares of ${list(blank)}, or the page cannot use the price.`,
-        failed && 'CNBC did not answer. Type the prices that are missing, or try again. '].filter(Boolean).join(' '), failed);
+      const funds = test => [...new Set(priceable().filter(test).map(h => h.fund))], has = h => !!quote(h) && quote(h).price === h.price;
+      const got = PRICES.map(s => [s.name, funds(h => has(h) && givers[tickerOf(h)] === s).length]).filter(([, n]) => n), days = priceable().filter(has).map(h => h.at).sort();
+      const none = funds(h => h.at !== today() && hasTicker(h) && !quote(h) && PRICES.some(s => asked[s.id]?.has(tickerOf(h)))), lost = funds(h => h.at !== today() && !hasTicker(h) && (named.has(h.fund) || !may('cnbc')));
+      const blank = [...new Set(holdings().filter(h => h.value > 0 && !heldShares(h) && hasTicker(h)).map(h => h.fund))], waiting = on.filter(s => !ready(s)), again = failed.size > 0 && priceable().some(h => !quote(h));
+      tell([got.length && `${list(got.map(([name, n], i) => `${n}${i ? '' : ` price${n > 1 ? 's' : ''}`} from ${name}`))}, of ${day(days[0])}${days[0] === days.at(-1) ? '' : ` to ${day(days.at(-1))}`}.`,
+        none.length && `There is no price for ${list(none)}, so type it.`, lost.length && `The page does not know the ticker of ${list(lost)}, so type the ticker or the price.`, blank.length && `Type the number of shares of ${list(blank)}, or the page cannot use the price.`,
+        !on.length && 'Choose a service in Settings.', waiting.length && `${list(waiting.map(s => s.name))} ${waiting.length > 1 ? 'need' : 'needs'} your key in Settings.`,
+        ...PRICES.filter(s => failed.has(s.id)).map(failure), again && 'Type the prices that are missing, or try again. '].filter(Boolean).join(' '), again);
     }
 
     /* --- Settings --- */
@@ -1161,8 +1199,13 @@ Roth IRA,Cash,,,,150,
       if (field.matches('.article input:not([type=checkbox], [type=radio])')) field.addEventListener('blur', () => setTimeout(redraw), { once: true });
       else draw();
     }
+    const SERVICES = ['names', 'homes', 'prices', ...PRICES.map(s => s.id), 'rates'];
     function drawSettings() {
-      for (const name of ['names', 'homes', 'prices', 'rates']) $(`use-${name}`).checked = may(name);
+      for (const name of SERVICES) $(`use-${name}`).checked = may(name);
+      for (const { id } of PRICES.filter(s => s.key)) {
+        $(`key-${id}`).value = state.keys?.[id] ?? '';
+        $(`key-${id}`).parentElement.hidden = !may(id);
+      }
       $('get-prices').checked = may('prices');
       $('use-homes').disabled = !may('names');
       $('currency').value = wanted ?? coin();
@@ -1179,12 +1222,18 @@ Roth IRA,Cash,,,,150,
       }));
       if (wanted) $('rates-said').textContent = `The page shows ${coin()} until it has the rate of ${wanted}. ${may('rates') ? 'Type it.' : 'Type it, or turn on "Exchange rates".'}`;
     }
-    for (const name of ['names', 'homes', 'prices', 'rates']) $(`use-${name}`).addEventListener('change', e => {
+    for (const name of SERVICES) $(`use-${name}`).addEventListener('change', e => {
       state.use = { ...state.use, [name]: e.target.checked };
       if (name === 'names' && !e.target.checked) for (const h of holdings()) if (!titleOf(h.fund)) said.delete(h);   // the notes from outside go
       store(); draw(); findClasses(); findPrices(); findRates();
     });
     $('get-prices').addEventListener('change', () => $('use-prices').click());
+    for (const { id } of PRICES.filter(s => s.key)) $(`key-${id}`).addEventListener('change', e => {
+      e.target.value = e.target.value.replace(/[^\x21-\x7e]/g, '');   // a copied key can have a space or a line end
+      state.keys = { ...state.keys, [id]: e.target.value };
+      failed.delete(id);
+      store(); findPrices();
+    });
     $('currency').append(...CURRENCIES.map(c => el('option', null, c)));
     $('currency').addEventListener('change', () => {
       wanted = $('currency').value === coin() ? undefined : $('currency').value;
@@ -1205,8 +1254,8 @@ Roth IRA,Cash,,,,150,
           const content = await file.text();
           if (!content.trimStart().startsWith('{')) { found.push(...readFile(content)); continue; }
           const saved = readState(content);
-          // A file cannot turn on a service.
-          if (!typed || confirm('Replace all the numbers on this page with the numbers in the file?')) state = { ...saved, use: state.use };
+          // A file cannot turn on a service or bring a key.
+          if (!typed || confirm('Replace all the numbers on this page with the numbers in the file?')) state = { ...saved, use: state.use, keys: state.keys };
         } catch (e) { wrong.push(`${file.name}: ${e.message}`); }
       }
       if (!found.length) return wrong;
@@ -1549,7 +1598,7 @@ Roth IRA,Cash,,,,150,
       el('a', { href: url, download: name }).click();
       setTimeout(() => URL.revokeObjectURL(url), 1e4);
     }
-    $('save').addEventListener('click', () => download(`rebalance-${today()}.json`, 'application/json', JSON.stringify(state, null, 1)));
+    $('save').addEventListener('click', () => download(`rebalance-${today()}.json`, 'application/json', JSON.stringify({ ...state, keys: undefined }, null, 1)));
     $('sample').addEventListener('click', () => download('rebalance-sample.csv', 'text/csv', SAMPLE));
     $('clear').addEventListener('click', () => {
       if (!confirm('Delete all the numbers on this page?')) return;

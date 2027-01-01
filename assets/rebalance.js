@@ -815,7 +815,7 @@ export function readSaved(text) {
   const holds = h => quote(h) && cls(h.cls) && [h.value, h.cost, h.shares].every(amount) && [h.auto, h.check].every(v => v === undefined || v === true)
     && (h.lots === undefined || (items(h.lots, lot) && h.lots.length > 0));
   const good = s && ['cash', 'rebalance', 'harvest', 'taxed'].includes(s.mode) && amount(s.losses)
-    && amount(s.band) && amount(s.smallest) && [undefined, true, false].includes(s.homeOnly) && (s.home === undefined || COUNTRIES.includes(s.home)) && money(s.currency) && Object.entries(s.rates ?? {}).every(([c, r]) => CURRENCIES.includes(c) && r?.rate > 0 && amount(r.rate) && isDay(r.at)) && Object.values(s.use ?? {}).every(v => typeof v === 'boolean')
+    && amount(s.band) && amount(s.smallest) && [undefined, true, false].includes(s.homeOnly) && (s.home === undefined || COUNTRIES.includes(s.home)) && money(s.currency) && Object.entries(s.rates ?? {}).every(([c, r]) => CURRENCIES.includes(c) && r?.rate > 0 && amount(r.rate) && isDay(r.at)) && Object.values(s.use ?? {}).every(v => typeof v === 'boolean') && Object.values(s.keys ?? {}).every(v => typeof v === 'string')
     && items(s.classes, c => typeof c.name === 'string' && amount(c.target) && [c.dollars, c.bonds].every(v => v === undefined || v === true) && items(c.buy ?? [], quote)) && s.classes.length > 0
     && items(s.accounts, a => typeof a.name === 'string' && Object.hasOwn(TYPES, a.type) && amount(a.rate) && amount(a.short) && amount(a.cash) && [undefined, true].includes(a.leave) && money(a.cashIn) && items(a.holdings, holds)
       && Object.values(a.wait ?? {}).every(lots => items(lots, l => l.shares > 0 && lot(l))) && items([...a.notes ?? [], ...a.oldest ?? []], n => typeof n === 'string')
@@ -1074,6 +1074,42 @@ export function readPrices(reply, tickers) {
 
 // CNBC finds a fund by the start of its name. Each broker writes the share class in its own way.
 export const nameQuery = name => `https://symlookup.cnbc.com/symservice/symlookup.do?partnerid=20064&pgok=1&pgsize=50&prefix=${encodeURIComponent(name.match(/^.*?\bfund\b/i)?.[0] ?? name)}`;
+
+const quoted = (price, at) => price > 0 && isDay(at) ? { price, at, currency: 'USD' } : null;
+const dayIn = seconds => new Date(seconds * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const refusal = status => Object.assign(new Error(`refused: ${status}`), { status });
+
+// The services with prices, in the order in which the page asks them. `query` gives the next request
+// for some of the tickers, and `read` the prices in its reply: { ticker: { price, at, currency } }.
+export const PRICES = [{
+  id: 'marketdata', name: 'marketdata.app', key: true,
+  query(tickers, key) {
+    const stocks = tickers.filter(t => !/^[A-Z]{4}X$/.test(t)), now = stocks.length ? stocks : tickers.slice(0, 1);   // a mutual fund has 5 letters, the last one X
+    return { tickers: now, headers: { Authorization: `Bearer ${key}` },
+      url: `https://api.marketdata.app/v1/${stocks.length ? `stocks/prices/?symbols=${now.join()}&extended=false` : `funds/candles/D/${now[0]}/?countback=1`}` };
+  },
+  read(reply, tickers) {
+    if (reply?.s === 'no_data') return {};
+    if (reply?.s !== 'ok') throw new Error('no prices in the reply');
+    const rows = reply.symbol ? reply.symbol.map((t, i) => [t, reply.mid[i], reply.updated[i]]) : [[tickers[0], reply.c.at(-1), reply.t.at(-1)]];
+    return Object.fromEntries(rows.filter(([t]) => tickers.includes(t)).map(([t, price, at]) => [t, quoted(price, dayIn(at))]));
+  },
+}, {
+  id: 'alphavantage', name: 'Alpha Vantage', key: true, pause: 1200,   // milliseconds between two requests
+  query: (tickers, key) => ({ tickers: tickers.slice(0, 1), url: `https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${tickers[0]}&apikey=${encodeURIComponent(key)}` }),
+  // It answers 200 also when it refuses. The text of a refusal can contain the key, so no message shows it.
+  read(reply, [ticker]) {
+    if (reply?.['Error Message']) throw refusal(401);
+    if (reply?.Information || reply?.Note) throw refusal(429);
+    const found = reply?.['Global Quote'];
+    if (!found) throw new Error('no prices in the reply');
+    return found['01. symbol'] === ticker ? { [ticker]: quoted(+found['05. price'], found['07. latest trading day']) } : {};
+  },
+}, {
+  id: 'cnbc', name: 'CNBC',
+  query: tickers => ({ tickers, url: priceQuery(tickers) }),
+  read: readPrices,
+}];
 
 // The ticker of the US fund with exactly this name in that reply, or null.
 export function readTicker(reply, name) {
