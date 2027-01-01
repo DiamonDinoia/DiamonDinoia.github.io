@@ -500,7 +500,7 @@
 
   <script src="assets/render.js?v=lay4"></script>
   <script type="module">
-    import { number, rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, PRICES, nameQuery, readTicker, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=21';
+    import { number, rebalance, toTheCent, readFile, readCells, join, merge, readSaved, readMatches, PRICES, nameQuery, readTicker, readRates, TICKER, holding, priced, longFrom, addDays, isDay, isTaxed, taxSaved, soldThisYear, barredFunds, typeOf, rateOf, shortRateOf, guessClass, readListing, homeQuery, readHome, moveHome, shortOf, byMarketSize, isEmerging, choices, titled, restOf, targetsOf, paysIncome, isBond, isForeign, COUNTRIES, CURRENCIES, OWN, TYPES, CASH } from './assets/rebalance.js?v=22';
 
     renderStatus(['marco_barbone', 'main', 'UTF-8'], 'GitHub', 'https://github.com/DiamonDinoia');
 
@@ -521,7 +521,7 @@ Individual,Cash,,,,2500,
 Roth IRA,Buy,,BND,50,3600,74
 Roth IRA,Cash,,,,150,
 `;
-    const blank = () => ({ mode: 'rebalance', classes: classes(), accounts: [] });
+    const blank = () => ({ clean: true, mode: 'rebalance', classes: classes(), accounts: [] });
     let state = blank(), saving = false;   // saved numbers are there only if the visitor allowed it
     // An older version had one box for the first two services.
     const readState = text => { const { lookup, ...saved } = readSaved(text); return lookup ? { use: { names: true, homes: true }, ...saved } : saved; };

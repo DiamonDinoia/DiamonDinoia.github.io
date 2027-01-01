@@ -547,7 +547,7 @@ test('a holding is in whole cents', () => {
 });
 
 test('a saved file comes back the same, and a damaged one is refused', () => {
-  const state = { mode: 'harvest', losses: null, band: 5, smallest: 50, home: 'Japan', homeOnly: true, currency: 'EUR', rates: { EUR: { rate: 1.1, at: '2026-02-01' } }, use: { funds: true, rates: false }, keys: { marketdata: 'k' }, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0, dollars: true, bonds: true }, { name: 'Stocks', target: 100, dollars: true, buy: [{ fund: 'F', price: 3, at: '2026-02-01', currency: 'EUR' }] }],
+  const state = { clean: true, mode: 'harvest', losses: null, band: 5, smallest: 50, home: 'Japan', homeOnly: true, currency: 'EUR', rates: { EUR: { rate: 1.1, at: '2026-02-01' } }, use: { funds: true, rates: false }, keys: { marketdata: 'k' }, known: { G: 1, H: null }, names: { F: 'F Fund' }, classes: [{ name: 'Cash', target: 0, dollars: true, bonds: true }, { name: 'Stocks', target: 100, dollars: true, buy: [{ fund: 'F', price: 3, at: '2026-02-01', currency: 'EUR' }] }],
     accounts: [{ name: 'A', type: 'ira', rate: 9.3, short: 12, cash: 5, leave: true, cashIn: 'GBP', notes: ['n'], oldest: ['F'], sold: [{ date: '2026-01-02', fund: 'F', gain: -3.5, short: true }], bought: { F: '2026-01-02' }, prices: { X: { price: 3, date: '2026-01-02' } },
       from: '2026-01-01', to: '2026-02-01', trades: [{ date: '2026-01-02', fund: 'F', buy: true, shares: 1, amount: 2, price: null }],
       holdings: [{ fund: 'F', cls: 1, auto: true, check: true, value: 3, cost: 2, shares: 1, price: 3, at: '2026-02-01', currency: 'EUR', lots: [{ date: '2026-01-02', shares: 1, cost: 2 }, { date: null, shares: null, cost: null }] }, { fund: '', cls: null, value: null, cost: null }] }] };
@@ -606,6 +606,11 @@ test('the invented accounts of older versions do not come back, and what the vis
   assert.deepEqual(read(account('Brokerage', 5000, vti[0], mine), account('Roth IRA', 12, roth[1])).accounts, [account('Brokerage', 5000, mine), account('Roth IRA', 12)]);
   const typed = [account('Brokerage', 5000, held('VTI', 60000, { cost: 39001 })), account('Mine', 5000, vti[0]), account('Roth IRA', 0), account('constructor', 0, roth[0])];
   assert.deepEqual(read(...typed).accounts, typed);
+  // The page saves `clean`, so a visitor who owns exactly these numbers keeps them, also after a second visit.
+  const own = [account('Brokerage', 5000, vti[1], vxus)], again = text => readSaved(JSON.stringify(text));
+  const saved = { clean: true, mode: 'rebalance', classes: [{ name: 'Cash', target: 100 }], accounts: own };
+  assert.deepEqual(again(again(saved)).accounts, own);
+  assert.deepEqual(again({ ...again({ ...saved, clean: undefined }), accounts: own }).accounts, own);
 });
 
 test('the class of a fund comes from its name, and only if one class fits best', () => {
