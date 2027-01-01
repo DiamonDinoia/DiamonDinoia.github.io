@@ -55,6 +55,7 @@
     #figures dt { font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); }
     #figures dd { font: 700 1.25rem/1.4 var(--font-mono); }
     #todo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: 2.25rem; }
+    #todo.said-below { clip-path: inset(50%); }   /* still read aloud, and the tabs stay in place */
     .article:has(#tab-trades[aria-selected=true]) #todo { visibility: hidden; }   /* that tab lists them all */
 
     /* The tabs of the page. */
@@ -226,6 +227,15 @@
       .do { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); }
       #panel-settings { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
     }
+    @media (min-width: 85rem) {   /* the trades follow the targets side by side */
+      .article:has(#tab-allocation[aria-selected=true]) {
+        #panels { display: grid; grid-template-columns: minmax(0, 90rem) minmax(24rem, 1fr); gap: 2rem; align-items: start; }
+        #panel-trades { display: block !important; }   /* it has the attribute "hidden" */
+        #panel-trades .do { display: block; }
+        #rules { display: none; }
+        #todo { visibility: hidden; }
+      }
+    }
     @media (max-width: 40rem), (pointer: coarse) {
       #accounts { --name: 18rem; }
       .article :is(input, select, button) { height: auto; min-height: 2.75rem; font-size: 1rem; }
@@ -324,7 +334,7 @@
             <div class="online"><label class="check"><input type="checkbox" class="switch" id="get-prices"> Current prices</label> <p class="said" id="prices" role="status"></p> <a href="#settings">Choose the services</a></div>
             <div id="accounts"></div>
             <button type="button" class="year-pill" id="add-account">Add an account</button>
-            <small id="paste">You can paste cells from a spreadsheet. The columns are the ticker, the class, the shares, the price, the value and the cost. Enter goes to the next row.</small>
+            <small id="paste">You can paste cells from a spreadsheet. The columns are the ticker, the class, the shares, the price, the value and the cost. Enter goes to the next row, and adds one after the last.</small>
           </section>
 
           <section class="want" id="panel-allocation">
@@ -593,6 +603,7 @@ Roth IRA,Cash,,,,150,
     }
     function openTab(name) {
       for (const other in TABS) { mark($(`tab-${other}`), other === name); $(`panel-${other}`).hidden = other !== name; }
+      showTodo(todo);
       if ($('panels').getBoundingClientRect().top < $('tabs').getBoundingClientRect().bottom) $('panels').scrollIntoView();   // a tab starts at its top
     }
     function visit(name) { history.pushState(null, '', `#${name}`); openTab(name); }
@@ -602,12 +613,13 @@ Roth IRA,Cash,,,,150,
       openTab(name === 'files' ? 'help' : Object.hasOwn(TABS, name) ? name : 'accounts');
       if (name === 'files') { $('files').parentElement.open = true; $('files').parentElement.scrollIntoView(); }
     }
+    const placeOf = ({ tab, k }) => $('accounts').children[k] ?? $(`panel-${tab}`);   // a new account is not drawn yet
+    const fieldOf = p => $(p.id) ?? [...placeOf(p).querySelectorAll(':invalid:not(fieldset)')].find(e => e.checkVisibility());
     // Opens the place that needs the visitor, and goes to the first field that waits there.
-    function go({ tab, k, id }) {
-      visit(tab);
-      const place = k === undefined ? $(`panel-${tab}`) : $('accounts').children[k];
-      const field = $(id) ?? [...place.querySelectorAll(':invalid:not(fieldset)')].find(e => e.checkVisibility());
-      if (field) field.focus(); else place.scrollIntoView();
+    function go(p) {
+      visit(p.tab);
+      const field = fieldOf(p);
+      if (field) field.focus(); else placeOf(p).scrollIntoView();
     }
 
     /* --- Form --- */
@@ -846,7 +858,7 @@ Roth IRA,Cash,,,,150,
       }
 
       const line = el('div', { className: 'row hold' }, label('Ticker or name', name, 'name'), label('Class', cls, 'cls'), label('Shares', held, 'shares'), label('Price', price, 'price'),
-        label('Currency', currencies(h, 'currency', `Currency of ${h.fund}`), 'money'), el('div', { className: 'at' }, el('span', null, 'Price of'), at), label('Value', value, 'value'), label('Cost (USD)', cost, 'cost'), more, remove(drop, h.fund || 'this row'), note, label('Ticker for the price', symbol, 'symbol'), mix, lines);
+        label('Currency', currencies(h, 'currency', `Currency of ${h.fund}`), 'money'), el('div', { className: 'at' }, el('span', null, 'Price date'), at), label('Value', value, 'value'), label('Cost (USD)', cost, 'cost'), more, remove(drop, h.fund || 'this row'), note, label('Ticker for the price', symbol, 'symbol'), mix, lines);
       build();
       drawMix();
       show.set(h, () => { cls.value = Array.isArray(h.cls) ? 'mix' : h.cls ?? ''; drawMix(); refresh(); });
@@ -1362,13 +1374,18 @@ Roth IRA,Cash,,,,150,
     }
 
     // The line above the tabs and the marks on the tabs: what the plan waits for.
-    let first;
-    $('todo').append(el('span'), button('Go there', () => go(first)));
+    let todo = [];
+    $('todo').append(el('span'), button('Go there', () => go(todo[0])));
     function showTodo(open) {
-      first = open[0];
+      const first = open[0], field = first && fieldOf(first);
+      todo = open;
       const text = first ? `${open.length > 1 ? `The plan needs ${open.length} more things. First: ` : ''}${first.text}` : '';
       if ($('todo').firstChild.textContent !== text) $('todo').firstChild.textContent = text;
       $('todo').hidden = !first;
+      // On the first screen of the open tab, the field needs no button, and its account shows the same line.
+      const seen = !!field?.checkVisibility() && field.getBoundingClientRect().bottom + scrollY <= innerHeight;
+      $('todo').lastChild.hidden = seen;
+      $('todo').classList.toggle('said-below', seen && first.k !== undefined);
       for (const name in TABS) { const many = open.filter(p => p.tab === name).length; $(`tab-${name}`).lastChild.textContent = many ? `${many} to do` : ''; }
     }
 
@@ -1405,7 +1422,7 @@ Roth IRA,Cash,,,,150,
       const [long, short] = [false, true].map(kind => total(lots.filter(l => !!l.short === kind), l => l.gain));
       const saved = savedBy(plan);
       return [saved >= 0.5 ? `These trades save you about ${dollars(saved)} of tax this year.` : plan.tax >= 0.5 && `These trades bring a tax of about ${dollars(plan.tax)} at the rates of your accounts. The plan does not set that money aside.`,
-        lots.length && `Long-term, the sales have ${result(long)}. Short-term, they have ${result(short)}.`].filter(Boolean);
+        lots.length && (Math.abs(long) + Math.abs(short) < 0.005 ? 'Together, the sales have no gain.' : `Long-term, the sales have ${result(long)}. Short-term, they have ${result(short)}.`)].filter(Boolean);
     }
 
     // The values that are too old for a decision, before the trades.
@@ -1547,9 +1564,11 @@ Roth IRA,Cash,,,,150,
       [...$('classes').querySelectorAll('.target')].at(-1).querySelector('select').focus();
     });
     $('add-account').addEventListener('click', () => {
-      state.accounts.push(empty());
+      const a = empty(), name = a.name;
+      for (let n = 2; state.accounts.some(other => same(other.name, a.name)); n++) a.name = `${name} ${n}`;
+      state.accounts.push(a);
       edited(); draw();
-      $('accounts').lastElementChild.querySelector('input').focus();
+      $('accounts').lastElementChild.querySelector('select').focus();
     });
     for (const key of ['losses', 'band', 'smallest']) numeric($(key), key, v => { state[key] = v; edited(); });
     $('home-only').addEventListener('change', () => { state.homeOnly = $('home-only').checked; edited(); });
