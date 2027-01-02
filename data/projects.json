@@ -241,7 +241,7 @@
         "Python"
       ],
       "description": "Neural Networks for Protein Sequence Alignment",
-      "stars": 142
+      "stars": 143
     },
     {
       "name": "jaxmg",
@@ -673,7 +673,7 @@
         "C++"
       ],
       "description": "An adaptive fast function approximator based on tree search",
-      "stars": 19
+      "stars": 20
     },
     {
       "name": "Xtensor.R",
